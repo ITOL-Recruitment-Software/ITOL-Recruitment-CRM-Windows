@@ -1,24 +1,10 @@
 const { app, BrowserWindow, dialog, shell } = require("electron");
-const path = require("node:path");
-const fs = require("node:fs");
-const { startPhpServer, stopPhpServer } = require("./php-server");
 
 let mainWindow;
-let server;
-let isQuitting = false;
 
-const crmRoot = app.isPackaged
-  ? path.join(process.resourcesPath, "crm")
-  : path.resolve(__dirname, "..");
-
-const userConfigDirectory = path.join(app.getPath("userData"), "config");
-const userEnvFile = path.join(userConfigDirectory, ".env");
-
-fs.mkdirSync(userConfigDirectory, { recursive: true });
-if (!fs.existsSync(userEnvFile)) {
-  fs.copyFileSync(path.join(crmRoot, "config", ".env.example"), userEnvFile);
-}
-process.env.ITOL_CRM_ENV_FILE = userEnvFile;
+// Keep the PHP application and database on the secured ITOL server.
+const CRM_URL = process.env.ITOL_CRM_URL || "https://crm.itonlinelearning.com";
+const crmOrigin = new URL(CRM_URL).origin;
 
 async function createWindow() {
   mainWindow = new BrowserWindow({
@@ -31,22 +17,32 @@ async function createWindow() {
     title: "ITOL Recruitment CRM",
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      webviewTag: false
     }
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://") || url.startsWith("mailto:")) {
-      shell.openExternal(url);
+    try {
+      const target = new URL(url);
+      if (target.protocol === "https:" || target.protocol === "mailto:") {
+        shell.openExternal(url);
+      }
+    } catch {
+      // Ignore malformed or unsupported external URLs.
     }
     return { action: "deny" };
   });
 
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(server.url)) {
+    try {
+      if (new URL(url).origin !== crmOrigin) {
+        event.preventDefault();
+        shell.openExternal(url);
+      }
+    } catch {
       event.preventDefault();
     }
   });
@@ -56,37 +52,28 @@ async function createWindow() {
     mainWindow = null;
   });
 
-  await mainWindow.loadURL(server.url + "/pages/Login.php");
+  await mainWindow.loadURL(CRM_URL);
 }
 
 app.whenReady().then(async () => {
   try {
-    server = await startPhpServer(crmRoot);
+    if (!CRM_URL.startsWith("https://")) {
+      throw new Error("The CRM address must use HTTPS.");
+    }
     await createWindow();
   } catch (error) {
     dialog.showErrorBox(
-      "ITOL Recruitment CRM could not start",
-      error.message + "\n\nCheck that PHP 8.0 or later is installed, or configure the bundled PHP runtime."
+      "ITOL Recruitment CRM could not connect",
+      error.message + "\n\nCheck your internet connection and confirm the CRM server is available."
     );
     app.quit();
   }
 
   app.on("activate", async () => {
-    if (BrowserWindow.getAllWindows().length === 0 && server) {
+    if (BrowserWindow.getAllWindows().length === 0) {
       await createWindow();
     }
   });
-});
-
-app.on("before-quit", async (event) => {
-  if (isQuitting) return;
-  event.preventDefault();
-  isQuitting = true;
-  try {
-    await stopPhpServer(server);
-  } finally {
-    app.quit();
-  }
 });
 
 app.on("window-all-closed", () => {
