@@ -74,6 +74,7 @@
           "api/**/*",
           "assets/**/*",
           "config/config.php",
+          "config/.env.example",
           "includes/**/*",
           "middleware/**/*",
           "partials/**/*",
