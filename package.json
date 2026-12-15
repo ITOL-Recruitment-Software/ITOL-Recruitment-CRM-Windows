@@ -50,7 +50,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "ITOL-Recruitment-CRM-Setup-${version}.${ext}"
@@ -61,6 +63,39 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "ITOL Recruitment CRM"
-    }
+    },
+    "extraResources": [
+      {
+        "from": ".",
+        "to": "crm",
+        "filter": [
+          "pages/**/*",
+          "actions/**/*",
+          "api/**/*",
+          "assets/**/*",
+          "config/config.php",
+          "includes/**/*",
+          "middleware/**/*",
+          "partials/**/*",
+          "process/**/*",
+          "scripts/**/*",
+          "system/**/*",
+          "atsSystem/**/*",
+          "vendor/**/*",
+          "index.html",
+          "403.php",
+          "404.php",
+          "500.php",
+          "!actions/uploads/**",
+          "!profileImages/**",
+          "!config/.env",
+          "!**/*.log",
+          "!node_modules/**",
+          "!.git/**",
+          "!desktop/**",
+          "!release/**"
+        ]
+      }
+    ]
   }
 }
