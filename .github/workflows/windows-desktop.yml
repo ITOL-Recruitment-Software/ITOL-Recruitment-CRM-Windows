@@ -9,18 +9,6 @@ on:
       - "package.json"
       - "desktop/**"
       - ".github/workflows/windows-desktop.yml"
-      - "pages/**"
-      - "actions/**"
-      - "api/**"
-      - "assets/**"
-      - "config/**"
-      - "includes/**"
-      - "middleware/**"
-      - "partials/**"
-      - "process/**"
-      - "scripts/**"
-      - "system/**"
-      - "atsSystem/**"
 
 permissions:
   contents: read
@@ -36,27 +24,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
 
-      - name: Install PHP runtime
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
-          extensions: mysqli, mbstring, curl, gd, intl, zip, fileinfo, openssl
-          coverage: none
-
-      - name: Copy PHP runtime into package staging
-        shell: pwsh
-        run: |
-          $phpCommand = (Get-Command php).Source
-          $phpDirectory = Split-Path $phpCommand -Parent
-          New-Item -ItemType Directory -Force -Path "runtime/php" | Out-Null
-          Copy-Item -Path "$phpDirectory/*" -Destination "runtime/php" -Recurse -Force
-          & "runtime/php/php.exe" -v
-          & "runtime/php/php.exe" -m
-
-      - name: Install Node dependencies
-        run: npm ci
+      - name: Install dependencies
+        run: npm install
 
       - name: Build Windows installer
         run: npm run build:win
