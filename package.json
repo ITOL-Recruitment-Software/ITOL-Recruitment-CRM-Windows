@@ -1,0 +1,66 @@
+{
+  "name": "itol-recruitment-crm-desktop",
+  "version": "1.0.0",
+  "description": "Windows desktop application for the ITOL Recruitment CRM",
+  "private": true,
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.itolrecruitment.crm",
+    "productName": "ITOL Recruitment CRM",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "pages/**/*",
+      "actions/**/*",
+      "api/**/*",
+      "assets/**/*",
+      "config/config.php",
+      "config/.env.example",
+      "includes/**/*",
+      "middleware/**/*",
+      "partials/**/*",
+      "process/**/*",
+      "scripts/**/*",
+      "system/**/*",
+      "atsSystem/**/*",
+      "vendor/**/*",
+      "index.html",
+      "403.php",
+      "404.php",
+      "500.php",
+      "composer.json",
+      "!actions/uploads/**",
+      "!profileImages/**",
+      "!config/.env",
+      "!**/*.log",
+      "!**/.git/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "ITOL-Recruitment-CRM-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ITOL Recruitment CRM"
+    }
+  }
+}
