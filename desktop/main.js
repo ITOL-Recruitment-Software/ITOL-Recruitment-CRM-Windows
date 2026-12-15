@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, shell } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs");
 const { startPhpServer, stopPhpServer } = require("./php-server");
 
 let mainWindow;
@@ -9,6 +10,15 @@ let isQuitting = false;
 const crmRoot = app.isPackaged
   ? path.join(process.resourcesPath, "crm")
   : path.resolve(__dirname, "..");
+
+const userConfigDirectory = path.join(app.getPath("userData"), "config");
+const userEnvFile = path.join(userConfigDirectory, ".env");
+
+fs.mkdirSync(userConfigDirectory, { recursive: true });
+if (!fs.existsSync(userEnvFile)) {
+  fs.copyFileSync(path.join(crmRoot, "config", ".env.example"), userEnvFile);
+}
+process.env.ITOL_CRM_ENV_FILE = userEnvFile;
 
 async function createWindow() {
   mainWindow = new BrowserWindow({
