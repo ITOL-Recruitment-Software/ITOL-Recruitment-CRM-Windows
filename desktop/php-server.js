@@ -1,4 +1,5 @@
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 
@@ -25,7 +26,7 @@ function waitForServer(url, child, timeoutMs = 20000) {
 
       try {
         const response = await fetch(url);
-        if (response.status < 500) {
+        if (response.status < 600) {
           resolve();
           return;
         }
@@ -49,7 +50,11 @@ async function startPhpServer(crmRoot) {
   const bundledPhp = process.resourcesPath
     ? path.join(process.resourcesPath, "php", "php.exe")
     : "";
-  const phpExecutable = process.env.ITOL_PHP_PATH || bundledPhp || "php";
+  const candidates = [process.env.ITOL_PHP_PATH, bundledPhp, "php"].filter(Boolean);
+  const phpExecutable = candidates.find(candidate => candidate === "php" || fs.existsSync(candidate));
+  if (!phpExecutable) {
+    throw new Error("PHP runtime was not found. Install PHP 8+ or configure ITOL_PHP_PATH.");
+  }
   const port = await findAvailablePort();
   const url = `http://127.0.0.1:${port}`;
 
