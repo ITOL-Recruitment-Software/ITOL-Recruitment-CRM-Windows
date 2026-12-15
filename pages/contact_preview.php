@@ -1,0 +1,1239 @@
+<?php
+declare(strict_types=1);
+session_start();
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../middleware/CsrfToken.php';
+
+$csrfToken = CsrfToken::generate();
+$timeout   = 7200;
+
+if (!isset($_SESSION['username'])) {
+    header("Location: Login.php");
+    exit();
+}
+
+if (isset($_SESSION['LAST_ACTIVITY']) && (time() - $_SESSION['LAST_ACTIVITY']) > $timeout) {
+    session_unset();
+    session_destroy();
+    header("Location: Login.php");
+    exit();
+}
+$_SESSION['LAST_ACTIVITY'] = time();
+
+$username = $_SESSION['username'];
+
+/* 
+ Rate Limiting to 10 per 60 seconds
+*/
+
+$limit = 100 ; // limiting to only 10 / 60 seconds
+$timeWindow = 60;
+
+// Check current signed in user
+$userId = $username ?? session_id();
+
+$key = 'rate_limit_' . $userId;
+$currentTime = time();
+
+// Starting the Request Counter for Rate Limit :)
+if (!isset($_SESSION[$key])) {
+    $_SESSION[$key] = [
+        'count' => 0,
+        'start_time' => $currentTime
+    ];
+}
+
+$rateLimit = &$_SESSION[$key];
+
+// RESETING the Counter after the time window expires
+if (($currentTime - $rateLimit['start_time']) >= $timeWindow) {
+    $rateLimit['count'] = 0;
+    $rateLimit['start_time'] = $currentTime;
+}
+
+// Checking Whether the limit has been over 10 in the last 60 Seconds
+if ($rateLimit['count'] >= $limit) {
+    http_response_code(429);
+
+    header('Content-type: application/json');
+    header('Retry-After: ' . (
+        $timeWindow - ($currentTime - $rateLimit['start_time'])
+    ));
+    header('Location: ../404.php');
+
+    /*
+    echo json_encode([
+        'success' => false, 
+        'message' => 'Too many requests have been sent Weirdo!!! What 2 minutes then try again!!! :)'
+    ]);
+    */  
+
+    exit;
+}
+
+// Count this Request
+$rateLimit['count']++;
+/*
+// Continue processing the request in json
+header('Content-Type: application/json');
+
+echo json_encode([
+    'success' => true, 
+    'message' => 'Request accepted Nerd!!', 
+    'requests_remaining' => $limit - $rateLimit['count']
+]);
+
+/*
+This is the end of the rate limiting Hopefully it works :) and does not crash the server.
+ */
+
+
+if (!isset($_GET['id'])) die("No contact selected.");
+$id = intval($_GET['id']);
+
+// Auto-mark deadline reached
+$today   = date('Y-m-d');
+$dl_stmt = $conn->prepare(
+    "UPDATE contacts SET deadline_reached = 1, active = 0
+     WHERE id = ? AND end_date = ? AND active = 1"
+);
+$dl_stmt->bind_param("is", $id, $today);
+$dl_stmt->execute();
+$dl_stmt->close();
+
+// User profile
+$role_stmt = $conn->prepare("SELECT username, email, profile_pic, role FROM users WHERE username = ?");
+$role_stmt->bind_param("s", $username);
+$role_stmt->execute();
+$userData     = $role_stmt->get_result()->fetch_assoc();
+$role_stmt->close();
+$current_role = $userData['role']        ?? 'staff';
+$profile_pic  = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
+
+// Contact
+$stmt = $conn->prepare("SELECT * FROM contacts WHERE id = ?");
+$stmt->bind_param("i", $id);
+$stmt->execute();
+$contact = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+if (!$contact) die("Contact not found.");
+
+// Workflow defaults
+$default_steps = [
+    "Welcome Email", "R&R Received", "Intro Call", "CV Done",
+    "2nd Call", "CV Tailoring Call", "3rd Call", "LinkedIn",
+    "Job Links", "Mock Interview"
+];
+
+$workflow_steps = [];
+$stmt = $conn->prepare("SELECT * FROM workflow WHERE contact_id = ? ORDER BY id ASC");
+$stmt->bind_param("i", $id);
+$stmt->execute();
+$workflow_result = $stmt->get_result();
+while ($row = $workflow_result->fetch_assoc()) $workflow_steps[] = $row;
+$stmt->close();
+
+if (empty($workflow_steps)) {
+    $conn->begin_transaction();
+    try {
+        $stmt = $conn->prepare("INSERT INTO workflow (contact_id, step_name, status) VALUES (?, ?, 'incomplete')");
+        foreach ($default_steps as $step_name) {
+            $stmt->bind_param("is", $id, $step_name);
+            $stmt->execute();
+        }
+        $stmt->close();
+        $conn->commit();
+    } catch (Exception $e) {
+        $conn->rollback();
+        die("Error initializing workflow: " . $e->getMessage());
+    }
+    $stmt = $conn->prepare("SELECT * FROM workflow WHERE contact_id = ? ORDER BY id ASC");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    $workflow_steps = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+}
+
+function fetchAll($conn, $table, $contact_id) {
+    $arr  = [];
+    $stmt = $conn->prepare("SELECT * FROM `$table` WHERE contact_id = ? ORDER BY id DESC");
+    $stmt->bind_param("i", $contact_id);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($row = $res->fetch_assoc()) $arr[] = $row;
+    $stmt->close();
+    return $arr;
+}
+
+$emails = fetchAll($conn, 'emails', $id);
+$calls  = fetchAll($conn, 'calls',  $id);
+$links  = fetchAll($conn, 'links',  $id);
+$files  = fetchAll($conn, 'files',  $id);
+$notes  = fetchAll($conn, 'notes',  $id);
+
+// Auto-inactive if flags set
+$isPlacedFlag = ($contact['placed_transitioned'] === 'Placed');
+
+$shouldBeInactive =
+    $isPlacedFlag ||
+    (!empty($contact['opted_out']) && (int)$contact['opted_out'] === 1) ||
+    (!empty($contact['defaulter']) && (int)$contact['defaulter'] === 1) ||
+    (!empty($contact['NoContact']) && (int)$contact['NoContact'] === 1);
+
+if ($shouldBeInactive && (int)$contact['active'] !== 0) {
+    $upd = $conn->prepare("UPDATE contacts SET active = 0 WHERE id = ?");
+    $upd->bind_param("i", $id);
+    $upd->execute();
+    $upd->close();
+    $contact['active'] = 0;
+}
+
+$isPlaced     = ($contact['placed_transitioned'] === 'Placed');
+$isGuaranteed = ((int)($contact['guaranteed'] ?? 0) === 1);
+$isRefunded   = ((int)($contact['refund_given'] ?? 0) === 1);
+
+// Deadline helpers
+$endDate      = $contact['end_date'] ?? null;
+$daysLeft     = null;
+$deadlineLabel = 'No deadline';
+$deadlineClass = 'badge-neutral';
+
+if ($endDate) {
+    $todayObj = new DateTime('today');
+    $endObj   = new DateTime($endDate);
+    $diff     = (int)$todayObj->diff($endObj)->format('%r%a');
+    $daysLeft = $diff;
+
+    if ($diff < 0) {
+        $deadlineLabel = abs($diff) . ' day' . (abs($diff) !== 1 ? 's' : '') . ' overdue';
+        $deadlineClass = 'badge-danger';
+    } elseif ($diff === 0) {
+        $deadlineLabel = 'Due today';
+        $deadlineClass = 'badge-warning';
+    } elseif ($diff <= 30) {
+        $deadlineLabel = $diff . ' day' . ($diff !== 1 ? 's' : '') . ' left';
+        $deadlineClass = 'badge-warning';
+    } else {
+        $deadlineLabel = $diff . ' days left';
+        $deadlineClass = 'badge-success';
+    }
+}
+
+// Guarantee eligibility
+$guaranteeLabel = 'Not guaranteed';
+$guaranteeClass = 'badge-neutral';
+if ($isGuaranteed) {
+    $start = $contact['start_date'] ?? null;
+    if ($start) {
+        $startObj = new DateTime($start);
+        $nowObj   = new DateTime();
+        $months   = (($nowObj->diff($startObj)->y) * 12) + $nowObj->diff($startObj)->m;
+        if ($isPlaced) {
+            $guaranteeLabel = 'Placed – No refund';
+            $guaranteeClass = 'badge-success';
+        } elseif ($months >= 12) {
+            $guaranteeLabel = $isRefunded ? 'Refund given' : 'Eligible for refund';
+            $guaranteeClass = $isRefunded ? 'badge-success' : 'badge-warning';
+        } else {
+            $remaining = 12 - $months;
+            $guaranteeLabel = $remaining . ' month' . ($remaining !== 1 ? 's' : '') . ' remaining';
+            $guaranteeClass = 'badge-info';
+        }
+    } else {
+        $guaranteeLabel = 'Guaranteed';
+        $guaranteeClass = 'badge-info';
+    }
+}
+
+// Build simple activity timeline
+$timeline = [];
+
+foreach ($notes as $n) {
+    $timeline[] = [
+        'date'  => $n['date'] ?? null,
+        'type'  => 'note',
+        'title' => $n['title'] ?? 'Note',
+        'body'  => $n['content'] ?? '',
+        'id'    => $n['id'] ?? null,
+    ];
+}
+foreach ($calls as $c) {
+    $timeline[] = [
+        'date'  => $c['call_date'] ?? $c['date'] ?? null,
+        'type'  => 'call',
+        'title' => 'Call',
+        'body'  => $c['notes'] ?? $c['outcome'] ?? $c['content'] ?? '',
+        'id'    => $c['id'] ?? null,
+    ];
+}
+foreach ($emails as $e) {
+    $timeline[] = [
+        'date'  => $e['email_date'] ?? $e['date'] ?? null,
+        'type'  => 'email',
+        'title' => $e['subject'] ?? 'Email',
+        'body'  => $e['body'] ?? $e['content'] ?? '',
+        'id'    => $e['id'] ?? null,
+    ];
+}
+foreach ($links as $l) {
+    $timeline[] = [
+        'date'  => $l['created_at'] ?? $l['date'] ?? null,
+        'type'  => 'link',
+        'title' => 'Job Link',
+        'body'  => $l['url'] ?? $l['link'] ?? $l['title'] ?? '',
+        'id'    => $l['id'] ?? null,
+    ];
+}
+
+usort($timeline, function ($a, $b) {
+    $ta = $a['date'] ? strtotime($a['date']) : 0;
+    $tb = $b['date'] ? strtotime($b['date']) : 0;
+    return $tb <=> $ta;
+});
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= htmlspecialchars(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? '')) ?> | ABS Recruitment</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/css/contact.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/contact.css'); ?>">
+    <style>
+        .info-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .badge-success { background: #d1fae5; color: #065f46; }
+        .badge-warning { background: #fef3c7; color: #92400e; }
+        .badge-danger  { background: #fee2e2; color: #991b1b; }
+        .badge-info    { background: #e0f2fe; color: #0369a1; }
+        .badge-neutral { background: #f3f4f6; color: #4b5563; }
+        .badge-purple  { background: #f3e8ff; color: #6b21a8; }
+
+        .top-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+        .section-title h3 {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+        }
+
+        .timeline-item {
+            display: flex;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.06);
+        }
+        .timeline-item:last-child { border-bottom: none; }
+        .timeline-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 0.9rem;
+        }
+        .timeline-icon.note  { background: #e0f2fe; color: #0369a1; }
+        .timeline-icon.call  { background: #d1fae5; color: #065f46; }
+        .timeline-icon.email { background: #fef3c7; color: #92400e; }
+        .timeline-icon.link  { background: #f3e8ff; color: #6b21a8; }
+        .timeline-body { flex: 1; min-width: 0; }
+        .timeline-meta {
+            font-size: 0.75rem;
+            color: #888;
+            margin-bottom: 2px;
+        }
+        .timeline-title {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #222;
+            margin-bottom: 3px;
+        }
+        .timeline-text {
+            font-size: 0.85rem;
+            color: #555;
+            word-break: break-word;
+        }
+
+        .empty-state {
+            color: #888;
+            font-size: 0.9rem;
+            padding: 8px 0;
+        }
+
+        .link-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .link-row:last-child { border-bottom: none; }
+        .link-row a {
+            color: var(--color-vibrant-teal, #00b2a9);
+            text-decoration: none;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+        .link-row a:hover { text-decoration: underline; }
+
+        .placement-card {
+            border: 1px solid rgba(26,127,90,0.25);
+            background: linear-gradient(135deg, rgba(26,127,90,0.06), rgba(37,176,125,0.08));
+        }
+    </style>
+</head>
+<body style="scrollbar-width: none; -ms-overflow-style: none;">
+
+<!-- HEADER -->
+<header class="top-nav">
+    <div class="nav-content">
+        <a href="Boss_dashboard.php" class="brand-logo">
+            <img src="../assets/img/ITOL_logo.png" alt="ABS Logo">
+        </a>
+        <div class="user-actions">
+            <span class="welcome-text">Welcome back, <strong><?php echo htmlspecialchars($username); ?></strong></span>
+            <div class="profile-menu-container">
+                <img src="<?php echo htmlspecialchars($profile_pic); ?>"
+                     alt="Profile"
+                     class="nav-profile-pic"
+                     id="profilePicTrigger">
+                <div id="profileDropdown" class="profile-dropdown">
+                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
+                    <a href="javascript:void(0)" onclick="openNotificationsPopup()"><i class="bi bi-bell"></i> Notifications</a>
+                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="profilePopup" style="display:none;">
+        <h2>Edit Profile</h2>
+        <div style="text-align:center;margin-bottom:15px;">
+            <img id="profilePicPreview" src="" alt="Profile Picture"
+                 style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--color-vibrant-teal);">
+        </div>
+        <input type="text"  id="profilePicUrl"  placeholder="Image URL">
+        <div class="input-row">
+            <input type="text"  id="profileName"  placeholder="Full Name">
+            <input type="email" id="profileEmail" placeholder="Email">
+        </div>
+        <button onclick="saveProfile()">Save Changes</button>
+    </div>
+</header>
+
+<?php if ($isPlaced): ?>
+<div id="placedBanner" style="
+    position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    background: linear-gradient(135deg, #1a7f5a 0%, #25b07d 50%, #1a7f5a 100%);
+    background-size: 200% 200%; animation: bannerShimmer 3s ease infinite;
+    padding: 18px 40px; box-shadow: 0 4px 24px rgba(26,127,90,0.45); cursor: pointer;
+" onclick="document.getElementById('placedBanner').style.display='none'">
+    <div style="text-align:center;line-height:1.25;">
+        <div style="font-family:'Inter',sans-serif;font-size:1.55rem;font-weight:800;color:#fff;letter-spacing:.03em;text-shadow:0 2px 8px rgba(0,0,0,.18);">
+            🎉 <?php echo htmlspecialchars($contact['name'] . ' ' . $contact['surname']); ?> has been Placed!
+        </div>
+        <?php if (!empty($contact['placement_date'])): ?>
+        <div style="font-size:.88rem;color:rgba(255,255,255,.82);margin-top:3px;font-weight:500;">
+            Placed on <?php echo date('d F Y', strtotime($contact['placement_date'])); ?>
+        </div>
+        <?php endif; ?>
+        <div style="font-size:.75rem;color:rgba(255,255,255,.55);margin-top:4px;">Click to dismiss</div>
+    </div>
+</div>
+<style>
+@keyframes bannerShimmer {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+</style>
+<?php endif; ?>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+    <?php
+    $nav=[
+        ['Boss_dashboard.php','bi-speedometer2','Dashboard'],
+        //['Job_board.php','bi-briefcase','Job Board'],
+        ['ATS_dashboard.php','bi-kanban','ATS System'],
+        //['Interviews.php','bi-chat-left-dots','Interviews'],
+        ['contacts.php','bi-person-rolodex','Contacts'],
+        ['reports.php','bi-bar-chart-line','Reports'],
+        ['settings.php','bi-gear','Settings'],
+    ];
+    foreach ($nav as [$href, $icon, $label]):
+        $active = (basename($_SERVER['PHP_SELF']) === $href) ? 'active' : '';
+    ?>
+    <a href="<?php echo $href; ?>" class="<?php echo $active; ?> sidebar-item">
+        <i class="bi <?php echo $icon; ?>"></i><span><?php echo $label; ?></span>
+    </a>
+    <?php endforeach; ?>
+    <div class="sidebar-support">
+        <h6>Need Help?</h6>
+        <p>Contact support team</p>
+        <a href="support.php" class="support-btn">Contact Support</a>
+    </div>
+</aside>
+
+<!-- MAIN -->
+<main class="dashboard-container">
+    <div class="main-content">
+
+        <!-- Top bar -->
+        <div class="header-row" style="margin-bottom:12px;flex-wrap:wrap;gap:12px;">
+            <div>
+                <h1 style="margin:0;font-size:1.5rem;font-weight:800;">
+                    <?= htmlspecialchars(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? '')) ?>
+                </h1>
+                <div class="top-meta-row" style="margin-top:8px;margin-bottom:0;">
+                    <?php if (!empty($contact['package'])): ?>
+                        <span class="info-badge badge-purple"><i class="bi bi-box-seam"></i> <?= htmlspecialchars($contact['package']) ?></span>
+                    <?php endif; ?>
+                    <?php if (!empty($contact['assigned_user'])): ?>
+                        <span class="info-badge badge-info"><i class="bi bi-person-badge"></i> <?= htmlspecialchars($contact['assigned_user']) ?></span>
+                    <?php endif; ?>
+                    <span class="info-badge <?= $guaranteeClass ?>"><i class="bi bi-shield-check"></i> <?= htmlspecialchars($guaranteeLabel) ?></span>
+                    <span class="info-badge <?= $deadlineClass ?>"><i class="bi bi-calendar-event"></i> <?= htmlspecialchars($deadlineLabel) ?></span>
+                    <?php if ($isPlaced): ?>
+                        <span class="info-badge badge-success"><i class="bi bi-check-circle"></i> Placed</span>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="top-bar-buttons">
+                <button class="btn glass-btn" onclick="openForm('note')">
+                    <i class="bi bi-journal-text"></i> Notes
+                </button>
+                <?php
+                function renderToggle($label, $className, $contactId, $isActive, $trackClass) {
+                    $state = $isActive ? 1 : 0;
+                    return '
+                    <div class="' . $className . ' toggle-wrapper"
+                         data-contact-id="' . $contactId . '"
+                         data-state="' . $state . '">
+                        <div class="toggle-track ' . ($isActive ? $trackClass : 'not-' . $trackClass) . '">
+                            <div class="toggle-circle"></div>
+                        </div>
+                        <span class="toggle-label">' . $label . '</span>
+                    </div>';
+                }
+                echo renderToggle('Active',    'active-toggle-wrapper', $contact['id'], !empty($contact['active']),     'active');
+                echo renderToggle('Opted Out', 'opted-out-toggle',      $contact['id'], !empty($contact['opted_out']),  'opted-out');
+                echo renderToggle('Placed',    'placed-toggle',         $contact['id'], $isPlaced,                      'placed');
+                ?>
+                <input type="date"
+                       id="placement_date_<?= $contact['id'] ?>"
+                       style="display:none"
+                       value="<?= !empty($contact['placement_date']) ? htmlspecialchars(date('Y-m-d', strtotime($contact['placement_date']))) : '' ?>"
+                       onchange="updatePlacementDate(<?= $contact['id'] ?>)"
+                       <?= $isPlaced ? '' : 'disabled' ?>>
+                <?php
+                echo renderToggle('Defaulter',  'defaulter-toggle',  $contact['id'], !empty($contact['defaulter']),  'defaulter');
+                echo renderToggle('No Contact', 'NoContact-toggle',  $contact['id'], !empty($contact['NoContact']),  'NoContact');
+                ?>
+                <a href="contacts.php" class="edit-btn">
+                    <i class="bi bi-arrow-left"></i> Back
+                </a>
+                <?php if ($current_role === 'boss'): ?>
+                <a href="editContact.php?id=<?= (int)$id ?>" class="edit-btn">
+                    <i class="bi bi-pencil"></i> Edit
+                </a>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="dashboard-main-grid">
+
+            <!-- LEFT COLUMN -->
+            <div class="col-left">
+
+                <!-- Contact Information -->
+                <div class="glass-card">
+                    <div class="section-title">
+                        <h3><i class="bi bi-person-vcard"></i> Contact Information</h3>
+                    </div>
+                    <div class="form-grid">
+                        <?php
+                        $fields = [
+                            'Name'      => $contact['name']      ?? 'N/A',
+                            'Surname'   => $contact['surname']   ?? 'N/A',
+                            'Course'    => $contact['course']    ?? 'N/A',
+                            'Email'     => $contact['email']     ?? 'N/A',
+                            'Phone'     => $contact['phone']     ?? 'N/A',
+                            'Company'   => $contact['company']   ?? 'N/A',
+                            'Job Title' => $contact['job_title'] ?? 'N/A',
+                            'Address'   => $contact['address']   ?? 'N/A',
+                        ];
+                        foreach ($fields as $lbl => $val): ?>
+                        <div class="form-group">
+                            <label><?php echo $lbl; ?></label>
+                            <p><?php echo htmlspecialchars((string)$val); ?></p>
+                        </div>
+                        <?php endforeach; ?>
+
+                        <div class="form-group">
+                            <label>Profile ID</label>
+                            <p>
+                                <?php if (!empty($contact['profile_id'])): ?>
+                                    <a href="https://app.hubspot.com/contacts/7967303/record/0-1/<?php echo urlencode($contact['profile_id']); ?>"
+                                       target="_blank" rel="noopener noreferrer">
+                                        <?php echo htmlspecialchars($contact['profile_id']); ?>
+                                    </a>
+                                <?php else: ?>N/A<?php endif; ?>
+                            </p>
+                        </div>
+
+                        <div class="form-group" style="grid-column:span 2;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                <label style="margin:0;font-weight:bold;width:130px;">Social Profiles</label>
+                                <button class="btn glass-btn" onclick="openSocialModal()" style="padding:5px 10px;font-size:0.8em;">
+                                    <i class="bi bi-pencil"></i> Edit
+                                </button>
+                            </div>
+                            <div style="display:flex;gap:20px;align-items:center;padding-top:5px;">
+                                <?php if (!empty($contact['linkedin'])): ?>
+                                    <a href="<?php echo htmlspecialchars($contact['linkedin']); ?>" target="_blank" style="color:#0077b5;font-size:24px;" title="LinkedIn"><i class="fab fa-linkedin"></i></a>
+                                <?php endif; ?>
+                                <?php if (!empty($contact['github'])): ?>
+                                    <a href="<?php echo htmlspecialchars($contact['github']); ?>" target="_blank" style="color:#333;font-size:24px;" title="GitHub"><i class="fab fa-github"></i></a>
+                                <?php endif; ?>
+                                <?php if (!empty($contact['portfolio'])): ?>
+                                    <a href="<?php echo htmlspecialchars($contact['portfolio']); ?>" target="_blank" style="color:#ff5722;font-size:24px;" title="Portfolio"><i class="fas fa-globe"></i></a>
+                                <?php endif; ?>
+                                <?php if (empty($contact['linkedin']) && empty($contact['github']) && empty($contact['portfolio'])): ?>
+                                    <p style="margin:0;color:#888;">N/A</p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dates, Package & Guarantee -->
+                <div class="glass-card">
+                    <div class="section-title">
+                        <h3><i class="bi bi-calendar3"></i> Dates, Package & Guarantee</h3>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Enrolled Date</label>
+                            <p><?= htmlspecialchars($contact['enrolled_date'] ?? 'N/A') ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Start Date</label>
+                            <p><?= htmlspecialchars($contact['start_date'] ?? 'N/A') ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Deadline Date</label>
+                            <p>
+                                <?= htmlspecialchars($contact['end_date'] ?? 'N/A') ?>
+                                <?php if ($endDate): ?>
+                                    <span class="info-badge <?= $deadlineClass ?>" style="margin-left:6px;"><?= htmlspecialchars($deadlineLabel) ?></span>
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                        <div class="form-group">
+                            <label>Package</label>
+                            <p><?= htmlspecialchars($contact['package'] ?? 'N/A') ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Assigned User</label>
+                            <p><?= htmlspecialchars($contact['assigned_user'] ?? 'N/A') ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Certificate</label>
+                            <p><?= htmlspecialchars($contact['certificate'] ?? 'N/A') ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Guaranteed</label>
+                            <p><?= $isGuaranteed ? 'Yes' : 'No' ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Refund Given</label>
+                            <p><?= $isRefunded ? 'Yes' : 'No' ?></p>
+                        </div>
+                        <div class="form-group" style="grid-column:span 2;">
+                            <label>Guarantee Status</label>
+                            <p><span class="info-badge <?= $guaranteeClass ?>"><?= htmlspecialchars($guaranteeLabel) ?></span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <?php if ($isPlaced): ?>
+                <!-- Placement Details -->
+                <div class="glass-card placement-card">
+                    <div class="section-title">
+                        <h3><i class="bi bi-trophy"></i> Placement Details</h3>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Placement Date</label>
+                            <p><?= !empty($contact['placement_date']) ? htmlspecialchars(date('d M Y', strtotime($contact['placement_date']))) : 'Not set' ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Placed Company</label>
+                            <p><?= htmlspecialchars($contact['placed_company'] ?? $contact['company'] ?? 'N/A') ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Placed Job Title</label>
+                            <p><?= htmlspecialchars($contact['placed_job_title'] ?? $contact['job_title'] ?? 'N/A') ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Status</label>
+                            <p><span class="info-badge badge-success">Successfully Placed</span></p>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <!-- Workflow Progress -->
+                <div class="glass-card">
+                    <h3>Workflow Progress</h3>
+                    <?php
+                    $total      = count($default_steps);
+                    $completed  = count(array_filter($workflow_steps, fn($s) => $s['status'] === 'complete'));
+                    $percentage = ($total > 0) ? round(($completed / $total) * 100) : 0;
+                    ?>
+                    <div style="margin-bottom:10px;font-weight:600;color:#555;">
+                        Progress: <?php echo $percentage; ?>% Complete (<?= $completed ?>/<?= $total ?>)
+                    </div>
+                    <div class="workflow-graph">
+                        <div class="progress-line"></div>
+                        <div class="workflow-stepper">
+                            <?php foreach ($default_steps as $step_name):
+                                $matches   = array_filter($workflow_steps, fn($s) => $s['step_name'] === $step_name);
+                                $step      = !empty($matches) ? reset($matches) : null;
+                                $status    = $step ? $step['status'] : 'incomplete';
+                                $cssStatus = str_replace(' ', '-', $status);
+                            ?>
+                            <div class="step-item"
+                                 onclick="toggleStep(<?php echo $id; ?>, '<?php echo addslashes($step_name); ?>', '<?php echo $status; ?>')">
+                                <div class="step-circle status-<?php echo $cssStatus; ?>"></div>
+                                <span class="step-label"><?php echo htmlspecialchars($step_name); ?></span>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Activity Timeline -->
+                <div class="glass-card">
+                    <div class="section-title">
+                        <h3><i class="bi bi-clock-history"></i> Activity Timeline</h3>
+                    </div>
+                    <?php if (!empty($timeline)): ?>
+                        <?php foreach (array_slice($timeline, 0, 20) as $item):
+                            $iconClass = $item['type'];
+                            $icon = match($item['type']) {
+                                'note'  => 'bi-journal-text',
+                                'call'  => 'bi-telephone',
+                                'email' => 'bi-envelope',
+                                'link'  => 'bi-link-45deg',
+                                default => 'bi-circle',
+                            };
+                        ?>
+                        <div class="timeline-item">
+                            <div class="timeline-icon <?= $iconClass ?>">
+                                <i class="bi <?= $icon ?>"></i>
+                            </div>
+                            <div class="timeline-body">
+                                <div class="timeline-meta">
+                                    <?= $item['date'] ? date('d M Y, H:i', strtotime($item['date'])) : 'Unknown date' ?>
+                                    · <?= ucfirst($item['type']) ?>
+                                </div>
+                                <div class="timeline-title"><?= htmlspecialchars($item['title']) ?></div>
+                                <?php if (!empty($item['body'])): ?>
+                                <div class="timeline-text"><?= nl2br(htmlspecialchars(mb_strimwidth($item['body'], 0, 200, '…'))) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <p class="empty-state">No activity recorded yet.</p>
+                    <?php endif; ?>
+                </div>
+
+            </div><!-- /col-left -->
+
+            <!-- RIGHT COLUMN -->
+            <div class="col-right">
+
+                <!-- Notices Sent -->
+                <div class="glass-card" style="margin-bottom:20px;">
+                    <h3>Notices Sent</h3>
+                    <div class="workflow-graph" style="margin-top:15px;">
+                        <div class="progress-line"></div>
+                        <div class="workflow-stepper">
+                            <?php
+                            $notices = [
+                                'first_notice'  => '1st',
+                                'second_notice' => '2nd',
+                                'third_notice'  => '3rd',
+                            ];
+                            foreach ($notices as $col => $label):
+                                $isSent    = filter_var($contact[$col] ?? false, FILTER_VALIDATE_BOOLEAN);
+                                $cssStatus = $isSent ? 'complete' : 'incomplete';
+                            ?>
+                            <div class="step-item"
+                                 onclick="toggleNotice('<?php echo $id; ?>', '<?php echo $col; ?>', <?php echo $isSent ? 'true' : 'false'; ?>)">
+                                <div class="step-circle status-<?php echo $cssStatus; ?>"></div>
+                                <span class="step-label"><?php echo htmlspecialchars($label); ?></span>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Uploaded Files -->
+                <div class="glass-card" style="margin-bottom:20px;display:flex;flex-direction:column;height:235px;">
+                    <h3>Uploaded Files</h3>
+                    <ul class="activity-list" style="flex:1;overflow-y:auto;margin-bottom:10px;padding-right:5px;">
+                        <?php if (!empty($files)): ?>
+                            <?php foreach ($files as $file): ?>
+                            <li style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0f0f0;">
+                                <a href="<?php echo htmlspecialchars($file['file_path']); ?>" target="_blank"
+                                   style="text-decoration:none;color:#333;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px;">
+                                    <i class="bi bi-file-earmark" style="margin-right:6px;"></i>
+                                    <?php echo htmlspecialchars($file['file_name']); ?>
+                                </a>
+                                <button class="edit-btn"
+                                        onclick="deleteFile(<?php echo $file['id']; ?>, '<?php echo addslashes($file['file_name']); ?>')"
+                                        style="flex-shrink:0;padding:3px 10px;font-size:0.78rem;">
+                                    Delete
+                                </button>
+                            </li>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <li style="color:#888;">No files uploaded.</li>
+                        <?php endif; ?>
+                    </ul>
+                    <button class="btn glass-btn" onclick="document.getElementById('fileModal').style.display='block'">
+                        <i class="bi bi-upload"></i> Upload File
+                    </button>
+                </div>
+
+                <!-- Recent Notes -->
+                <div class="glass-card" style="margin-bottom:20px;height:200px;overflow-y:auto;">
+                    <h3>Recent Notes</h3>
+                    <ul class="activity-list" style="padding:0;list-style:none;">
+                        <?php if (!empty($notes)): ?>
+                            <?php foreach ($notes as $note): ?>
+                            <li style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:15px;padding-bottom:10px;border-bottom:1px solid rgba(0,0,0,.06);">
+                                <div style="flex:1;padding-right:15px;">
+                                    <strong>
+                                        <?php
+                                        echo !empty($note['date'])
+                                            ? date('d M Y, H:i', strtotime($note['date']))
+                                            : 'Unknown Date';
+                                        ?>
+                                    </strong>
+                                    <?php if (!empty($note['title'])): ?>
+                                        <span style="margin-left:8px;font-weight:600;color:var(--color-vibrant-teal);">
+                                            — <?php echo htmlspecialchars($note['title']); ?>
+                                        </span>
+                                    <?php endif; ?>
+                                    <br>
+                                    <?php echo nl2br(htmlspecialchars($note['content'])); ?>
+                                </div>
+                                <button class="edit-btn" onclick="deleteNote(<?php echo $note['id']; ?>)" style="flex-shrink:0;">
+                                    Delete
+                                </button>
+                            </li>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <li style="color:#888;">No notes available.</li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+
+                <!-- Calls -->
+                <div class="glass-card" style="margin-bottom:20px;">
+                    <div class="section-title">
+                        <h3><i class="bi bi-telephone"></i> Calls</h3>
+                    </div>
+                    <?php if (!empty($calls)): ?>
+                        <?php foreach ($calls as $call): ?>
+                        <div class="link-row">
+                            <div style="flex:1;min-width:0;">
+                                <div style="font-weight:600;font-size:.9rem;">
+                                    <?= htmlspecialchars($call['outcome'] ?? $call['title'] ?? 'Call') ?>
+                                </div>
+                                <div style="font-size:.78rem;color:#888;">
+                                    <?= !empty($call['call_date'] ?? $call['date'] ?? null)
+                                        ? date('d M Y, H:i', strtotime($call['call_date'] ?? $call['date']))
+                                        : 'No date' ?>
+                                </div>
+                                <?php if (!empty($call['notes'] ?? $call['content'] ?? null)): ?>
+                                <div style="font-size:.82rem;color:#555;margin-top:2px;">
+                                    <?= htmlspecialchars(mb_strimwidth($call['notes'] ?? $call['content'], 0, 120, '…')) ?>
+                                </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <p class="empty-state">No calls logged.</p>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Emails -->
+                <div class="glass-card" style="margin-bottom:20px;">
+                    <div class="section-title">
+                        <h3><i class="bi bi-envelope"></i> Emails</h3>
+                    </div>
+                    <?php if (!empty($emails)): ?>
+                        <?php foreach ($emails as $email): ?>
+                        <div class="link-row">
+                            <div style="flex:1;min-width:0;">
+                                <div style="font-weight:600;font-size:.9rem;">
+                                    <?= htmlspecialchars($email['subject'] ?? 'Email') ?>
+                                </div>
+                                <div style="font-size:.78rem;color:#888;">
+                                    <?= !empty($email['email_date'] ?? $email['date'] ?? null)
+                                        ? date('d M Y, H:i', strtotime($email['email_date'] ?? $email['date']))
+                                        : 'No date' ?>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <p class="empty-state">No emails logged.</p>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Job Links -->
+                <div class="glass-card" style="margin-bottom:20px;">
+                    <div class="section-title">
+                        <h3><i class="bi bi-link-45deg"></i> Job Links</h3>
+                    </div>
+                    <?php if (!empty($links)): ?>
+                        <?php foreach ($links as $link):
+                            $url = $link['url'] ?? $link['link'] ?? '';
+                            $title = $link['title'] ?? $url;
+                        ?>
+                        <div class="link-row">
+                            <?php if ($url): ?>
+                                <a href="<?= htmlspecialchars($url) ?>" target="_blank" rel="noopener">
+                                    <?= htmlspecialchars($title) ?>
+                                </a>
+                            <?php else: ?>
+                                <span><?= htmlspecialchars($title) ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <p class="empty-state">No job links added.</p>
+                    <?php endif; ?>
+                </div>
+
+            </div><!-- /col-right -->
+        </div><!-- /dashboard-main-grid -->
+    </div>
+</main>
+
+<!-- Social Modal -->
+<div id="socialModal" class="social-modal-overlay" style="display:none;">
+    <div class="glass-card" style="width:400px;margin:100px auto;padding:25px;border-radius:24px;position:relative;">
+        <h3 style="margin-bottom:20px;">Edit Social Links</h3>
+        <input type="hidden" id="socialContactId" value="<?php echo $id; ?>">
+        <div class="form-group" style="margin-bottom:15px;">
+            <label style="color:#666;font-size:.75rem;">LinkedIn URL</label>
+            <input type="text" id="editLinkedin" class="social-modal-input" value="<?php echo htmlspecialchars($contact['linkedin'] ?? ''); ?>">
+        </div>
+        <div class="form-group" style="margin-bottom:15px;">
+            <label style="color:#666;font-size:.75rem;">GitHub URL</label>
+            <input type="text" id="editGithub" class="social-modal-input" value="<?php echo htmlspecialchars($contact['github'] ?? ''); ?>">
+        </div>
+        <div class="form-group" style="margin-bottom:25px;">
+            <label style="color:#666;font-size:.75rem;">Portfolio URL</label>
+            <input type="text" id="editPortfolio" class="social-modal-input" value="<?php echo htmlspecialchars($contact['portfolio'] ?? ''); ?>">
+        </div>
+        <div style="display:flex;gap:10px;">
+            <button onclick="saveSocials()" class="btn" style="background:var(--color-vibrant-teal);color:#fff;padding:10px 20px;border-radius:12px;border:none;cursor:pointer;flex:1;">Save Changes</button>
+            <button onclick="document.getElementById('socialModal').style.display='none'" class="btn" style="background:rgba(0,0,0,.05);color:#333;padding:10px 20px;border-radius:12px;border:none;cursor:pointer;">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Note modal -->
+<div id="noteModal" class="modal" style="display:none;">
+    <div class="glass-card">
+        <span class="close-modal" onclick="document.getElementById('noteModal').style.display='none'">&times;</span>
+        <h3>Add New Note</h3>
+        <input type="hidden" id="currentContactId" value="<?= $contact['id'] ?>">
+        <input type="text" id="noteTitle" placeholder="Title (optional)" style="width:100%;margin-bottom:10px;padding:8px 12px;border-radius:8px;border:1px solid rgba(0,0,0,.15);font-family:inherit;font-size:.95rem;box-sizing:border-box;">
+        <textarea id="newNote" rows="4" placeholder="Write your note here..."></textarea>
+        <button class="edit-btn" onclick="saveNote()">Save Note</button>
+    </div>
+</div>
+
+<!-- File upload modal -->
+<div id="fileModal" class="modal" style="display:none;">
+    <div class="glass-card">
+        <span class="close-modal" onclick="document.getElementById('fileModal').style.display='none'">&times;</span>
+        <h3>Upload File</h3>
+        <input type="hidden" id="fileContactId" value="<?= $contact['id'] ?>">
+        <input type="file" id="fileInput">
+        <button class="edit-btn" onclick="uploadFile()">Upload</button>
+    </div>
+</div>
+
+<script>
+const CSRF_TOKEN = <?php echo json_encode($csrfToken); ?>;
+const USER_DATA  = <?php echo json_encode($userData);  ?>;
+
+async function updateContact(action, data) {
+    try {
+        const response = await fetch('../actions/update_contact_field.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
+            body: JSON.stringify({ action, ...data })
+        });
+        const text = await response.text();
+        try {
+            const res = JSON.parse(text);
+            if (!response.ok || !res.success) {
+                console.error('Update failed:', res.error || text);
+                return { success: false, error: res.error || 'Unknown server error' };
+            }
+            return res;
+        } catch {
+            console.error('Server returned non-JSON:', text);
+            return { success: false, error: 'Invalid JSON from server' };
+        }
+    } catch (e) {
+        console.error('Network error:', e);
+        return { success: false, error: 'Network/Connection error' };
+    }
+}
+
+document.addEventListener('click', async function (event) {
+    const toggle = event.target.closest('.toggle-wrapper');
+    if (!toggle) return;
+    event.preventDefault();
+    const contactId    = toggle.dataset.contactId;
+    const currentState = parseInt(toggle.dataset.state, 10);
+    const newState     = currentState === 1 ? 0 : 1;
+    const typeMap = {
+        'active-toggle-wrapper': 'active',
+        'opted-out-toggle'     : 'opted_out',
+        'placed-toggle'        : 'placed_transitioned',
+        'defaulter-toggle'     : 'defaulter',
+        'NoContact-toggle'     : 'NoContact',
+    };
+    const type = Object.entries(typeMap).find(([cls]) => toggle.classList.contains(cls))?.[1];
+    if (!type) return;
+    const res = await updateContact('toggle_status', { id: contactId, type, value: newState });
+    if (res?.success) location.reload();
+    else alert('Update failed. Check the browser console for details.');
+});
+
+document.getElementById('profilePicTrigger').addEventListener('click', function (e) {
+    e.stopPropagation();
+    document.getElementById('profileDropdown').classList.toggle('show');
+});
+document.addEventListener('click', function (e) {
+    const dropdown = document.getElementById('profileDropdown');
+    if (dropdown && !e.target.closest('.profile-menu-container')) dropdown.classList.remove('show');
+    ['profilePopup', 'noteModal', 'fileModal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && e.target === el) el.style.display = 'none';
+    });
+});
+
+function openProfilePopup() {
+    document.getElementById('profileName').value     = USER_DATA.username    || '';
+    document.getElementById('profileEmail').value    = USER_DATA.email       || '';
+    document.getElementById('profilePicUrl').value   = USER_DATA.profile_pic || '';
+    document.getElementById('profilePicPreview').src = USER_DATA.profile_pic || '../assets/img/ProfileLogo.jpg';
+    document.getElementById('profilePopup').style.display = 'block';
+    document.getElementById('profileDropdown').classList.remove('show');
+}
+function saveProfile() {
+    const params = new URLSearchParams({
+        name: document.getElementById('profileName').value,
+        email: document.getElementById('profileEmail').value,
+        pic: document.getElementById('profilePicUrl').value,
+        csrf_token: CSRF_TOKEN,
+    });
+    fetch('../actions/update_profile.php', { method: 'POST', body: params })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) { document.getElementById('profilePopup').style.display = 'none'; location.reload(); }
+            else alert('Error: ' + data.message);
+        });
+}
+
+function toggleNotice(id, noticeColumn, currentStatus) {
+    const newStatus = currentStatus ? 0 : 1;
+    fetch('../actions/update_notices.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
+        body: `id=${id}&column=${noticeColumn}&status=${newStatus}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
+    })
+    .then(r => r.text())
+    .then(text => {
+        try {
+            const data = JSON.parse(text);
+            if (data.success) location.reload();
+            else alert('Server Error: ' + data.error);
+        } catch {
+            console.error('toggleNotice non-JSON:', text);
+            alert('Unexpected server response.');
+        }
+    });
+}
+
+function openSocialModal() {
+    document.getElementById('socialModal').style.display = 'block';
+}
+function saveSocials() {
+    const id = document.getElementById('socialContactId').value;
+    const linkedin = document.getElementById('editLinkedin').value;
+    const github = document.getElementById('editGithub').value;
+    const portfolio = document.getElementById('editPortfolio').value;
+    fetch('../actions/update_socials.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
+        body: `id=${id}&linkedin=${encodeURIComponent(linkedin)}&github=${encodeURIComponent(github)}&portfolio=${encodeURIComponent(portfolio)}`
+    })
+    .then(r => r.json())
+    .then(data => { if (data.success) location.reload(); else alert('Error updating social links.'); });
+}
+
+function openForm(type) {
+    if (type === 'note') document.getElementById('noteModal').style.display = 'block';
+}
+
+async function saveNote() {
+    const contactId = document.getElementById('currentContactId').value;
+    const noteText  = document.getElementById('newNote').value.trim();
+    const noteTitle = document.getElementById('noteTitle').value.trim();
+    if (!noteText) { alert('Please enter a note before saving.'); return; }
+    try {
+        const response = await fetch('../actions/update_note.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
+            body: `contact_id=${encodeURIComponent(contactId)}&note=${encodeURIComponent(noteText)}&title=${encodeURIComponent(noteTitle)}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
+        });
+        const data = JSON.parse(await response.text());
+        if (data.success) {
+            document.getElementById('noteModal').style.display = 'none';
+            document.getElementById('newNote').value = '';
+            document.getElementById('noteTitle').value = '';
+            location.reload();
+        } else alert('Error saving note: ' + (data.error || 'Unknown error'));
+    } catch (e) {
+        console.error(e);
+        alert('Could not save the note.');
+    }
+}
+
+async function deleteNote(noteId) {
+    if (!confirm('Are you sure you want to delete this note?')) return;
+    try {
+        const response = await fetch('../actions/delete_note.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
+            body: `note_id=${noteId}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
+        });
+        const data = JSON.parse(await response.text());
+        if (data.success) location.reload();
+        else alert('Error deleting note: ' + (data.error || 'Unknown'));
+    } catch (e) {
+        console.error(e);
+        alert('Delete failed.');
+    }
+}
+
+async function deleteFile(fileId, fileName) {
+    if (!confirm(`Delete "${fileName}"? This cannot be undone.`)) return;
+    try {
+        const response = await fetch('../actions/delete_file.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
+            body: `file_id=${fileId}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
+        });
+        const data = JSON.parse(await response.text());
+        if (data.success) location.reload();
+        else alert('Error deleting file: ' + (data.error || 'Unknown'));
+    } catch (e) {
+        console.error(e);
+        alert('Delete failed.');
+    }
+}
+
+async function uploadFile() {
+    const contactId = document.getElementById('fileContactId').value;
+    const fileInput = document.getElementById('fileInput');
+    if (fileInput.files.length === 0) { alert('Please select a file first.'); return; }
+    const formData = new FormData();
+    formData.append('contact_id', contactId);
+    formData.append('file', fileInput.files[0]);
+    formData.append('csrf_token', CSRF_TOKEN);
+    try {
+        const response = await fetch('../actions/add_file.php', { method: 'POST', body: formData });
+        const data = JSON.parse(await response.text());
+        if (data.success) { alert('File uploaded successfully!'); location.reload(); }
+        else alert('Upload error: ' + (data.error || 'Unknown server error'));
+    } catch (err) {
+        console.error(err);
+        alert('A system error occurred.');
+    }
+}
+
+async function toggleStep(contactId, stepName, currentStatus) {
+    const newStatus = (currentStatus === 'complete') ? 'incomplete' : 'complete';
+    try {
+        const response = await fetch('../actions/update_workflow.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
+            body: `contact_id=${contactId}&step_name=${encodeURIComponent(stepName)}&status=${newStatus}`
+        });
+        const data = await response.json();
+        if (data.success) location.reload();
+        else alert('Error: ' + (data.error || 'Could not update step.'));
+    } catch (err) {
+        console.error(err);
+        alert('A network or system error occurred.');
+    }
+}
+
+(function checkCachePrompt() {
+    const today = new Date().toDateString();
+    const lastPrompt = localStorage.getItem('cache_prompt_date');
+    if (lastPrompt !== today) {
+        localStorage.setItem('cache_prompt_date', today);
+        location.reload();
+    }
+})();
+</script>
+</body>
+</html>

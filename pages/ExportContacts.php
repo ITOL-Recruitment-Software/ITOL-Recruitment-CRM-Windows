@@ -1,0 +1,205 @@
+<?php
+session_start();
+require_once __DIR__ . '/../config/config.php';
+
+// ============================
+// SECURITY CHECK
+// ============================
+if (!isset($_SESSION['username'])) {
+    header("Location: Login.php");
+    exit();
+}
+
+// Only boss can export
+$role_stmt = $conn->prepare("SELECT role FROM users WHERE username = ?");
+$role_stmt->bind_param("s", $_SESSION['username']);
+$role_stmt->execute();
+$role = strtolower($role_stmt->get_result()->fetch_assoc()['role'] ?? 'staff');
+$role_stmt->close();
+
+if ($role !== 'boss') {
+    header("Location: contacts.php");
+    exit();
+}
+
+// ============================
+// GET FILTERS FROM URL
+// ============================
+$tab            = $_GET['tab'] ?? 'contacts';
+$search         = trim($_GET['search'] ?? '');
+$filter_user    = trim($_GET['assigned_user'] ?? '');
+$status_filter  = $_GET['status_filter'] ?? '';
+$course_filter  = $_GET['course_filter'] ?? '';
+$placed_filter  = $_GET['placed_filter'] ?? '';
+$package_filter = $_GET['package_filter'] ?? '';
+$date_from      = $_GET['date_from'] ?? '';
+$date_to        = $_GET['date_to'] ?? '';
+$refund_filter  = $_GET['refund_filter'] ?? '';
+
+// ============================
+// BUILD QUERY
+// ============================
+if ($tab === 'guarantee') {
+    $sql    = "SELECT * FROM contacts WHERE guaranteed = 1";
+    $params = [];
+    $types  = "";
+} else {
+    $sql    = "SELECT * FROM contacts WHERE 1=1";
+    $params = [];
+    $types  = "";
+}
+
+if ($filter_user !== '') {
+    $sql     .= " AND assigned_user = ?";
+    $params[] = $filter_user;
+    $types   .= "s";
+}
+
+if ($search !== '') {
+    $sql   .= " AND (profile_id LIKE ? OR name LIKE ? OR surname LIKE ? OR email LIKE ? OR phone LIKE ?)";
+    $term   = "%$search%";
+    $params = array_merge($params, array_fill(0, 5, $term));
+    $types .= "sssss";
+}
+
+if ($course_filter !== '') {
+    $sql     .= " AND course = ?";
+    $params[] = $course_filter;
+    $types   .= "s";
+}
+
+if ($package_filter !== '') {
+    $sql     .= " AND package = ?";
+    $params[] = $package_filter;
+    $types   .= "s";
+}
+
+if ($placed_filter === 'placed') {
+    $sql .= " AND placed_transitioned = 'Placed'";
+} elseif ($placed_filter === 'not_placed') {
+    $sql .= " AND (placed_transitioned IS NULL OR placed_transitioned <> 'Placed')";
+}
+
+if ($tab !== 'guarantee') {
+    if ($status_filter === 'active') {
+        $sql .= " AND active = 1";
+    } elseif ($status_filter === 'inactive') {
+        $sql .= " AND active = 0";
+    } elseif ($status_filter === 'opted_out') {
+        $sql .= " AND opted_out = 1";
+    } elseif ($status_filter === 'defaulter') {
+        $sql .= " AND defaulter = 1";
+    } elseif ($status_filter === 'no_contact') {
+        $sql .= " AND NoContact = 1";
+    }
+}
+
+if ($tab === 'guarantee') {
+    if ($refund_filter === 'yes') {
+        $sql .= " AND refund_given = 1";
+    } elseif ($refund_filter === 'no') {
+        $sql .= " AND (refund_given = 0 OR refund_given IS NULL)";
+    }
+}
+
+if ($date_from !== '') {
+    $sql     .= " AND start_date >= ?";
+    $params[] = $date_from;
+    $types   .= "s";
+}
+
+if ($date_to !== '') {
+    $sql     .= " AND start_date <= ?";
+    $params[] = $date_to;
+    $types   .= "s";
+}
+
+$sql .= " ORDER BY name ASC, surname ASC";
+
+$stmt = $conn->prepare($sql);
+if (!empty($params)) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$result = $stmt->get_result();
+
+// ============================
+// SET HEADERS FOR EXCEL DOWNLOAD
+// ============================
+$filename = ($tab === 'guarantee' ? 'Guarantee_Students_' : 'Contacts_') . date('Y-m-d') . '.xls';
+
+header("Content-Type: application/vnd.ms-excel; charset=utf-8");
+header("Content-Disposition: attachment; filename=\"$filename\"");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+// UTF-8 BOM so Excel opens special characters correctly
+echo "\xEF\xBB\xBF";
+
+// ============================
+// BUILD EXCEL TABLE
+// ============================
+echo "<table border='1' cellpadding='5' cellspacing='0'>";
+echo "<thead>";
+echo "<tr style='background:#00B2A9; color:#FFFFFF; font-weight:bold;'>
+        <th>Start Date</th>
+        <th>Profile ID</th>
+        <th>Name</th>
+        <th>Surname</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Course</th>
+        <th>Package</th>
+        <th>Company</th>
+        <th>Assigned User</th>
+        <th>Active</th>
+        <th>Guaranteed</th>
+        <th>Placed</th>
+        <th>Refund Given</th>
+        <th>Opted Out</th>
+        <th>Defaulter</th>
+        <th>No Contact</th>
+      </tr>";
+echo "</thead>";
+echo "<tbody>";
+
+if ($result && $result->num_rows > 0) {
+    while ($row = $result->fetch_assoc()) {
+        $active     = ((int)($row['active'] ?? 0) === 1) ? 'Yes' : 'No';
+        $guaranteed = ((int)($row['guaranteed'] ?? 0) === 1) ? 'Yes' : 'No';
+        $placed     = (($row['placed_transitioned'] ?? '') === 'Placed') ? 'Yes' : 'No';
+        $refund     = ((int)($row['refund_given'] ?? 0) === 1) ? 'Yes' : 'No';
+        $optedOut   = ((int)($row['opted_out'] ?? 0) === 1) ? 'Yes' : 'No';
+        $defaulter  = ((int)($row['defaulter'] ?? 0) === 1) ? 'Yes' : 'No';
+        $noContact  = ((int)($row['NoContact'] ?? 0) === 1) ? 'Yes' : 'No';
+
+        echo "<tr>
+                <td>" . htmlspecialchars($row['start_date'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['profile_id'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['name'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['surname'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['email'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['phone'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['course'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['package'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['company'] ?? '') . "</td>
+                <td>" . htmlspecialchars($row['assigned_user'] ?? '') . "</td>
+                <td>$active</td>
+                <td>$guaranteed</td>
+                <td>$placed</td>
+                <td>$refund</td>
+                <td>$optedOut</td>
+                <td>$defaulter</td>
+                <td>$noContact</td>
+              </tr>";
+    }
+} else {
+    echo "<tr><td colspan='17' style='text-align:center;'>No contacts found.</td></tr>";
+}
+
+echo "</tbody>";
+echo "</table>";
+
+$stmt->close();
+$conn->close();
+exit();
