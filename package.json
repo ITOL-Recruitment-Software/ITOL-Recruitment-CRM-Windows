@@ -21,31 +21,8 @@
       "output": "release"
     },
     "files": [
-      "desktop/**/*",
-      "pages/**/*",
-      "actions/**/*",
-      "api/**/*",
-      "assets/**/*",
-      "config/config.php",
-      "config/.env.example",
-      "includes/**/*",
-      "middleware/**/*",
-      "partials/**/*",
-      "process/**/*",
-      "scripts/**/*",
-      "system/**/*",
-      "atsSystem/**/*",
-      "vendor/**/*",
-      "index.html",
-      "403.php",
-      "404.php",
-      "500.php",
-      "composer.json",
-      "!actions/uploads/**",
-      "!profileImages/**",
-      "!config/.env",
-      "!**/*.log",
-      "!**/.git/**"
+      "desktop/main.js",
+      "package.json"
     ],
     "win": {
       "target": [
