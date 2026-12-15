@@ -1,0 +1,352 @@
+/* Job Board — modern directory layout */
+.jb-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+.jb-hero h1 {
+    font-size: 1.55rem;
+    font-weight: 800;
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.jb-hero p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+}
+.jb-stats {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.jb-stat {
+    min-width: 100px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.9);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-sm);
+    text-align: center;
+}
+.jb-stat .n {
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+.jb-stat .l {
+    font-size: 0.7rem;
+    color: var(--color-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.filters-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    padding: 14px 16px;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 22px;
+}
+.search-wrap {
+    flex: 1;
+    min-width: 200px;
+    position: relative;
+}
+.search-wrap i {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-muted);
+}
+.search-wrap input {
+    width: 100%;
+    padding: 11px 14px 11px 40px;
+    border: 1.5px solid var(--color-border);
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-family: inherit;
+    background: #f8fafc;
+}
+.search-wrap input:focus {
+    outline: none;
+    border-color: var(--color-vibrant-teal);
+    background: #fff;
+    box-shadow: 0 0 0 3px var(--color-soft-teal);
+}
+.filter-select {
+    padding: 11px 14px;
+    border: 1.5px solid var(--color-border);
+    border-radius: 12px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    background: #fff;
+    min-width: 140px;
+}
+.chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+}
+.chips-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-muted);
+}
+.filter-chip {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1.5px solid var(--color-border);
+    background: #fff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: var(--transition);
+}
+.filter-chip:hover { border-color: rgba(0,178,169,0.35); color: #007a73; }
+.filter-chip.active {
+    background: rgba(0,178,169,0.14);
+    border-color: rgba(0,178,169,0.4);
+    color: #007a73;
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 8px 0 14px;
+}
+.section-header h2 {
+    font-size: 1.05rem;
+    font-weight: 800;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.section-header h2 i { color: var(--color-vibrant-teal); }
+
+.boards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.board-card {
+    background: rgba(255,255,255,0.95);
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: var(--shadow-sm);
+    transition: var(--transition);
+    position: relative;
+    overflow: hidden;
+}
+.board-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--color-vibrant-teal), var(--color-electric-purple));
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+.board-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-md);
+}
+.board-card:hover::before { opacity: 1; }
+.board-card.featured {
+    border-color: rgba(0,178,169,0.35);
+    background: linear-gradient(165deg, rgba(0,178,169,0.06), #fff 40%);
+}
+
+.board-top {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+}
+.board-logo {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+.board-name {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+.board-type {
+    font-size: 0.75rem;
+    color: var(--color-muted);
+    font-weight: 600;
+    margin-top: 2px;
+}
+.board-desc {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #4b5563;
+    line-height: 1.5;
+    flex: 1;
+}
+.board-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.board-tags .tag,
+.agency-tags .tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    text-transform: capitalize;
+}
+.tag.teal { background: rgba(0,178,169,0.12); color: #0f766e; }
+.tag.blue { background: rgba(13,110,253,0.12); color: #1d4ed8; }
+.tag.green { background: rgba(34,197,94,0.12); color: #15803d; }
+.tag.orange { background: rgba(253,126,20,0.12); color: #c2410c; }
+.tag.navy { background: rgba(27,29,33,0.08); color: #374151; }
+.board-badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(155,93,229,0.15);
+    color: #6b21a8;
+}
+.board-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+}
+.visit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border-radius: 11px;
+    background: var(--color-vibrant-teal);
+    color: #fff;
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 700;
+    transition: var(--transition);
+}
+.visit-btn:hover {
+    background: #009a92;
+    transform: translateY(-1px);
+}
+
+/* Agencies as compact app tiles */
+.agencies-app-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+}
+.agency-app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    padding: 18px 12px;
+    background: rgba(255,255,255,0.95);
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: var(--shadow-sm);
+    transition: var(--transition);
+    position: relative;
+}
+.agency-app:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+    border-color: rgba(0,178,169,0.3);
+}
+.agency-app.featured::after {
+    content: '★';
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    color: #9B5DE5;
+    font-size: 0.85rem;
+}
+.agency-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.95rem;
+}
+.agency-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.agency-type {
+    font-size: 0.68rem;
+    color: var(--color-muted);
+    font-weight: 600;
+}
+.agency-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: center;
+}
+
+.view-toggle {
+    display: flex;
+    gap: 6px;
+}
+.view-toggle button {
+    width: 36px;
+    height: 36px;
+    border: 1.5px solid var(--color-border);
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+    color: var(--color-muted);
+}
+.view-toggle button.active {
+    background: rgba(0,178,169,0.12);
+    border-color: rgba(0,178,169,0.35);
+    color: #007a73;
+}
+
+@media (max-width: 700px) {
+    .boards-grid { grid-template-columns: 1fr; }
+    .agencies-app-grid { grid-template-columns: repeat(2, 1fr); }
+}

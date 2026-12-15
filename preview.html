@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRM Live Preview Hub</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    body{font-family:Inter,system-ui,sans-serif;margin:0;min-height:100vh;background:
+      radial-gradient(ellipse at 15% 15%,rgba(155,93,229,.14),transparent 55%),
+      radial-gradient(ellipse at 85% 85%,rgba(0,178,169,.12),transparent 55%),#f4f6f9;
+      padding:40px 20px;color:#1B1D21}
+    .wrap{max-width:720px;margin:0 auto}
+    h1{font-size:1.6rem;margin:0 0 8px}
+    p{color:#5C616C;margin:0 0 24px}
+    .grid{display:grid;gap:12px}
+    a.card{display:block;padding:18px 20px;background:#fff;border:1px solid rgba(27,29,33,.08);
+      border-radius:16px;text-decoration:none;color:inherit;box-shadow:0 4px 16px rgba(27,29,33,.05);
+      transition:.2s}
+    a.card:hover{transform:translateY(-2px);border-color:rgba(0,178,169,.35)}
+    a.card strong{display:block;font-size:1rem;margin-bottom:4px}
+    a.card span{font-size:.88rem;color:#5C616C}
+    .badge{display:inline-block;background:rgba(0,178,169,.12);color:#0f766e;font-size:.72rem;
+      font-weight:700;padding:4px 10px;border-radius:999px;margin-bottom:16px}
+    .note{margin-top:24px;padding:14px 16px;background:rgba(253,126,20,.1);border-radius:12px;font-size:.88rem;color:#9a3412}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge">LIVE PREVIEW · DEMO MODE</div>
+    <h1>ITOL Recruitment CRM</h1>
+    <p>Click a page to open it with a demo boss session (no real database required in this environment).</p>
+    <div class="grid">
+      <a class="card" href="pages/preview_login.php?go=Job_board.php"><strong>Job Board</strong><span>Redesigned directory · search &amp; filters</span></a>
+      <a class="card" href="pages/preview_login.php?go=ATS_dashboard.php"><strong>ATS CV Checker</strong><span>Split workspace · score &amp; keywords</span></a>
+      <a class="card" href="pages/preview_login.php?go=settings.php"><strong>Settings</strong><span>Users · System · Security tabs</span></a>
+      <a class="card" href="pages/preview_login.php?go=Boss_dashboard.php"><strong>Dashboard</strong><span>Boss overview</span></a>
+      <a class="card" href="pages/Login.php"><strong>Login page</strong><span>UI only — use Demo hub links for app pages</span></a>
+      <a class="card" href="pages/errors/404.php"><strong>404 Error page</strong><span>Branded error layout</span></a>
+    </div>
+    <div class="note">Preview mode is on because MySQLi is not installed in this sandbox. On your server with a real <code>.env</code> database, full login and data work normally.</div>
+  </div>
+</body>
+</html>

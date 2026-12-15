@@ -1,0 +1,718 @@
+<?php
+declare(strict_types=1);
+session_start();
+
+// ── HTTP Security Headers ─────────────────────────────────────────────
+header("X-Content-Type-Options: nosniff");
+header("X-Frame-Options: DENY");
+header("X-XSS-Protection: 1; mode=block");
+header("Referrer-Policy: strict-origin-when-cross-origin");
+header("Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()");
+header("Strict-Transport-Security: max-age=31536000; includeSubDomains; preload");
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: https: blob:; connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';");
+header("Cache-Control: no-store, no-cache, must-revalidate, private");
+header("Pragma: no-cache");
+
+// ── Session timeout ───────────────────────────────────────────────────
+$timeout = 7200;
+if (!isset($_SESSION['username'])) {
+    header("Location: Login.php");
+    exit();
+}
+if (isset($_SESSION['LAST_ACTIVITY']) && (time() - $_SESSION['LAST_ACTIVITY']) > $timeout) {
+    session_unset();
+    session_destroy();
+    header("Location: Login.php");
+    exit();
+}
+$_SESSION['LAST_ACTIVITY'] = time();
+$username = $_SESSION['username'];
+
+require_once 'config.php';
+require_once './middleware/CsrfToken.php';
+if (!isset($conn) || !$conn) die('Database connection unavailable.');
+$csrfToken = CsrfToken::generate();
+
+// ── Activity logging ──────────────────────────────────────────────────
+$lastPage = basename($_SERVER['PHP_SELF']);
+function getClientIP(): string {
+    if (!empty($_SERVER['HTTP_CLIENT_IP']) && filter_var($_SERVER['HTTP_CLIENT_IP'], FILTER_VALIDATE_IP)) {
+        return $_SERVER['HTTP_CLIENT_IP'];
+    }
+    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        $ip = trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
+        if (filter_var($ip, FILTER_VALIDATE_IP)) return $ip;
+    }
+    return $_SERVER['REMOTE_ADDR'] ?? 'Unknown';
+}
+$clientIP = getClientIP();
+$s = $conn->prepare("UPDATE users SET last_login_time=NOW(), last_ip_address=?, last_page_visited=? WHERE username=?");
+$s->bind_param("sss", $clientIP, $lastPage, $username);
+$s->execute();
+$s->close();
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="Referrer-Policy" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: https: blob:; connect-src 'self' https://api.github.com; frame-ancestors 'none';">
+    <title>GitHub Projects | ABS Recruitment</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --color-deep-obsidian: #1B1D21;
+            --color-vibrant-teal: #00B2A9;
+            --color-soft-teal: rgba(0, 178, 169, 0.18);
+            --color-electric-purple: #9B5DE5;
+            --color-clean-white: #FFFFFF;
+            --color-muted: #5C616C;
+            --color-border: rgba(27, 29, 33, 0.08);
+            --top-nav-height: 72px;
+            --sidebar-width: 260px;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --shadow-sm: 0 4px 16px rgba(27, 29, 33, 0.05);
+            --shadow-md: 0 10px 30px rgba(27, 29, 33, 0.08);
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background:
+                radial-gradient(ellipse at 15% 15%, rgba(155, 93, 229, 0.14) 0%, transparent 55%),
+                radial-gradient(ellipse at 85% 85%, rgba(0, 178, 169, 0.12) 0%, transparent 55%),
+                #f4f6f9;
+            color: var(--color-deep-obsidian);
+            display: grid;
+            grid-template-columns: var(--sidebar-width) 1fr;
+            min-height: 100vh;
+            padding-top: var(--top-nav-height);
+            -webkit-font-smoothing: antialiased;
+            letter-spacing: -0.01em;
+        }
+        ::selection { background: rgba(0,178,169,0.2); color: var(--color-deep-obsidian); }
+
+        /* ── Demo banner ── */
+        .demo-banner {
+            position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+            z-index: 2000; display: flex; align-items: center; gap: 10px;
+            padding: 10px 20px 10px 16px;
+            background: rgba(255,255,255,0.92); backdrop-filter: blur(16px);
+            border: 1px solid rgba(155,93,229,0.25); border-radius: 40px;
+            box-shadow: 0 6px 24px rgba(155,93,229,0.15), 0 2px 8px rgba(27,29,33,0.06);
+            font-size: .82rem; font-weight: 600; color: var(--color-deep-obsidian);
+            white-space: nowrap; max-width: calc(100vw - 40px);
+        }
+        .demo-banner .demo-icon {
+            width: 28px; height: 28px; border-radius: 50%;
+            background: linear-gradient(135deg,#9B5DE5,#00B2A9);
+            color:#fff; display:grid; place-items:center; font-size:.85rem; flex-shrink:0;
+        }
+        .demo-banner .demo-text { display:flex; flex-direction:column; gap:1px; line-height:1.25; }
+        .demo-banner .demo-label {
+            font-size:.68rem; font-weight:700; text-transform:uppercase;
+            letter-spacing:.06em; color:var(--color-electric-purple);
+        }
+        .demo-banner .demo-msg { font-size:.82rem; font-weight:600; color:var(--color-deep-obsidian); }
+        .demo-banner .demo-close {
+            margin-left:6px; width:24px; height:24px; border:none;
+            background:rgba(0,0,0,0.05); border-radius:50%; cursor:pointer;
+            display:grid; place-items:center; color:var(--color-muted);
+            font-size:.75rem; transition:var(--transition); flex-shrink:0;
+        }
+        .demo-banner .demo-close:hover { background:rgba(239,68,68,0.12); color:#991b1b; }
+
+        /* ── Top nav ── */
+        .top-nav {
+            position:fixed; top:0; left:0; width:100%; height:var(--top-nav-height);
+            padding:0 32px; background:rgba(255,255,255,0.78);
+            backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+            border-bottom:1px solid rgba(27,29,33,0.07); z-index:1000;
+            display:flex; align-items:center;
+            box-shadow:0 1px 12px rgba(27,29,33,0.04);
+        }
+        .nav-content { width:100%; max-width:1920px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; }
+        .brand-logo img { height:34px; width:auto; }
+        .user-actions { display:flex; align-items:center; gap:16px; }
+        .welcome-text { font-size:.9rem; color:var(--color-muted); }
+        .nav-profile-pic {
+            width:40px; height:40px; border-radius:50%; object-fit:cover;
+            border:2px solid #fff; box-shadow:0 4px 12px rgba(0,0,0,0.1); cursor:pointer;
+        }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            position:fixed; top:var(--top-nav-height); left:0;
+            width:var(--sidebar-width); height:calc(100vh - var(--top-nav-height));
+            padding:24px 16px; display:flex; flex-direction:column; gap:8px;
+            background:rgba(255,255,255,0.72); backdrop-filter:blur(20px);
+            border-right:1px solid rgba(27,29,33,0.07); overflow-y:auto; z-index:900;
+        }
+        .sidebar-item {
+            padding:13px 16px; border-radius:var(--radius-md); text-decoration:none;
+            color:var(--color-deep-obsidian); font-weight:600; font-size:.92rem;
+            display:flex; align-items:center; gap:12px;
+            transition:var(--transition); border:1px solid transparent;
+        }
+        .sidebar-item:hover { background:rgba(0,178,169,0.08); border-color:rgba(0,178,169,0.12); color:#007a73; }
+        .sidebar-item.active { background:rgba(0,178,169,0.12); border-color:rgba(0,178,169,0.2); color:#007a73; }
+        .sidebar-support {
+            margin-top:auto; margin-bottom:8px; padding:18px 16px;
+            background:linear-gradient(145deg,#f3e8ff,#ede4ff);
+            border-radius:var(--radius-md); text-align:center;
+            border:1px solid rgba(155,93,229,0.15);
+        }
+        .sidebar-support h6 { margin:0; font-size:.9rem; font-weight:700; }
+        .sidebar-support p { margin:6px 0 14px; font-size:.78rem; color:#5c5668; }
+        .support-btn {
+            display:block; padding:9px 14px; border:1.5px solid #6cc4e8;
+            border-radius:10px; color:#1a7a9c; background:rgba(255,255,255,0.7);
+            font-size:.82rem; font-weight:600; text-decoration:none;
+        }
+        .support-btn:hover { background:#6cc4e8; color:#fff; }
+
+        /* ── Main ── */
+        .dashboard-container {
+            grid-column:2; width:100%; max-width:1920px;
+            padding:28px 32px; min-height:calc(100vh - var(--top-nav-height));
+        }
+        .main-content { width:100%; }
+
+        /* ── Page header ── */
+        .page-header {
+            display:flex; justify-content:space-between; align-items:flex-start;
+            margin-bottom:24px; flex-wrap:wrap; gap:16px;
+        }
+        .page-header h1 { font-size:1.5rem; font-weight:800; margin:0 0 4px; display:flex; align-items:center; gap:10px; }
+        .page-header h1 i { color:var(--color-vibrant-teal); }
+        .page-header p { color:var(--color-muted); font-size:.9rem; margin:0; }
+        .cta-btn {
+            display:inline-flex; align-items:center; gap:8px;
+            padding:12px 20px; border-radius:12px; border:none;
+            background:linear-gradient(135deg,var(--color-vibrant-teal),#009a92);
+            color:#fff; font-weight:700; font-size:.9rem; cursor:pointer;
+            box-shadow:0 4px 14px rgba(0,178,169,0.28); transition:var(--transition);
+        }
+        .cta-btn:hover { transform:translateY(-2px); box-shadow:0 8px 22px rgba(0,178,169,0.38); }
+
+        /* ── Filters bar ── */
+        .filters-bar {
+            background:#fff; border-radius:var(--radius-lg);
+            border:1px solid var(--color-border); box-shadow:var(--shadow-sm);
+            padding:18px 20px; margin-bottom:24px;
+            display:flex; flex-wrap:wrap; gap:12px; align-items:center;
+        }
+        .search-wrap { flex:1; min-width:200px; position:relative; }
+        .search-wrap i { position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--color-muted); font-size:1rem; }
+        .search-wrap input {
+            width:100%; padding:12px 14px 12px 42px;
+            border:1.5px solid var(--color-border); border-radius:12px;
+            font-family:inherit; font-size:.9rem; background:#f9fafb; outline:none;
+            transition:var(--transition);
+        }
+        .search-wrap input:focus { border-color:var(--color-vibrant-teal); background:#fff; box-shadow:0 0 0 3px var(--color-soft-teal); }
+        .filter-select {
+            padding:12px 14px; border:1.5px solid var(--color-border); border-radius:12px;
+            font-family:inherit; font-size:.88rem; background:#f9fafb;
+            color:var(--color-deep-obsidian); outline:none; min-width:140px;
+            cursor:pointer; transition:var(--transition);
+        }
+        .filter-select:focus { border-color:var(--color-vibrant-teal); box-shadow:0 0 0 3px var(--color-soft-teal); }
+
+        /* ── Chips ── */
+        .chips-row {
+            display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+            width:100%;
+        }
+        .chips-label {
+            font-size:.78rem; font-weight:700; color:var(--color-muted);
+            text-transform:uppercase; letter-spacing:.04em; margin-right:4px;
+        }
+        .filter-chip {
+            padding:7px 13px; border-radius:20px; font-size:.78rem; font-weight:600;
+            border:1.5px solid var(--color-border); background:#fff; cursor:pointer;
+            transition:var(--transition); color:var(--color-deep-obsidian);
+            display:inline-flex; align-items:center; gap:5px;
+        }
+        .filter-chip .chip-dot {
+            width:7px; height:7px; border-radius:50%; flex-shrink:0;
+        }
+        .filter-chip:hover { background:rgba(0,178,169,0.07); border-color:rgba(0,178,169,0.3); color:#007a73; }
+        .filter-chip.active { background:rgba(0,178,169,0.12); border-color:rgba(0,178,169,0.35); color:#007a73; }
+
+        /* ── Stats strip ── */
+        .stats-strip {
+            display:grid;
+            grid-template-columns:repeat(6,1fr);
+            gap:12px; margin-bottom:24px;
+        }
+        .stat-pill {
+            background:#fff; border:1px solid var(--color-border); border-radius:var(--radius-md);
+            padding:16px 12px; text-align:center; box-shadow:var(--shadow-sm); transition:var(--transition);
+        }
+        .stat-pill:hover { transform:translateY(-3px); box-shadow:var(--shadow-md); }
+        .stat-pill .num { font-size:1.45rem; font-weight:800; line-height:1; margin-bottom:4px; }
+        .stat-pill .lbl { font-size:.68rem; font-weight:600; color:var(--color-muted); text-transform:uppercase; letter-spacing:.04em; }
+
+        /* ── Board layout ── */
+        .board-layout { display:grid; grid-template-columns:1fr 320px; gap:24px; align-items:start; }
+        .repos-list { display:flex; flex-direction:column; gap:14px; }
+
+        /* ── Repo cards ── */
+        .repo-card {
+            background:#fff; border:1px solid var(--color-border); border-radius:var(--radius-lg);
+            padding:22px 24px; box-shadow:var(--shadow-sm); transition:var(--transition); cursor:pointer;
+            display:grid; grid-template-columns:1fr auto; gap:16px; align-items:start;
+        }
+        .repo-card:hover { transform:translateY(-3px); box-shadow:var(--shadow-md); border-color:rgba(0,178,169,0.25); }
+        .repo-card.featured { border-color:rgba(0,178,169,0.35); background:linear-gradient(135deg,#fff 0%,rgba(0,178,169,0.04) 100%); }
+        .repo-header { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+        .repo-icon {
+            width:48px; height:48px; border-radius:12px;
+            background:linear-gradient(135deg,#e0f7f5,#f3e8ff);
+            display:grid; place-items:center; font-weight:800; font-size:1.1rem; color:#007a73;
+            flex-shrink:0; border:1px solid rgba(0,0,0,0.04);
+        }
+        .repo-title { font-size:1.05rem; font-weight:700; margin:0 0 2px; color:var(--color-deep-obsidian); }
+        .repo-meta { font-size:.82rem; color:var(--color-muted); display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+        .repo-meta span { display:inline-flex; align-items:center; gap:4px; }
+        .repo-desc { font-size:.88rem; color:var(--color-muted); line-height:1.45; margin:8px 0 0; }
+        .repo-tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+        .tag { padding:4px 10px; border-radius:20px; font-size:.72rem; font-weight:600; background:#f4f6f9; color:var(--color-muted); }
+        .tag.teal { background:rgba(0,178,169,0.12); color:#007a73; }
+        .tag.purple { background:rgba(155,93,229,0.12); color:#6f42c1; }
+        .tag.blue { background:rgba(13,110,253,0.1); color:#0d6efd; }
+        .tag.orange { background:rgba(234,88,12,0.1); color:#ea580c; }
+        .tag.green { background:rgba(22,163,74,0.1); color:#16a34a; }
+        .repo-side { text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+        .repo-stats { font-size:.9rem; font-weight:700; color:var(--color-deep-obsidian); display:flex; gap:12px; }
+        .repo-stats span { display:inline-flex; align-items:center; gap:4px; }
+        .repo-updated { font-size:.75rem; color:#9ca3af; }
+        .view-btn {
+            padding:9px 16px; border-radius:10px; border:none;
+            background:linear-gradient(135deg,var(--color-vibrant-teal),#009a92);
+            color:#fff; font-weight:700; font-size:.82rem; cursor:pointer;
+            transition:var(--transition); white-space:nowrap;
+            text-decoration:none; display:inline-block;
+        }
+        .view-btn:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,178,169,0.3); }
+        .star-btn {
+            background:transparent; border:1.5px solid var(--color-border);
+            width:36px; height:36px; border-radius:10px; cursor:pointer;
+            display:grid; place-items:center; color:var(--color-muted); transition:var(--transition);
+        }
+        .star-btn:hover, .star-btn.saved { border-color:rgba(0,178,169,0.4); color:var(--color-vibrant-teal); background:rgba(0,178,169,0.08); }
+        .badge-featured { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#007a73; background:rgba(0,178,169,0.12); padding:3px 8px; border-radius:6px; }
+
+        /* ── Side panel ── */
+        .side-panel { background:#fff; border-radius:var(--radius-lg); border:1px solid var(--color-border); box-shadow:var(--shadow-sm); padding:20px; margin-bottom:16px; }
+        .side-panel h3 { font-size:.9rem; font-weight:700; margin:0 0 14px; display:flex; align-items:center; gap:8px; }
+        .side-panel h3 i { color:var(--color-vibrant-teal); }
+        .resource-link {
+            display:flex; align-items:center; gap:10px; padding:10px 12px;
+            border-radius:12px; text-decoration:none; color:var(--color-deep-obsidian);
+            font-size:.88rem; font-weight:600; transition:var(--transition); border:1px solid transparent;
+        }
+        .resource-link:hover { background:rgba(0,178,169,0.06); border-color:rgba(0,178,169,0.15); color:#007a73; }
+        .resource-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+        .alert-box {
+            background:linear-gradient(135deg,rgba(0,178,169,0.08),rgba(155,93,229,0.06));
+            border:1px solid rgba(0,178,169,0.2); border-radius:14px; padding:16px;
+            font-size:.85rem; line-height:1.5; color:var(--color-deep-obsidian);
+        }
+        .alert-box strong { display:block; margin-bottom:6px; font-size:.9rem; }
+
+        /* ── States ── */
+        .empty-state { text-align:center; padding:48px 24px; color:var(--color-muted); }
+        .empty-state i { font-size:2.5rem; color:#d1d5db; margin-bottom:12px; display:block; }
+        .error-state { text-align:center; padding:48px 24px; }
+        .error-state i { font-size:2.5rem; color:#f87171; margin-bottom:12px; display:block; }
+        .error-state p { color:#6b7280; margin-bottom:16px; }
+        @keyframes spin { to { transform:rotate(360deg); } }
+
+        /* ── Responsive ── */
+        @media (max-width:1400px) { .stats-strip { grid-template-columns:repeat(3,1fr); } }
+        @media (max-width:1100px) { .board-layout { grid-template-columns:1fr; } .stats-strip { grid-template-columns:repeat(3,1fr); } }
+        @media (max-width:900px) { body { grid-template-columns:1fr; } .sidebar { display:none; } .dashboard-container { grid-column:1; padding:20px 16px; } }
+        @media (max-width:640px) { .stats-strip { grid-template-columns:repeat(2,1fr); } .repo-card { grid-template-columns:1fr; } .repo-side { align-items:flex-start; text-align:left; flex-direction:row; flex-wrap:wrap; } }
+    </style>
+</head>
+<body>
+
+<!-- Demo banner -->
+<div class="demo-banner" id="demoBanner" role="status" aria-live="polite">
+    <div class="demo-icon"><i class="bi bi-tools"></i></div>
+    <div class="demo-text">
+        <span class="demo-label">Demo</span>
+        <span class="demo-msg">This product is currently in development</span>
+    </div>
+    <button type="button" class="demo-close"
+            onclick="document.getElementById('demoBanner').style.display='none'"
+            aria-label="Dismiss banner">
+        <i class="bi bi-x-lg"></i>
+    </button>
+</div>
+
+<!-- Top nav -->
+<header class="top-nav">
+    <div class="nav-content">
+        <a href="Boss_dashboard.php" class="brand-logo">
+            <img src="./assets/ITOL_logo.png" alt="ABS Recruitment"
+                 onerror="this.style.display='none'">
+        </a>
+        <div class="user-actions">
+            <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?></strong></span>
+            <img src="./assets/ProfileLogo.jpg" alt="Profile" class="nav-profile-pic"
+                 onerror="this.src='https://ui-avatars.com/api/?name=<?= urlencode($username) ?>&background=00B2A9&color=fff'">
+        </div>
+    </div>
+</header>
+
+<!-- Sidebar -->
+<aside class="sidebar" aria-label="Main navigation">
+    <a href="Boss_dashboard.php" class="sidebar-item"><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
+    <a href="Job_board.php" class="sidebar-item"><i class="bi bi-briefcase"></i><span>Job Board</span></a>
+    <a href="GitHub_Projects.php" class="sidebar-item active">
+        <i class="bi bi-github"></i><span>GitHub Projects</span>
+    </a>
+    <a href="Reports.php" class="sidebar-item"><i class="bi bi-bar-chart"></i><span>Reports</span></a>
+    <a href="Settings.php" class="sidebar-item"><i class="bi bi-gear"></i><span>Settings</span></a>
+    <a href="Logout.php" class="sidebar-item" style="margin-top:12px;color:#b91c1c;">
+        <i class="bi bi-box-arrow-right"></i><span>Logout</span>
+    </a>
+
+    <div class="sidebar-support">
+        <h6>Need help?</h6>
+        <p>Our support team is ready to assist you with the platform.</p>
+        <a href="mailto:support@absrecruitment.com" class="support-btn">Contact Support</a>
+    </div>
+</aside>
+
+<!-- Main content -->
+<main class="dashboard-container">
+    <div class="main-content">
+        <!-- Page header -->
+        <div class="page-header">
+            <div>
+                <h1><i class="bi bi-github"></i> GitHub Projects</h1>
+                <p>Browse public repositories, filter by language & stars, and open them directly on GitHub.</p>
+            </div>
+            <a href="https://github.com" target="_blank" rel="noopener" class="cta-btn">
+                <i class="bi bi-box-arrow-up-right"></i> Open GitHub
+            </a>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-bar">
+            <div class="search-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" id="searchInput" placeholder="Search repositories…" autocomplete="off">
+            </div>
+            <select id="sortSelect" class="filter-select">
+                <option value="stars">Most stars</option>
+                <option value="updated">Recently updated</option>
+                <option value="forks">Most forks</option>
+                <option value="name">Name A–Z</option>
+            </select>
+            <select id="langSelect" class="filter-select">
+                <option value="">All languages</option>
+            </select>
+            <div class="chips-row">
+                <span class="chips-label">Quick filters</span>
+                <button class="filter-chip active" data-filter="all">All</button>
+                <button class="filter-chip" data-filter="featured">
+                    <span class="chip-dot" style="background:#00B2A9"></span> Featured
+                </button>
+                <button class="filter-chip" data-filter="starred">
+                    <span class="chip-dot" style="background:#f59e0b"></span> Starred by me
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-strip" id="statsStrip">
+            <div class="stat-pill"><div class="num" id="statTotal">–</div><div class="lbl">Repositories</div></div>
+            <div class="stat-pill"><div class="num" id="statStars">–</div><div class="lbl">Total Stars</div></div>
+            <div class="stat-pill"><div class="num" id="statForks">–</div><div class="lbl">Total Forks</div></div>
+            <div class="stat-pill"><div class="num" id="statLangs">–</div><div class="lbl">Languages</div></div>
+            <div class="stat-pill"><div class="num" id="statFeatured">–</div><div class="lbl">Featured</div></div>
+            <div class="stat-pill"><div class="num" id="statUpdated">–</div><div class="lbl">Updated (7d)</div></div>
+        </div>
+
+        <!-- Board -->
+        <div class="board-layout">
+            <div class="repos-list" id="reposList">
+                <!-- cards injected by JS -->
+                <div class="empty-state" id="loadingState">
+                    <i class="bi bi-arrow-repeat" style="animation:spin 1s linear infinite"></i>
+                    Loading repositories…
+                </div>
+            </div>
+
+            <!-- Side panel -->
+            <aside>
+                <div class="side-panel">
+                    <h3><i class="bi bi-lightning-charge"></i> Quick Resources</h3>
+                    <a href="https://docs.github.com" target="_blank" class="resource-link">
+                        <span class="resource-dot" style="background:#00B2A9"></span> GitHub Docs
+                    </a>
+                    <a href="https://github.com/topics" target="_blank" class="resource-link">
+                        <span class="resource-dot" style="background:#9B5DE5"></span> Explore Topics
+                    </a>
+                    <a href="https://github.com/trending" target="_blank" class="resource-link">
+                        <span class="resource-dot" style="background:#0d6efd"></span> Trending Repos
+                    </a>
+                </div>
+                <div class="side-panel">
+                    <div class="alert-box">
+                        <strong>Demo notice</strong>
+                        This page currently pulls public data from the GitHub API.
+                        In production you can switch the source to your organisation’s private repositories (requires a Personal Access Token stored server-side).
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+</main>
+
+<script>
+/* ──────────────────────────────────────────────────────────────
+   Configuration – change these values to point at any user/org
+   ────────────────────────────────────────────────────────────── */
+const GITHUB_USER_OR_ORG = 'Darrenvandervelde';   // ← change to your target
+const GITHUB_TYPE        = 'users';        // 'users' or 'orgs'
+const FEATURED_REPOS     = [              // optional hard-coded featured list
+    ""
+];
+
+/* ──────────────────────────────────────────────────────────────
+   State
+   ────────────────────────────────────────────────────────────── */
+let allRepos = [];
+let filtered  = [];
+let savedStars = JSON.parse(localStorage.getItem('gh_saved') || '[]');
+
+/* ──────────────────────────────────────────────────────────────
+   DOM helpers
+   ────────────────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+const reposList   = $('reposList');
+const searchInput = $('searchInput');
+const sortSelect  = $('sortSelect');
+const langSelect  = $('langSelect');
+
+/* ──────────────────────────────────────────────────────────────
+   Fetch repositories (public API – no token needed)
+   ────────────────────────────────────────────────────────────── */
+async function loadRepos() {
+    try {
+        const url = `https://api.github.com/${GITHUB_TYPE}/${GITHUB_USER_OR_ORG}/repos?per_page=100&sort=updated`;
+        const res = await fetch(url, {
+            headers: { 'Accept': 'application/vnd.github+json' }
+        });
+        if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+        allRepos = await res.json();
+        buildLanguageFilter();
+        applyFilters();
+        updateStats();
+    } catch (err) {
+        reposList.innerHTML = `
+            <div class="error-state">
+                <i class="bi bi-exclamation-triangle"></i>
+                <p>Could not load repositories.<br>${err.message}</p>
+                <button class="cta-btn" onclick="loadRepos()">Retry</button>
+            </div>`;
+    }
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Language filter options
+   ────────────────────────────────────────────────────────────── */
+function buildLanguageFilter() {
+    const langs = [...new Set(allRepos.map(r => r.language).filter(Boolean))].sort();
+    langSelect.innerHTML = '<option value="">All languages</option>' +
+        langs.map(l => `<option value="${l}">${l}</option>`).join('');
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Filtering + sorting
+   ────────────────────────────────────────────────────────────── */
+function applyFilters() {
+    const q      = searchInput.value.trim().toLowerCase();
+    const lang   = langSelect.value;
+    const sort   = sortSelect.value;
+    const chip   = document.querySelector('.filter-chip.active')?.dataset.filter || 'all';
+
+    filtered = allRepos.filter(r => {
+        const matchQ = !q || r.name.toLowerCase().includes(q) ||
+                       (r.description || '').toLowerCase().includes(q);
+        const matchL = !lang || r.language === lang;
+        const matchC = chip === 'all' ||
+                       (chip === 'featured' && FEATURED_REPOS.includes(r.name)) ||
+                       (chip === 'starred'  && savedStars.includes(r.id));
+        return matchQ && matchL && matchC;
+    });
+
+    // sort
+    filtered.sort((a, b) => {
+        if (sort === 'stars')   return b.stargazers_count - a.stargazers_count;
+        if (sort === 'forks')   return b.forks_count - a.forks_count;
+        if (sort === 'updated') return new Date(b.updated_at) - new Date(a.updated_at);
+        return a.name.localeCompare(b.name);
+    });
+
+    renderCards();
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Render cards
+   ────────────────────────────────────────────────────────────── */
+function renderCards() {
+    if (!filtered.length) {
+        reposList.innerHTML = `
+            <div class="empty-state">
+                <i class="bi bi-inbox"></i>
+                No repositories match your filters.
+            </div>`;
+        return;
+    }
+
+    reposList.innerHTML = filtered.map(r => {
+        const isFeatured = FEATURED_REPOS.includes(r.name);
+        const isSaved    = savedStars.includes(r.id);
+        const updated    = new Date(r.updated_at).toLocaleDateString('en-GB', {
+            day: 'numeric', month: 'short', year: 'numeric'
+        });
+        const langColor  = languageColor(r.language);
+
+        return `
+        <article class="repo-card ${isFeatured ? 'featured' : ''}" data-id="${r.id}">
+            <div>
+                <div class="repo-header">
+                    <div class="repo-icon">${(r.name[0] || '?').toUpperCase()}</div>
+                    <div>
+                        <h2 class="repo-title">
+                            ${escapeHtml(r.name)}
+                            ${isFeatured ? '<span class="badge-featured">Featured</span>' : ''}
+                        </h2>
+                        <div class="repo-meta">
+                            ${r.language ? `<span><span class="chip-dot" style="background:${langColor}"></span>${r.language}</span>` : ''}
+                            <span><i class="bi bi-eye"></i> ${r.watchers_count.toLocaleString()}</span>
+                            <span><i class="bi bi-code-slash"></i> ${r.license?.spdx_id || 'No license'}</span>
+                        </div>
+                    </div>
+                </div>
+                <p class="repo-desc">${escapeHtml(r.description || 'No description provided.')}</p>
+                <div class="repo-tags">
+                    ${(r.topics || []).slice(0, 5).map(t =>
+                        `<span class="tag teal">${escapeHtml(t)}</span>`).join('')}
+                </div>
+            </div>
+            <div class="repo-side">
+                <div class="repo-stats">
+                    <span title="Stars"><i class="bi bi-star-fill" style="color:#f59e0b"></i> ${r.stargazers_count.toLocaleString()}</span>
+                    <span title="Forks"><i class="bi bi-diagram-2"></i> ${r.forks_count.toLocaleString()}</span>
+                </div>
+                <div class="repo-updated">Updated ${updated}</div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <button class="star-btn ${isSaved ? 'saved' : ''}"
+                            onclick="toggleStar(${r.id}, this)"
+                            title="${isSaved ? 'Unsave' : 'Save'}">
+                        <i class="bi bi-bookmark${isSaved ? '-fill' : ''}"></i>
+                    </button>
+                    <a href="${r.html_url}" target="_blank" rel="noopener" class="view-btn">
+                        View on GitHub
+                    </a>
+                </div>
+            </div>
+        </article>`;
+    }).join('');
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Stats strip
+   ────────────────────────────────────────────────────────────── */
+function updateStats() {
+    const totalStars = allRepos.reduce((s, r) => s + r.stargazers_count, 0);
+    const totalForks = allRepos.reduce((s, r) => s + r.forks_count, 0);
+    const langs      = new Set(allRepos.map(r => r.language).filter(Boolean)).size;
+    const featured   = allRepos.filter(r => FEATURED_REPOS.includes(r.name)).length;
+    const weekAgo    = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const recent     = allRepos.filter(r => new Date(r.updated_at) > weekAgo).length;
+
+    $('statTotal').textContent    = allRepos.length;
+    $('statStars').textContent    = totalStars.toLocaleString();
+    $('statForks').textContent    = totalForks.toLocaleString();
+    $('statLangs').textContent    = langs;
+    $('statFeatured').textContent = featured;
+    $('statUpdated').textContent  = recent;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Star / save toggle (localStorage)
+   ────────────────────────────────────────────────────────────── */
+function toggleStar(id, btn) {
+    const idx = savedStars.indexOf(id);
+    if (idx === -1) {
+        savedStars.push(id);
+        btn.classList.add('saved');
+        btn.querySelector('i').className = 'bi bi-bookmark-fill';
+    } else {
+        savedStars.splice(idx, 1);
+        btn.classList.remove('saved');
+        btn.querySelector('i').className = 'bi bi-bookmark';
+    }
+    localStorage.setItem('gh_saved', JSON.stringify(savedStars));
+    // if the “Starred by me” chip is active, re-filter
+    if (document.querySelector('.filter-chip.active')?.dataset.filter === 'starred') {
+        applyFilters();
+    }
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Helpers
+   ────────────────────────────────────────────────────────────── */
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function languageColor(lang) {
+    const map = {
+        JavaScript: '#f1e05a', TypeScript: '#3178c6', Python: '#3572A5',
+        PHP: '#4F5D95', Java: '#b07219', 'C#': '#178600', Go: '#00ADD8',
+        Rust: '#dea584', Ruby: '#701516', HTML: '#e34c26', CSS: '#563d7c',
+        Shell: '#89e051', C: '#555555', 'C++': '#f34b7d'
+    };
+    return map[lang] || '#6b7280';
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Event listeners
+   ────────────────────────────────────────────────────────────── */
+searchInput.addEventListener('input',  applyFilters);
+sortSelect.addEventListener('change',  applyFilters);
+langSelect.addEventListener('change',  applyFilters);
+
+document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+        document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        applyFilters();
+    });
+});
+
+/* Kick off */
+loadRepos();
+</script>
+</body>
+</html>
