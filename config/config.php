@@ -31,7 +31,14 @@ if ($appDebug) {
     mysqli_report(MYSQLI_REPORT_OFF);
 }
 
-$envFile = __DIR__ . '/../../987584584212547822144/.env';
+$envFile = $_ENV['ITOL_CRM_ENV_FILE'] ?? getenv('ITOL_CRM_ENV_FILE') ?: (__DIR__ . '/.env');
+
+if (!file_exists($envFile)) {
+    $legacyEnvFile = __DIR__ . '/../../987584584212547822144/.env';
+    if (file_exists($legacyEnvFile)) {
+        $envFile = $legacyEnvFile;
+    }
+}
 
 if (file_exists($envFile)) {
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
