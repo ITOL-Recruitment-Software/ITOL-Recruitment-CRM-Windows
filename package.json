@@ -6,7 +6,9 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis",
+    "build:win": "electron-builder --win nsis",
+    "build:dir": "electron-builder --dir"
   },
   "devDependencies": {
     "electron": "^34.0.0",
@@ -95,6 +97,13 @@
           "!.git/**",
           "!desktop/**",
           "!release/**"
+        ]
+      },
+      {
+        "from": "runtime/php",
+        "to": "php",
+        "filter": [
+          "**/*"
         ]
       }
     ]
