@@ -6,7 +6,6 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis",
     "build:win": "electron-builder --win nsis",
     "build:dir": "electron-builder --dir"
   },
@@ -65,47 +64,6 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "ITOL Recruitment CRM"
-    },
-    "extraResources": [
-      {
-        "from": ".",
-        "to": "crm",
-        "filter": [
-          "pages/**/*",
-          "actions/**/*",
-          "api/**/*",
-          "assets/**/*",
-          "config/config.php",
-          "config/.env.example",
-          "includes/**/*",
-          "middleware/**/*",
-          "partials/**/*",
-          "process/**/*",
-          "scripts/**/*",
-          "system/**/*",
-          "atsSystem/**/*",
-          "vendor/**/*",
-          "index.html",
-          "403.php",
-          "404.php",
-          "500.php",
-          "!actions/uploads/**",
-          "!profileImages/**",
-          "!config/.env",
-          "!**/*.log",
-          "!node_modules/**",
-          "!.git/**",
-          "!desktop/**",
-          "!release/**"
-        ]
-      },
-      {
-        "from": "runtime/php",
-        "to": "php",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ]
+    }
   }
 }
