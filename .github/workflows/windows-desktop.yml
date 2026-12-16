@@ -9,6 +9,13 @@ on:
       - "package.json"
       - "desktop/**"
       - ".github/workflows/windows-desktop.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "package.json"
+      - "desktop/**"
+      - ".github/workflows/windows-desktop.yml"
 
 permissions:
   contents: read
