@@ -1,6 +1,6 @@
 # ITOL Recruitment CRM for Windows
 
-The Windows application is a secure Electron desktop client for the existing ITOL Recruitment CRM.
+The Windows application is a secure Electron desktop client for the existing ITOL Recruitment CRM, with a native Windows application menu, branded startup splash screen, and remembered window dimensions and position.
 
 ## Architecture
 
