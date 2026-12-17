@@ -1,7 +1,7 @@
 <?php
-require_once 'config.php';
-require_once 'parser.php';
-require_once 'match.php';
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/parser.php';
+require_once __DIR__ . '/match.php';
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $job_id = $_POST['job_id'];
