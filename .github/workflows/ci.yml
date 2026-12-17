@@ -62,6 +62,14 @@ jobs:
       - name: Check desktop JavaScript syntax
         run: node --check desktop/main.js
 
+      - name: Check ATS JavaScript syntax
+        run: |
+          node --check assets/js/ats-engine.js
+          node --check assets/js/ats.js
+
+      - name: Run ATS engine tests
+        run: npm test
+
       - name: Check package.json and lockfile are valid JSON
         run: |
           node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"

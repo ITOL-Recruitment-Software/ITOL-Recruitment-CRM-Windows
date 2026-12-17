@@ -563,6 +563,9 @@ usort($timeline, function ($a, $b) {
                 <a href="contacts.php" class="edit-btn">
                     <i class="bi bi-arrow-left"></i> Back
                 </a>
+                <a href="ATS_dashboard.php?contact_id=<?= (int)$id ?>" class="edit-btn" title="Check this candidate's CV against a job">
+                    <i class="bi bi-file-earmark-check"></i> ATS check
+                </a>
                 <?php if ($current_role === 'boss'): ?>
                 <a href="editContact.php?id=<?= (int)$id ?>" class="edit-btn">
                     <i class="bi bi-pencil"></i> Edit
