@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline';">
   <title>ITOL Recruitment CRM</title>
   <style>
     * { box-sizing: border-box; }
@@ -19,19 +19,17 @@
     }
     .panel { width: 100%; padding: 36px 42px; text-align: center; }
     .mark {
-      display: grid;
-      width: 62px;
-      height: 62px;
+      display: flex;
+      width: 168px;
+      height: 74px;
       margin: 0 auto 19px;
-      place-items: center;
-      border: 1px solid rgba(255,255,255,.22);
+      align-items: center;
+      justify-content: center;
       border-radius: 18px;
-      color: #101820;
-      background: #d6b36a;
-      font-size: 23px;
-      font-weight: 800;
-      letter-spacing: -1px;
+      background: #ffffff;
+      box-shadow: 0 6px 18px rgba(0,0,0,.28);
     }
+    .mark img { display: block; width: 128px; height: auto; }
     h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: .1px; }
     p { margin: 9px 0 27px; color: #aebbc6; font-size: 12px; }
     .track { width: 180px; height: 3px; margin: 0 auto; overflow: hidden; border-radius: 8px; background: #293743; }
@@ -40,7 +38,7 @@
       width: 42%;
       height: 100%;
       border-radius: inherit;
-      background: #d6b36a;
+      background: linear-gradient(90deg, #24ad95, #745ca5);
       content: "";
       animation: load 1.35s ease-in-out infinite;
     }
@@ -50,7 +48,7 @@
 </head>
 <body>
   <main class="panel">
-    <div class="mark" aria-hidden="true">ITOL</div>
+    <div class="mark"><img src="assets/itol-logo.png" alt="ITOL"></div>
     <h1>ITOL Recruitment CRM</h1>
     <p>Preparing your secure workspace</p>
     <div class="track" aria-hidden="true"></div>
