@@ -25,3 +25,9 @@ cache/
 node_modules/
 release/
 dist/
+
+# Candidate uploads are personal data and live only on the server.
+# Keep the folder's protection rules (added with the upload security fix).
+actions/uploads/*
+!actions/uploads/.htaccess
+uploads/
