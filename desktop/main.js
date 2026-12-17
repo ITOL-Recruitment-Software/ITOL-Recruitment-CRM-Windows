@@ -4,6 +4,7 @@ const path = require("node:path");
 
 const DEFAULT_CRM_URL = "https://crm.itonlinelearning.com";
 const APP_TITLE = "ITOL Recruitment CRM";
+const APP_ICON = path.join(__dirname, "assets", process.platform === "win32" ? "icon.ico" : "icon.png");
 
 // Protocols the CRM may hand off to the operating system. Anything else
 // (file:, ms-*, search-ms:, custom handlers) is blocked to avoid launching
@@ -185,6 +186,7 @@ function buildApplicationMenu() {
             type: "info",
             title: "About ITOL Recruitment CRM",
             message: APP_TITLE,
+            icon: APP_ICON,
             detail: `Windows desktop application\nVersion ${app.getVersion()}\n\nThe CRM runs securely on the ITOL server.`
           })
         }
@@ -221,6 +223,7 @@ function createSplashWindow() {
     transparent: false,
     backgroundColor: "#101820",
     title: APP_TITLE,
+    icon: APP_ICON,
     alwaysOnTop: true,
     webPreferences: {
       contextIsolation: true,
@@ -327,6 +330,7 @@ function hardenWebContents(contents) {
           minWidth: 600,
           minHeight: 400,
           autoHideMenuBar: true,
+          icon: APP_ICON,
           backgroundColor: "#ffffff",
           webPreferences: {
             contextIsolation: true,
@@ -377,6 +381,7 @@ async function createWindow() {
     show: false,
     backgroundColor: "#101820",
     title: APP_TITLE,
+    icon: APP_ICON,
     autoHideMenuBar: false,
     webPreferences: {
       contextIsolation: true,
