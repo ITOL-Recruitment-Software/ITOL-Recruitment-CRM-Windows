@@ -709,7 +709,8 @@
             flags.push({ severity: 'low', text: `Most recent dated role ended about ${Math.round(experience.monthsSinceLastRole)} months ago. Make sure recent training or activity is on the CV.` });
         if (experience.rolesWithDates === 0) flags.push({ severity: 'high', text: 'No dated work history found; the employment history cannot be verified from the CV.' });
         checks.filter(c => !c.pass && (c.id === 'email' || c.id === 'phone' || c.id === 'personal_data'))
-            .forEach(c => flags.push({ severity: c.id === 'personal_data' ? 'medium' : 'high', text: c.label + ': ' + c.detail }));
+            .forEach(c => flags.push({ severity: c.id === 'personal_data' ? 'medium' : 'high',
+                text: c.id === 'personal_data' ? 'Unnecessary personal data on the CV. ' + c.detail : c.label + ' missing from the CV.' }));
         if (/\b(right to work in the uk|eligible to work|eligibility to work|visa|sponsorship)\b/.test(jdNorm)) flags.push({ severity: 'medium', text: 'Job mentions right to work / sponsorship. Confirm the candidate\'s status before applying.' });
         if (/\bdriving licen[cs]e\b|\bown (car|transport|vehicle)\b/.test(jdNorm) && !/\bdriving licen[cs]e\b|\bown (car|transport|vehicle)\b/.test(cv.norm))
             flags.push({ severity: 'medium', text: 'Job asks for a driving licence or own transport; not mentioned in the CV.' });
