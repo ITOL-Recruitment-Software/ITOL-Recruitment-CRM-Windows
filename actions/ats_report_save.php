@@ -13,9 +13,10 @@ session_write_close();
 const ATS_VERDICTS = ['shortlist', 'coach', 'not_ready'];
 const ATS_MAX_REPORT_BYTES = 1_000_000;
 
-$contact = ats_load_contact($conn, (int) ($_POST['contact_id'] ?? 0), $username, $role);
+$contact = ats_load_contact($conn, (int) ($_POST['contact_id'] ?? 0), $username, $role, $reason);
 if ($contact === null) {
-    ats_json(['success' => false, 'error' => 'Contact not found'], 404);
+    [$message, $status] = ats_contact_error($reason);
+    ats_json(['success' => false, 'error' => $message], $status);
 }
 
 $jobTitle = trim((string) ($_POST['job_title'] ?? ''));
