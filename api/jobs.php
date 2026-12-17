@@ -22,7 +22,17 @@ header('Pragma: no-cache');
 
 define('ABS_ALLOWED_ORIGIN', getenv('ABS_CORS_ORIGIN') ?: '*');
 
-require_once "../config.php";
+require_once __DIR__ . '/../config/config.php';
+
+// Only logged-in CRM users may use the job search (it calls paid APIs
+// with the server's keys).
+session_start();
+if (!isset($_SESSION['username'])) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Not logged in']);
+    exit;
+}
+session_write_close();
 
 // ─────────────────────────────────────────────────────────────────────
 // 2. Rate limiting (file-based, per real IP)
