@@ -768,6 +768,7 @@ function scrapeIndeed(string $keyword, string $location): array
     return $jobs;
 }
 */
+/*
 function scrapeTotaljobs(string $keyword, string $location): array
 {
     $url = 'https://www.totaljobs.com/jobs/search?' . http_build_query([
@@ -961,6 +962,14 @@ try {
     foreach ($sources as $src) {
         if (!isset($sourceMap[$src])) continue;
         $fn = $sourceMap[$src];
+        if (!function_exists($fn)) {
+            // Scraper is currently disabled (commented out above).
+            $errors[] = [
+                'source' => ucfirst(str_replace('-', ' ', $src)),
+                'error'  => 'This source is currently unavailable',
+            ];
+            continue;
+        }
         $breakdownKey = ($src === 'cv-library') ? 'cvlibrary' : $src;
 
         try {
