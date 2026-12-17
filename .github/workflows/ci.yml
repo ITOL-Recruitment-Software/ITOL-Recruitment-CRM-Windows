@@ -1,0 +1,81 @@
+name: CI
+
+# Runs on every pull request and every push to main, with no path filters,
+# so it can safely be made a required status check (see "CI result").
+# The Windows installer build stays in windows-desktop.yml and only runs
+# when desktop files change.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  php-lint:
+    name: PHP syntax check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.1 matches the cPanel handler in .htaccess (ea-php81).
+        php: ["8.1", "8.3"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+
+      - name: Lint all PHP files
+        shell: bash
+        run: |
+          status=0
+          while IFS= read -r -d '' file; do
+            if ! output=$(php -l "$file" 2>&1); then
+              echo "::error file=${file}::${output}"
+              status=1
+            fi
+          done < <(git ls-files -z -- '*.php')
+          exit $status
+
+  desktop-check:
+    name: Desktop source check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check desktop JavaScript syntax
+        run: node --check desktop/main.js
+
+      - name: Check package.json and lockfile are valid JSON
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('package-lock.json','utf8'))"
+
+  ci-result:
+    name: CI result
+    # Single, always-reported check to mark as required in branch protection.
+    if: always()
+    needs: [php-lint, desktop-check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any check failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - name: All checks passed
+        run: echo "All CI checks passed."
