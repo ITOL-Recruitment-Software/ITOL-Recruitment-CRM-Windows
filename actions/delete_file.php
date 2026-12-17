@@ -3,6 +3,7 @@ session_start();
 header('Content-Type: application/json');
 require_once '../config/config.php';
 require_once '../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/uploads.php';
 
 // 1. Authentication
 if (!isset($_SESSION['username'])) {
@@ -65,16 +66,16 @@ if ($current_role === 'staff' && $file['assigned_user'] !== $username) {
 }
 
 // 7. Delete the physical file from disk
-//    file_path is stored relative to the web root (e.g. ./uploads/contacts/file.pdf)
-//    Resolve it relative to this script's document root.
-$physicalPath = rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/' . ltrim($file['file_path'], './');
+//    add_file.php stores paths relative to actions/ ("uploads/contact_N/...");
+//    older records may be relative to the web root. crm_upload_physical_path()
+//    resolves both and only returns files inside an uploads folder.
+$physicalPath = crm_upload_physical_path((string) $file['file_path']);
 
-if (file_exists($physicalPath)) {
-    if (!unlink($physicalPath)) {
-        error_log("delete_file: could not unlink {$physicalPath}");
-        // Non-fatal — still remove the DB record so the UI stays clean.
-        // Log the error but continue.
-    }
+if ($physicalPath === null) {
+    error_log("delete_file: file {$fileId} not found on disk ({$file['file_path']}); removing DB record only");
+} elseif (!unlink($physicalPath)) {
+    error_log("delete_file: could not unlink {$physicalPath}");
+    // Non-fatal — still remove the DB record so the UI stays clean.
 }
 
 // 8. Delete the DB record
