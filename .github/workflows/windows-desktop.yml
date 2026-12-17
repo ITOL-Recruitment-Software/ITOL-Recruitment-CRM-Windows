@@ -4,16 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - desktop/windows-electron-foundation
-    paths:
-      - "package.json"
-      - "desktop/**"
-      - ".github/workflows/windows-desktop.yml"
-  pull_request:
-    branches:
       - main
     paths:
       - "package.json"
+      - "package-lock.json"
+      - "desktop/**"
+      - ".github/workflows/windows-desktop.yml"
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
       - "desktop/**"
       - ".github/workflows/windows-desktop.yml"
 
@@ -31,9 +31,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install dependencies (locked versions)
+        run: npm ci
+
+      - name: Check desktop sources
+        run: npm run check
 
       - name: Build Windows installer
         run: npm run build:win -- --publish never
