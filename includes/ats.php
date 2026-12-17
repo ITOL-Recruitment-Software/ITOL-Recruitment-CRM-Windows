@@ -68,17 +68,21 @@ function ats_require_post_csrf(): void
 /**
  * Load a contact the user may see, or null.
  * Staff may only open contacts assigned to them.
+ *
+ * Uses SELECT * like pages/contact_preview.php, so it never depends on an
+ * optional column (the contacts table has no job_title column, for example).
+ * $reason is set to 'not_found', 'not_assigned' or 'error' when null is returned.
  */
-function ats_load_contact($conn, int $contactId, string $username, string $role): ?array
+function ats_load_contact($conn, int $contactId, string $username, string $role, ?string &$reason = null): ?array
 {
+    $reason = 'not_found';
     if ($contactId <= 0) {
         return null;
     }
-    $stmt = $conn->prepare(
-        'SELECT id, name, surname, email, phone, course, job_title, assigned_user FROM contacts WHERE id = ?'
-    );
+    $stmt = $conn->prepare('SELECT * FROM contacts WHERE id = ?');
     if (!$stmt) {
         error_log('ATS: contact lookup failed: ' . $conn->error);
+        $reason = 'error';
         return null;
     }
     $stmt->bind_param('i', $contactId);
@@ -89,10 +93,22 @@ function ats_load_contact($conn, int $contactId, string $username, string $role)
     if ($contact === null) {
         return null;
     }
-    if ($role === 'staff' && (string) $contact['assigned_user'] !== $username) {
+    if ($role === 'staff' && (string) ($contact['assigned_user'] ?? '') !== $username) {
+        $reason = 'not_assigned';
         return null;
     }
+    $reason = null;
     return $contact;
+}
+
+/** User-facing message for a failed contact lookup. */
+function ats_contact_error(?string $reason): array
+{
+    return match ($reason) {
+        'not_assigned' => ['This candidate is not assigned to you, so you cannot run or view ATS checks for them.', 403],
+        'error'        => ['The candidate could not be loaded because of a database error. Please contact support.', 500],
+        default        => ['Contact not found', 404],
+    };
 }
 
 /** Contact's display name. */
