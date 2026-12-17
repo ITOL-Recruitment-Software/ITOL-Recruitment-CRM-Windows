@@ -232,8 +232,10 @@ function createSplashWindow() {
   splashWindow.on("closed", () => {
     splashWindow = null;
   });
-  splashWindow.loadFile(path.join(__dirname, "splash.html")).catch((error) => {
-    console.error("Unable to load splash screen:", error);
+  const splash = splashWindow;
+  splash.loadFile(path.join(__dirname, "splash.html")).catch((error) => {
+    // Expected when the CRM is ready before the splash finishes loading.
+    if (!splash.isDestroyed()) console.error("Unable to load splash screen:", error);
   });
   splashWindow.once("ready-to-show", () => splashWindow?.show());
 }
