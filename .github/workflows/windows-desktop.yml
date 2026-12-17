@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+    # Release tags (v1.2.3) build a release candidate; see docs/RELEASING.md.
+    tags:
+      - "v*"
     paths:
       - "package.json"
       - "package-lock.json"
@@ -39,13 +42,61 @@ jobs:
       - name: Check desktop sources
         run: npm run check
 
+      - name: Check tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+
+      # Code signing runs only when the certificate secrets exist, so pull
+      # requests and forks still build (unsigned) without them.
+      - name: Configure code signing
+        shell: pwsh
+        env:
+          CERT_BASE64: ${{ secrets.WIN_CSC_LINK }}
+          CERT_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CERT_BASE64)) {
+            Write-Host "::warning::WIN_CSC_LINK secret not set - building an UNSIGNED installer."
+            "CSC_IDENTITY_AUTO_DISCOVERY=false" >> $env:GITHUB_ENV
+          } else {
+            "WIN_CSC_LINK=$env:CERT_BASE64" >> $env:GITHUB_ENV
+            "WIN_CSC_KEY_PASSWORD=$env:CERT_PASSWORD" >> $env:GITHUB_ENV
+            Write-Host "Code signing enabled."
+          }
+
       - name: Build Windows installer
         run: npm run build:win -- --publish never
+
+      - name: Write SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem release/*.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -Append -Encoding ascii release/SHA256SUMS.txt
+          }
+          Get-Content release/SHA256SUMS.txt
+
+      - name: Report signature status
+        shell: pwsh
+        run: |
+          Get-ChildItem release/*.exe | ForEach-Object {
+            $sig = Get-AuthenticodeSignature $_.FullName
+            Write-Host "$($_.Name): $($sig.Status) $($sig.SignerCertificate.Subject)"
+          }
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: ITOL-Recruitment-CRM-Windows-Installer
-          path: release/*.exe
+          path: |
+            release/*.exe
+            release/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 14
+          # Keep release-tag builds longer so the previous version is
+          # available for rollback.
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 90 || 14 }}
