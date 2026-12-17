@@ -3,6 +3,7 @@ declare(strict_types=1);
 session_start();
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/uploads.php';
 
 $csrfToken = CsrfToken::generate();
 $timeout   = 7200;
@@ -818,7 +819,10 @@ usort($timeline, function ($a, $b) {
                         <?php if (!empty($files)): ?>
                             <?php foreach ($files as $file): ?>
                             <li style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0f0f0;">
-                                <a href="<?php echo htmlspecialchars($file['file_path']); ?>" target="_blank"
+                                <?php $fileUrl = '../actions/download_file.php?id=' . (int) $file['id']; ?>
+                                <?php /* PDFs and images open in a new tab/window; other files download in place. */ ?>
+                                <a href="<?php echo htmlspecialchars($fileUrl); ?>"
+                                   <?php echo crm_upload_is_inline((string) $file['file_name']) ? 'target="_blank" rel="noopener noreferrer"' : 'download'; ?>
                                    style="text-decoration:none;color:#333;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px;">
                                     <i class="bi bi-file-earmark" style="margin-right:6px;"></i>
                                     <?php echo htmlspecialchars($file['file_name']); ?>
