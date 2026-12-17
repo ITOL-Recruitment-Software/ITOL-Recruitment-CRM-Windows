@@ -6,12 +6,13 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
+    "check": "node --check desktop/main.js",
     "build:win": "electron-builder --win nsis",
     "build:dir": "electron-builder --dir"
   },
   "devDependencies": {
-    "electron": "^34.0.0",
-    "electron-builder": "^26.0.12"
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.itolrecruitment.crm",
@@ -43,5 +44,8 @@
       "createStartMenuShortcut": true,
       "shortcutName": "ITOL Recruitment CRM"
     }
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

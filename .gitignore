@@ -20,3 +20,8 @@ cache/
 
 # Local archives / tests (optional keep)
 # archive/
+
+# Node / Electron build output
+node_modules/
+release/
+dist/

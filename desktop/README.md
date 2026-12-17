@@ -17,13 +17,13 @@ This avoids distributing database credentials to employee computers and creating
 Requirements:
 
 - Windows 10 or later (64-bit)
-- Node.js 20 or later
+- Node.js 22 or later
 - Access to the deployed ITOL CRM over HTTPS
 
 Run:
 
 ```powershell
-npm install
+npm ci
 npm start
 ```
 
@@ -36,7 +36,17 @@ $env:ITOL_CRM_URL = "https://your-crm-host.example"
 npm start
 ```
 
-The application rejects non-HTTPS CRM addresses.
+The application rejects non-HTTPS or malformed CRM addresses with an error message instead of crashing.
+
+## Desktop behaviour
+
+- Only one copy of the app runs; opening it again brings the existing window forward.
+- If the CRM cannot be reached at start-up, the app offers **Retry** or **Close**. If the connection drops later, it offers **Retry** or **Dismiss**.
+- CRM links that open a new window stay inside the app and share the login session. Uploaded files that Chromium cannot display (Word, Excel, zip, etc.) are downloaded instead.
+- Links to other websites open in the default browser. Only `https:` and `mailto:` links are handed to Windows; other protocols (`file:`, `ms-*`, `search-ms:` and similar) are blocked.
+- The CRM page can use clipboard writes, full screen and notifications. Camera, microphone, location and other device permissions are denied.
+- Keyboard: **F5** reloads the CRM (File menu), **Ctrl+R** / **Ctrl+Shift+R** reload / force-reload (View menu), **F11** toggles full screen.
+- Window size, position and maximised state are remembered.
 
 ## Build the Windows installer
 
