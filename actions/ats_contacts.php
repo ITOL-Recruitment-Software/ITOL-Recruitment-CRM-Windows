@@ -23,7 +23,7 @@ if (isset($_GET['contact_id'])) {
 
     // Uploaded files that can be read as a CV.
     $files = [];
-    $stmt = $conn->prepare('SELECT id, file_name, uploaded_at FROM files WHERE contact_id = ? ORDER BY id DESC');
+    $stmt = $conn->prepare('SELECT id, file_name, uploaded_at FROM files WHERE contact_id = ? ORDER BY uploaded_at DESC, id DESC');
     if ($stmt) {
         $stmt->bind_param('i', $contactId);
         $stmt->execute();
