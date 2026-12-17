@@ -56,6 +56,10 @@ npm run build:win
 
 The NSIS installer is written to `release/`. GitHub Actions can also build it through the **Build Windows Desktop Installer** workflow. The generated installer is published as a workflow artifact.
 
+## Releases
+
+See [docs/RELEASING.md](../docs/RELEASING.md) for versioning, tagging, installer testing, code signing and rollback.
+
 ## Deployment requirements
 
 - The CRM host must be reachable from employee computers.
