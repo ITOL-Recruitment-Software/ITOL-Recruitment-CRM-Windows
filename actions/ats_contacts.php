@@ -15,9 +15,10 @@ session_write_close();
 const ATS_CV_EXTENSIONS = ['pdf', 'docx', 'doc', 'txt'];
 
 if (isset($_GET['contact_id'])) {
-    $contact = ats_load_contact($conn, (int) $_GET['contact_id'], $username, $role);
+    $contact = ats_load_contact($conn, (int) $_GET['contact_id'], $username, $role, $reason);
     if ($contact === null) {
-        ats_json(['success' => false, 'error' => 'Contact not found'], 404);
+        [$message, $status] = ats_contact_error($reason);
+        ats_json(['success' => false, 'error' => $message], $status);
     }
     $contactId = (int) $contact['id'];
 
