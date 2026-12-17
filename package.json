@@ -24,6 +24,7 @@
     "files": [
       "desktop/main.js",
       "desktop/splash.html",
+      "desktop/assets/**",
       "package.json"
     ],
     "win": {
@@ -35,14 +36,18 @@
           ]
         }
       ],
-      "artifactName": "ITOL-Recruitment-CRM-Setup-${version}.${ext}"
+      "artifactName": "ITOL-Recruitment-CRM-Setup-${version}.${ext}",
+      "icon": "desktop/assets/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "ITOL Recruitment CRM"
+      "shortcutName": "ITOL Recruitment CRM",
+      "installerIcon": "desktop/assets/icon.ico",
+      "uninstallerIcon": "desktop/assets/icon.ico",
+      "installerHeaderIcon": "desktop/assets/icon.ico"
     }
   },
   "engines": {
