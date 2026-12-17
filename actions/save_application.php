@@ -61,19 +61,21 @@ $missingSoft    = $_POST['missing_soft']     ?? '[]';
 $recommendations= $_POST['recommendations'] ?? '[]';
 $atsChecks      = $_POST['ats_checks']       ?? '[]';
 
-// Validate JSON fields — replace malformed strings with empty defaults
+// Validate JSON fields — replace malformed or non-string values with empty defaults.
+// (Variable names are used because PHP does not allow references as array keys.)
 foreach ([
-    &$scoreBreakdown => '{}',
-    &$matchedSkills  => '[]',
-    &$missingSkills  => '[]',
-    &$matchedSoft    => '[]',
-    &$missingSoft    => '[]',
-    &$recommendations=> '[]',
-    &$atsChecks      => '[]',
-] as &$field => $default) {
-    if (json_decode($field) === null) $field = $default;
+    'scoreBreakdown'  => '{}',
+    'matchedSkills'   => '[]',
+    'missingSkills'   => '[]',
+    'matchedSoft'     => '[]',
+    'missingSoft'     => '[]',
+    'recommendations' => '[]',
+    'atsChecks'       => '[]',
+] as $fieldName => $default) {
+    if (!is_string($$fieldName) || json_decode($$fieldName) === null) {
+        $$fieldName = $default;
+    }
 }
-unset($field);
 
 // 5. Insert
 $stmt = $conn->prepare("
