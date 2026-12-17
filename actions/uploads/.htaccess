@@ -1,0 +1,18 @@
+# Uploaded candidate files (CVs, spreadsheets, documents).
+# Files here must never run as code on the server or in the browser.
+
+# Block any server-side script that ends up in this folder.
+<FilesMatch "(?i)\.(php\d?|phtml|phar|pl|py|cgi|sh|shtml|asp|aspx|jsp)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    # Do not let the browser guess a more dangerous content type.
+    Header set X-Content-Type-Options "nosniff"
+
+    # Older uploads may include HTML, SVG or XML: always download them
+    # instead of rendering them on the CRM's origin.
+    <FilesMatch "(?i)\.(html?|xhtml|svg|xml)$">
+        Header set Content-Disposition "attachment"
+    </FilesMatch>
+</IfModule>
