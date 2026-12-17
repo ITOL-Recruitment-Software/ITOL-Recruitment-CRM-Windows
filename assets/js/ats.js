@@ -103,7 +103,7 @@
             try {
                 const data = await api('../actions/ats_contacts.php?q=' + encodeURIComponent(q));
                 box.replaceChildren(...(data.contacts.length ? data.contacts.map(c =>
-                    el('button', { type: 'button', class: 'ats-result', role: 'option', onclick: () => selectContact(c.id) },
+                    el('button', { type: 'button', class: 'ats-result', role: 'option', onclick: () => selectContact(c.id).catch(() => {}) },
                         el('strong', { text: c.name || '(no name)' }),
                         el('span', { text: [c.email, c.course].filter(Boolean).join(' · ') }))
                 ) : [el('div', { class: 'ats-result-empty', text: 'No candidates found.' })]));
@@ -130,6 +130,9 @@
             if (autoload && cv && !cvText()) loadContactFile(cv);
         } catch (err) {
             toast(err.message, false);
+            $('#ats-candidate').replaceChildren(el('div', { class: 'ats-callout warn', role: 'alert' },
+                icon('exclamation-triangle'), ' ', err.message));
+            throw err;
         }
     }
 
@@ -676,7 +679,7 @@
 
         const params = new URLSearchParams(location.search);
         if (params.get('report')) openSavedReport(params.get('report'));
-        else if (params.get('contact_id')) selectContact(params.get('contact_id'));
+        else if (params.get('contact_id')) selectContact(params.get('contact_id')).catch(() => {});
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
