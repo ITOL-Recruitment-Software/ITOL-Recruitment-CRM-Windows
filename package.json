@@ -1,6 +1,6 @@
 {
   "name": "itol-recruitment-crm-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Windows desktop application for the ITOL Recruitment CRM",
   "private": true,
   "main": "desktop/main.js",

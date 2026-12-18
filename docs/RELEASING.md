@@ -25,9 +25,13 @@ Use `MAJOR.MINOR.PATCH`:
 ```powershell
 git checkout -b release/v1.1.0 main
 npm version 1.1.0 --no-git-tag-version   # updates package.json and package-lock.json
-git commit -am "Release v1.1.0"
+# write the release notes: .github/release-notes/v1.1.0.md
+git add -A
+git commit -m "Release v1.1.0"
 git push -u origin release/v1.1.0
 ```
+
+Write the release notes in `.github/release-notes/v1.1.0.md` (see the README in that folder): what changed for staff first, technical detail after. The release build uses this file as the GitHub Release text.
 
 Open a pull request into `main`, list the changes since the last release in the description, and get it approved and merged.
 
@@ -70,7 +74,7 @@ If any check fails, don't distribute the installer. Open an issue, fix it throug
 
 ## 6. Distribute
 
-- The tag build has already created a **draft** GitHub Release with the `.exe` and `SHA256SUMS.txt` attached. Open it under **Releases**, paste the change list, and click **Publish release**.
+- The tag build has already created a **draft** GitHub Release with the `.exe` and `SHA256SUMS.txt` attached. Its text comes from `.github/release-notes/<tag>.md`. Open it under **Releases**, check it, and click **Publish release**.
 - Publishing also makes it the download at **crm.itonlinelearning.com/download/windows/app** (a redirect in `.htaccess` to the release's fixed-name copy, `ITOL-Recruitment-CRM-Setup.exe`), straight away.
 - Publishing makes it the download on the website (`website/`, hosted on Vercel) within about 5 minutes. Drafts and pre-releases are never offered there, so don't publish until step 5 has passed.
 - Share the installer through the agreed internal channel (for example IT's software deployment tool or a shared drive). Don't send it as an email attachment.

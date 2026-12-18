@@ -140,6 +140,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Only the release notes are needed from the repository.
+      - name: Check out release notes
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/release-notes
+          sparse-checkout-cone-mode: false
+
       - name: Download installer
         uses: actions/download-artifact@v4
         with:
@@ -161,16 +168,26 @@ jobs:
           fi
           cp "${files[0]}" release/ITOL-Recruitment-CRM-Setup.exe
 
+      # The release text comes from .github/release-notes/<tag>.md (written
+      # in the version pull request). It also replaces the text of a release
+      # that already exists, so the notes and the release always match.
       - name: Create or update draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          notes=".github/release-notes/${TAG}.md"
+          if [ ! -f "$notes" ]; then
+            echo "::warning::No release notes at ${notes} - using a placeholder. Add the file in the version pull request."
+            notes="$RUNNER_TEMP/notes.md"
+            echo "Test this installer (docs/RELEASING.md, step 5) before publishing. Publishing makes it the download on the website." > "$notes"
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release/*.exe release/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --notes-file "$notes"
           else
             gh release create "$TAG" release/*.exe release/SHA256SUMS.txt \
               --draft --verify-tag --title "ITOL Recruitment CRM $TAG" \
-              --notes "Test this installer (docs/RELEASING.md, step 5) before publishing. Publishing makes it the download on the website."
+              --notes-file "$notes"
           fi
