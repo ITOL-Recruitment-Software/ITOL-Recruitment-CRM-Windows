@@ -4,6 +4,7 @@ const path = require("node:path");
 const { DiagnosticLogger, sanitizeUrl } = require("./debug/logger.js");
 const { PinGuard, loadRecord, hashPin } = require("./debug/pin.js");
 const { createDebugController } = require("./debug/debug-window.js");
+const { APP_KEY_HEADER, PROTOCOL, loadAppKey, findProtocolLink, crmUrlFromProtocolLink } = require("./app-access.js");
 
 const DEFAULT_CRM_URL = "https://crm.itonlinelearning.com";
 const APP_TITLE = "ITOL Recruitment CRM";
@@ -58,19 +59,51 @@ let isQuitting = false;
 let loadErrorDialogOpen = false;
 let crmLoadInProgress = false; // loadCrm() reports its own failures
 
+// CRM page to open first when the app was started from an itol-crm:// link
+// (the browser's "use the desktop app" page). Otherwise the CRM home page.
+let startUrl = (crmConfig.url && crmUrlFromProtocolLink(findProtocolLink(process.argv), crmConfig.url)) || CRM_URL;
+
 app.setAppUserModelId("com.itolrecruitment.crm");
+
+// itol-crm:// links open this app. The installer registers the scheme too;
+// in development (npm start) it is registered against the local Electron.
+if (process.defaultApp && process.argv.length >= 2) {
+  app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
+} else {
+  app.setAsDefaultProtocolClient(PROTOCOL);
+}
 
 // Only one copy of the app may run; a second launch focuses the first.
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
+    openProtocolLink(findProtocolLink(argv));
   });
+}
+
+// macOS delivers links this way (Windows uses the command line above).
+app.on("open-url", (event, link) => {
+  event.preventDefault();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    openProtocolLink(link);
+  } else if (crmConfig.url) {
+    startUrl = crmUrlFromProtocolLink(link, crmConfig.url) || startUrl;
+  }
+});
+
+/** Open the CRM page named by an itol-crm:// link in the main window. */
+function openProtocolLink(link) {
+  if (!link || !crmConfig.url || !mainWindow || mainWindow.isDestroyed()) return;
+  const target = crmUrlFromProtocolLink(link, crmConfig.url);
+  if (!target) return;
+  logger.event("info", "navigation", `Opened from a browser link: ${sanitizeUrl(target)}`);
+  mainWindow.webContents.loadURL(target).catch(() => {});
 }
 
 function isCrmUrl(url) {
@@ -187,10 +220,8 @@ function buildApplicationMenu() {
     {
       label: "Help",
       submenu: [
-        {
-          label: "Open ITOL CRM in Browser",
-          click: () => openExternalSafely(CRM_URL)
-        },
+        // No "Open in Browser" item: the CRM can be set to refuse browsers
+        // (see docs/DESKTOP_ONLY.md).
         {
           label: "About ITOL Recruitment CRM",
           click: () => showMessage({
@@ -282,7 +313,9 @@ async function loadCrm() {
 async function loadCrmUntilDone() {
   while (mainWindow && !mainWindow.isDestroyed()) {
     try {
-      await mainWindow.loadURL(CRM_URL);
+      const url = startUrl;
+      startUrl = CRM_URL; // only the first load follows a browser link
+      await mainWindow.loadURL(url);
       return true;
     } catch (error) {
       if (error && error.errno === ERR_ABORTED) {
@@ -391,6 +424,20 @@ function hardenWebContents(contents) {
 
 function configureSessionSecurity() {
   const ses = session.defaultSession;
+
+  // Desktop-only access: prove to the CRM server that this request comes from
+  // the app. The key goes only to the CRM site, never to other sites.
+  const appKey = loadAppKey({ file: path.join(__dirname, "app-key.json"), isPackaged: app.isPackaged });
+  if (appKey) {
+    ses.webRequest.onBeforeSendHeaders({ urls: [`${crmOrigin}/*`] }, (details, callback) => {
+      const headers = details.requestHeaders;
+      if (isCrmUrl(details.url)) headers[APP_KEY_HEADER] = appKey;
+      callback({ requestHeaders: headers });
+    });
+    logger.event("info", "app", "Desktop app key configured");
+  } else {
+    logger.event("warning", "app", "No desktop app key in this build: a CRM set to desktop-only will refuse this app");
+  }
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
     const origin = details?.requestingUrl || contents?.getURL() || "";
     const allowed = ALLOWED_PERMISSIONS.has(permission) && isCrmUrl(origin);

@@ -6,7 +6,7 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
-    "check": "node --check desktop/main.js && node --check desktop/debug/logger.js && node --check desktop/debug/pin.js && node --check desktop/debug/diagnostics.js && node --check desktop/debug/debug-window.js && node --check desktop/debug/preload.js && node --check desktop/debug/debug.js",
+    "check": "node --check desktop/main.js && node --check desktop/app-access.js && node --check desktop/debug/logger.js && node --check desktop/debug/pin.js && node --check desktop/debug/diagnostics.js && node --check desktop/debug/debug-window.js && node --check desktop/debug/preload.js && node --check desktop/debug/debug.js",
     "build:win": "electron-builder --win nsis",
     "build:dir": "electron-builder --dir",
     "test": "node --test \"tests/**/*.test.js\""
@@ -24,11 +24,21 @@
     },
     "files": [
       "desktop/main.js",
+      "desktop/app-access.js",
+      "desktop/app-key.json",
       "desktop/splash.html",
       "desktop/assets/**",
       "desktop/debug/**",
       "!desktop/debug/**/*.test.js",
       "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "ITOL Recruitment CRM",
+        "schemes": [
+          "itol-crm"
+        ]
+      }
     ],
     "win": {
       "target": [
