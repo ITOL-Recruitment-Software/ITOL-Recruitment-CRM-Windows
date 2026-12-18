@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:;">
+  <title>ITOL CRM – Developer debug</title>
+  <link rel="stylesheet" href="debug.css">
+</head>
+<body>
+  <!-- PIN lock -->
+  <section id="lock" class="lock" aria-labelledby="lock-title">
+    <div class="lock-card">
+      <img src="../assets/itol-logo.png" alt="ITOL" class="lock-logo">
+      <h1 id="lock-title">Developer debug</h1>
+      <p class="muted" id="lock-sub">Enter the 4-digit developer code.</p>
+      <div class="pin-dots" id="pin-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <input id="pin-input" class="sr-only" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Developer code">
+      <div class="keypad" id="keypad">
+        <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+        <button type="button" data-key="clear" class="key-alt">Clear</button><button type="button" data-key="0">0</button><button type="button" data-key="back" class="key-alt" aria-label="Delete">⌫</button>
+      </div>
+      <p class="lock-msg" id="lock-msg" role="alert"></p>
+      <p class="muted small">Locks again when closed or after 15 minutes without use.</p>
+    </div>
+  </section>
+
+  <!-- Debug app -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="brand"><img src="../assets/icon.png" alt=""><strong>Developer debug</strong><span class="muted" id="top-version"></span></div>
+      <div class="chips">
+        <span class="chip" id="chip-page" title="CRM window">CRM: –</span>
+        <span class="chip" id="chip-console" title="Console errors since start">0 JS errors</span>
+        <span class="chip" id="chip-network" title="Failed requests since start">0 failed requests</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn ghost" id="btn-focus-crm">Show CRM window</button>
+        <button type="button" class="btn" id="btn-lock">Lock</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Debug sections">
+      <button type="button" role="tab" data-tab="overview">Overview</button>
+      <button type="button" role="tab" data-tab="console">Console <span class="count" id="count-console">0</span></button>
+      <button type="button" role="tab" data-tab="network">Network <span class="count" id="count-network">0</span></button>
+      <button type="button" role="tab" data-tab="events">Events <span class="count" id="count-events">0</span></button>
+      <button type="button" role="tab" data-tab="connection">Connection</button>
+      <button type="button" role="tab" data-tab="server">Server</button>
+      <button type="button" role="tab" data-tab="tools">Tools</button>
+      <button type="button" role="tab" data-tab="logfile">Log file</button>
+    </nav>
+
+    <main class="content">
+      <section data-panel="overview" role="tabpanel">
+        <div class="row-end"><button type="button" class="btn ghost" id="btn-refresh-overview">Refresh</button></div>
+        <div class="grid-2">
+          <div class="card"><h2>CRM page</h2><div id="ov-page"></div></div>
+          <div class="card"><h2>Recent problems</h2><div id="ov-problems"></div></div>
+          <div class="card"><h2>App &amp; system</h2><div id="ov-system"></div></div>
+          <div class="card"><h2>Cookies (names only)</h2><div id="ov-cookies"></div></div>
+        </div>
+      </section>
+
+      <section data-panel="console" role="tabpanel" hidden>
+        <div class="toolbar">
+          <select id="console-level" aria-label="Level"><option value="all">All levels</option><option value="error">Errors</option><option value="warning">Warnings +</option><option value="info">Info +</option></select>
+          <input type="search" id="console-search" placeholder="Search messages…" aria-label="Search console">
+          <label class="check"><input type="checkbox" id="console-pause"> Pause</label>
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" data-copy="console">Copy</button>
+          <button type="button" class="btn ghost" data-clear="console">Clear</button>
+        </div>
+        <div class="table-wrap"><table class="log"><thead><tr><th>Time</th><th>Level</th><th>Message</th><th>Source</th></tr></thead><tbody id="console-body"></tbody></table></div>
+      </section>
+
+      <section data-panel="network" role="tabpanel" hidden>
+        <div class="toolbar">
+          <select id="network-filter" aria-label="Filter"><option value="all">All requests</option><option value="failed">Failed only</option><option value="slow">Slow (over 1 s)</option></select>
+          <select id="network-type" aria-label="Type"><option value="all">All types</option><option value="mainFrame">Pages</option><option value="xhr">XHR / fetch</option><option value="script">Scripts</option><option value="stylesheet">Styles</option><option value="image">Images</option><option value="other">Other</option></select>
+          <input type="search" id="network-search" placeholder="Search URLs…" aria-label="Search network">
+          <label class="check"><input type="checkbox" id="network-pause"> Pause</label>
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" data-copy="network">Copy</button>
+          <button type="button" class="btn ghost" data-clear="network">Clear</button>
+        </div>
+        <div class="table-wrap"><table class="log"><thead><tr><th>Time</th><th>Method</th><th>Status</th><th>Type</th><th class="num">ms</th><th>URL</th></tr></thead><tbody id="network-body"></tbody></table></div>
+      </section>
+
+      <section data-panel="events" role="tabpanel" hidden>
+        <div class="toolbar">
+          <select id="events-level" aria-label="Level"><option value="all">All levels</option><option value="error">Errors</option><option value="warning">Warnings +</option></select>
+          <input type="search" id="events-search" placeholder="Search events…" aria-label="Search events">
+          <label class="check"><input type="checkbox" id="events-pause"> Pause</label>
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" data-copy="events">Copy</button>
+          <button type="button" class="btn ghost" data-clear="events">Clear</button>
+        </div>
+        <div class="table-wrap"><table class="log"><thead><tr><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead><tbody id="events-body"></tbody></table></div>
+      </section>
+
+      <section data-panel="connection" role="tabpanel" hidden>
+        <div class="row-between">
+          <p class="muted">Checks each step between this PC and the CRM server, with timings.</p>
+          <button type="button" class="btn" id="btn-connectivity">Run connection check</button>
+        </div>
+        <div id="connection-result" class="steps"></div>
+      </section>
+
+      <section data-panel="server" role="tabpanel" hidden>
+        <div class="row-between">
+          <p class="muted">PHP, database, deployed files and recent PHP errors from the CRM server. Needs a CRM login with the <strong>developer</strong> role in the main window.</p>
+          <button type="button" class="btn" id="btn-server">Run server check</button>
+        </div>
+        <div id="server-result"></div>
+      </section>
+
+      <section data-panel="tools" role="tabpanel" hidden>
+        <div class="grid-2">
+          <div class="card"><h2>CRM window</h2>
+            <div class="btn-grid">
+              <button type="button" class="btn" data-action="devtools">Open DevTools</button>
+              <button type="button" class="btn ghost" data-action="reload">Reload</button>
+              <button type="button" class="btn ghost" data-action="hardReload">Reload without cache</button>
+              <button type="button" class="btn ghost" data-action="home">Go to CRM home</button>
+              <button type="button" class="btn ghost" data-action="zoomReset">Reset zoom</button>
+            </div>
+            <form id="goto-form" class="goto">
+              <label for="goto-path">Open a CRM page</label>
+              <div class="goto-row"><input id="goto-path" type="text" placeholder="pages/contacts.php" autocomplete="off"><button type="submit" class="btn">Open</button></div>
+              <p class="muted small">Only pages on the CRM site can be opened.</p>
+            </form>
+          </div>
+          <div class="card"><h2>Evidence</h2>
+            <div class="btn-grid">
+              <button type="button" class="btn" data-action="exportReport">Export diagnostics report</button>
+              <button type="button" class="btn ghost" data-action="screenshot">Screenshot of CRM window</button>
+              <button type="button" class="btn ghost" data-action="openLogsFolder">Open logs folder</button>
+            </div>
+            <p class="muted small">The report includes system details, the CRM page state, the last connection check and recent logs. No passwords, cookie values or page content.</p>
+          </div>
+          <div class="card danger"><h2>Data in this app</h2>
+            <div class="btn-grid">
+              <button type="button" class="btn ghost" data-action="clearCache">Clear cache</button>
+              <button type="button" class="btn warn" data-action="clearCookies">Clear cookies (logs out)</button>
+              <button type="button" class="btn warn" data-action="clearAllData">Clear all app data</button>
+            </div>
+            <p class="muted small">Only affects this PC's copy of the app. Nothing on the server changes.</p>
+          </div>
+        </div>
+      </section>
+
+      <section data-panel="logfile" role="tabpanel" hidden>
+        <div class="toolbar">
+          <span class="muted" id="logfile-path"></span><span class="spacer"></span>
+          <button type="button" class="btn ghost" id="btn-logfile">Refresh</button>
+          <button type="button" class="btn ghost" id="btn-logfile-copy">Copy</button>
+        </div>
+        <pre id="logfile" class="pre"></pre>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="debug.js"></script>
+</body>
+</html>

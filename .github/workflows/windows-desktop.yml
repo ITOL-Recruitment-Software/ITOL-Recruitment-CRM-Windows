@@ -12,12 +12,14 @@ on:
       - "package.json"
       - "package-lock.json"
       - "desktop/**"
+      - "tools/**"
       - ".github/workflows/windows-desktop.yml"
   pull_request:
     paths:
       - "package.json"
       - "package-lock.json"
       - "desktop/**"
+      - "tools/**"
       - ".github/workflows/windows-desktop.yml"
 
 permissions:
@@ -50,6 +52,19 @@ jobs:
           if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
             echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
             exit 1
+          fi
+
+      # Developer debug window: the 4-digit PIN comes from the ITOL_DEBUG_PIN
+      # secret and only its salted hash is packaged. Without the secret the
+      # debug window is disabled in the build.
+      - name: Configure developer debug PIN
+        shell: bash
+        env:
+          ITOL_DEBUG_PIN: ${{ secrets.ITOL_DEBUG_PIN }}
+        run: |
+          node tools/make-debug-pin.js
+          if [ ! -f desktop/debug/pin.json ]; then
+            echo "::warning::ITOL_DEBUG_PIN secret not set - developer debug window disabled in this build."
           fi
 
       # Code signing runs only when the certificate secrets exist, so pull
