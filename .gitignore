@@ -31,3 +31,6 @@ dist/
 actions/uploads/*
 !actions/uploads/.htaccess
 uploads/
+
+# Developer debug PIN hash: generated at build time from the ITOL_DEBUG_PIN secret, never committed
+desktop/debug/pin.json
