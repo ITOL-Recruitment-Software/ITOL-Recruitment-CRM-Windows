@@ -71,6 +71,7 @@ If any check fails, don't distribute the installer. Open an issue, fix it throug
 ## 6. Distribute
 
 - The tag build has already created a **draft** GitHub Release with the `.exe` and `SHA256SUMS.txt` attached. Open it under **Releases**, paste the change list, and click **Publish release**.
+- Publishing also makes it the download at **crm.itonlinelearning.com/download/windows/app** (a redirect in `.htaccess` to the release's fixed-name copy, `ITOL-Recruitment-CRM-Setup.exe`), straight away.
 - Publishing makes it the download on the website (`website/`, hosted on Vercel) within about 5 minutes. Drafts and pre-releases are never offered there, so don't publish until step 5 has passed.
 - Share the installer through the agreed internal channel (for example IT's software deployment tool or a shared drive). Don't send it as an email attachment.
 - Keep the previous release's installer available.

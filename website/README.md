@@ -6,6 +6,8 @@ A one-page site, hosted on Vercel, where staff download the latest Windows insta
 - `/download`: goes straight to the latest `.exe`. Use this link in emails and on the CRM's "Desktop app required" page.
 - `/api/latest`: the same information as JSON.
 
+The CRM server has its own short link too: **crm.itonlinelearning.com/download/windows/app** goes to the same latest installer without going through Vercel (see `.htaccess`).
+
 "Latest" means the newest **published** GitHub Release of this repository. Drafts and pre-releases are ignored, so a build appears here only after it has been tested and its release published (see [docs/RELEASING.md](../docs/RELEASING.md)). The site never stores the installer itself: `/download` redirects to the file on GitHub.
 
 ## Setting it up on Vercel
