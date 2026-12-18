@@ -146,6 +146,21 @@ jobs:
           name: ITOL-Recruitment-CRM-Windows-Installer
           path: release
 
+      # Same installer under a fixed name, so one link always fetches the
+      # newest published version:
+      # .../releases/latest/download/ITOL-Recruitment-CRM-Setup.exe
+      # (used by crm.itonlinelearning.com/download/windows/app, see .htaccess).
+      - name: Add fixed-name copy of the installer
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(release/ITOL-Recruitment-CRM-Setup-*.exe)
+          if [ ${#files[@]} -ne 1 ]; then
+            echo "::error::Expected exactly one versioned installer, found ${#files[@]}"
+            exit 1
+          fi
+          cp "${files[0]}" release/ITOL-Recruitment-CRM-Setup.exe
+
       - name: Create or update draft release
         env:
           GH_TOKEN: ${{ github.token }}
