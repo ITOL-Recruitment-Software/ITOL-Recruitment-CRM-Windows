@@ -22,3 +22,5 @@ See `docs/RELEASE_NOTES_v2.0.0.md` for the full file map and upgrade notes.
 - PHP 8+
 - MySQL / MariaDB
 - Apache (`.htaccess`) or equivalent error document config
+
+## Developed By Darren van der velde >__<
