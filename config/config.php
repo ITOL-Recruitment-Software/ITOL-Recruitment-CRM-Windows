@@ -56,6 +56,11 @@ if (file_exists($envFile)) {
 
 $appDebug = filter_var($_ENV['APP_DEBUG'] ?? getenv('APP_DEBUG') ?: 'false', FILTER_VALIDATE_BOOLEAN);
 
+// Desktop-only access: when DESKTOP_APP_ONLY=true, refuse anything that is not
+// the ITOL Recruitment CRM desktop app (see docs/DESKTOP_ONLY.md).
+require_once __DIR__ . '/../includes/desktop_only.php';
+crm_enforce_desktop_app();
+
 define('ADZUNA_APP_ID',  $_ENV['ADZUNA_APP_ID']  ?? getenv('ADZUNA_APP_ID')  ?: '');
 define('ADZUNA_APP_KEY', $_ENV['ADZUNA_APP_KEY'] ?? getenv('ADZUNA_APP_KEY') ?: '');
 define('THEMUSE_API_KEY', $_ENV['THEMUSE_API_KEY'] ?? getenv('THEMUSE_API_KEY') ?: '');

@@ -67,6 +67,19 @@ jobs:
             echo "::warning::ITOL_DEBUG_PIN secret not set - developer debug window disabled in this build."
           fi
 
+      # Desktop-only access: the app sends this key to the CRM server, which
+      # refuses browsers when DESKTOP_APP_ONLY=true. Without the secret the
+      # build has no key and a desktop-only CRM will refuse it.
+      - name: Configure desktop app key
+        shell: bash
+        env:
+          ITOL_APP_KEY: ${{ secrets.ITOL_APP_KEY }}
+        run: |
+          node tools/make-app-key.js
+          if [ ! -f desktop/app-key.json ]; then
+            echo "::warning::ITOL_APP_KEY secret not set - this build cannot open a CRM that is set to desktop-only."
+          fi
+
       # Code signing runs only when the certificate secrets exist, so pull
       # requests and forks still build (unsigned) without them.
       - name: Configure code signing

@@ -34,3 +34,6 @@ uploads/
 
 # Developer debug PIN hash: generated at build time from the ITOL_DEBUG_PIN secret, never committed
 desktop/debug/pin.json
+
+# Desktop app key: generated at build time from the ITOL_APP_KEY secret, never committed
+desktop/app-key.json
