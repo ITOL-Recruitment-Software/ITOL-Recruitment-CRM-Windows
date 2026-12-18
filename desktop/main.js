@@ -1,6 +1,9 @@
 const { app, BrowserWindow, Menu, dialog, shell, screen, session } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const { DiagnosticLogger, sanitizeUrl } = require("./debug/logger.js");
+const { PinGuard, loadRecord, hashPin } = require("./debug/pin.js");
+const { createDebugController } = require("./debug/debug-window.js");
 
 const DEFAULT_CRM_URL = "https://crm.itonlinelearning.com";
 const APP_TITLE = "ITOL Recruitment CRM";
@@ -44,6 +47,11 @@ const CRM_URL = crmConfig.url;
 const crmOrigin = crmConfig.origin;
 const WINDOW_STATE_PATH = path.join(app.getPath("userData"), "window-state.json");
 
+// Diagnostics: recent events/console/network for the developer debug window,
+// plus a rotating log file in the user-data folder (logs/itol-crm.log).
+const logger = new DiagnosticLogger({ dir: path.join(app.getPath("userData"), "logs") });
+let debugController = null;
+
 let mainWindow = null;
 let splashWindow = null;
 let isQuitting = false;
@@ -85,9 +93,12 @@ function openExternalSafely(url) {
   try {
     const target = new URL(url);
     if (EXTERNAL_PROTOCOLS.has(target.protocol)) {
+      logger.event("info", "navigation", `Opened in the default browser: ${sanitizeUrl(target.href)}`);
       shell.openExternal(target.href).catch((error) => {
-        console.error("Unable to open external link:", error);
+        logger.event("error", "navigation", `Unable to open external link: ${error.message}`);
       });
+    } else {
+      logger.event("warning", "navigation", `Blocked a link with an unsupported protocol: ${target.protocol}`);
     }
   } catch {
     // Ignore malformed or unsupported external URLs.
@@ -278,6 +289,7 @@ async function loadCrmUntilDone() {
         // Interrupted by a redirect or another navigation, not a failure.
         return true;
       }
+      logger.event("error", "load", `Could not open the CRM: ${error?.message || error}`, { code: error?.code, errno: error?.errno });
       closeSplash();
       if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show();
       const retry = await askToRetry(error);
@@ -348,9 +360,10 @@ function hardenWebContents(contents) {
   });
 
   const guardNavigation = (event, url) => {
-    if (url.startsWith("file:") && contents.getURL().startsWith("file:")) return; // splash screen
+    if (url.startsWith("file:") && contents.getURL().startsWith("file:")) return; // splash / debug window
     if (isCrmUrl(url)) return;
     event.preventDefault();
+    logger.event("warning", "navigation", `Blocked navigation away from the CRM to ${sanitizeUrl(url)}`);
     openExternalSafely(url);
   };
 
@@ -361,17 +374,117 @@ function hardenWebContents(contents) {
     if (isMainFrame) guardNavigation(event, url);
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
+
+  // Console messages from CRM pages (main window and CRM child windows).
+  contents.on("console-message", (event, legacyLevel, legacyMessage, legacyLine, legacySource) => {
+    const pageUrl = contents.getURL();
+    if (!isCrmUrl(pageUrl)) return;
+    logger.consoleMessage({
+      level: event.level ?? legacyLevel,
+      message: event.message ?? legacyMessage,
+      line: event.lineNumber ?? legacyLine,
+      source: event.sourceId ?? legacySource,
+      url: pageUrl,
+    });
+  });
 }
 
 function configureSessionSecurity() {
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
     const origin = details?.requestingUrl || contents?.getURL() || "";
-    callback(ALLOWED_PERMISSIONS.has(permission) && isCrmUrl(origin));
+    const allowed = ALLOWED_PERMISSIONS.has(permission) && isCrmUrl(origin);
+    if (!allowed) logger.event("warning", "permission", `Denied "${permission}" for ${sanitizeUrl(origin)}`);
+    callback(allowed);
   });
   ses.setPermissionCheckHandler((contents, permission, requestingOrigin) => {
     return ALLOWED_PERMISSIONS.has(permission) && isCrmUrl(requestingOrigin);
   });
+}
+
+/**
+ * Record network requests, downloads and process problems for the debug
+ * window and log file. Bodies, headers and cookies are never recorded.
+ */
+function configureDiagnostics() {
+  const ses = session.defaultSession;
+  const started = new Map();
+  const isWeb = (url) => url.startsWith("https:") || url.startsWith("http:");
+
+  ses.webRequest.onSendHeaders({ urls: ["<all_urls>"] }, (details) => {
+    if (isWeb(details.url)) started.set(details.id, performance.now());
+  });
+  const finish = (details, error) => {
+    if (!isWeb(details.url)) return;
+    const start = started.get(details.id);
+    started.delete(details.id);
+    logger.request({
+      method: details.method,
+      url: details.url,
+      resourceType: details.webContentsId ? details.resourceType : "app",
+      status: details.statusCode,
+      fromCache: details.fromCache,
+      ms: start === undefined ? undefined : performance.now() - start,
+      error,
+      ip: details.ip,
+    });
+  };
+  ses.webRequest.onCompleted({ urls: ["<all_urls>"] }, (details) => finish(details));
+  ses.webRequest.onErrorOccurred({ urls: ["<all_urls>"] }, (details) => {
+    if (details.error === "net::ERR_ABORTED") { started.delete(details.id); return; }
+    finish(details, details.error);
+  });
+
+  ses.on("will-download", (_event, item) => {
+    const name = item.getFilename();
+    logger.event("info", "download", `Download started: ${name} (${Math.round(item.getTotalBytes() / 1024)} KB)`);
+    item.once("done", (_e, state) => {
+      logger.event(state === "completed" ? "info" : "warning", "download", `Download ${state}: ${name}`);
+    });
+  });
+
+  app.on("child-process-gone", (_event, details) => {
+    logger.event(details.reason === "clean-exit" ? "info" : "error", "process", `${details.type} process ended: ${details.reason}`, { exitCode: details.exitCode, name: details.name });
+  });
+  app.on("certificate-error", (_event, _contents, url, error) => {
+    // Logged only; Electron still rejects the certificate.
+    logger.event("error", "security", `Certificate error for ${sanitizeUrl(url)}: ${error}`);
+  });
+  process.on("uncaughtExceptionMonitor", (error) => {
+    logger.event("error", "app", `Uncaught exception: ${error?.stack || error}`);
+  });
+  process.on("unhandledRejection", (reason) => {
+    logger.event("error", "app", `Unhandled promise rejection: ${reason?.stack || reason}`);
+  });
+}
+
+/** Developer debug window: Ctrl+Shift+Alt+D, unlocked with the 4-digit PIN. */
+async function setupDebugWindow() {
+  // Release builds: only the hash generated at build time (desktop/debug/pin.json).
+  // Development (npm start): ITOL_DEBUG_PIN may be set instead.
+  let record = loadRecord(path.join(__dirname, "debug", "pin.json"));
+  if (!record && !app.isPackaged && process.env.ITOL_DEBUG_PIN) {
+    try {
+      record = await hashPin(process.env.ITOL_DEBUG_PIN.trim());
+    } catch (error) {
+      logger.event("warning", "debug", `ITOL_DEBUG_PIN ignored: ${error.message}`);
+    }
+  }
+  const pinGuard = new PinGuard({ record, statePath: path.join(app.getPath("userData"), "debug-lock.json") });
+  debugController = createDebugController({
+    logger,
+    pinGuard,
+    getMainWindow: () => mainWindow,
+    crmUrl: CRM_URL,
+    isCrmUrl,
+    appIcon: APP_ICON,
+    loadCrm,
+  });
+  logger.event("info", "debug", pinGuard.configured ? "Developer debug window available (Ctrl+Shift+Alt+D)" : "Developer debug window disabled: no PIN configured in this build");
+}
+
+function isDebugShortcut(input) {
+  return input.type === "keyDown" && input.control && input.shift && input.alt && !input.meta && String(input.key).toLowerCase() === "d";
 }
 
 async function createWindow() {
@@ -395,6 +508,35 @@ async function createWindow() {
 
   // Keep the application name in the title bar rather than each page title.
   mainWindow.on("page-title-updated", (event) => event.preventDefault());
+
+  // Hidden shortcut for the developer debug window (PIN protected).
+  mainWindow.webContents.on("before-input-event", (event, input) => {
+    if (isDebugShortcut(input) && debugController) {
+      event.preventDefault();
+      debugController.open();
+    }
+  });
+
+  // Page loads, failures and hangs for the debug window and log file.
+  const navStarted = new Map();
+  mainWindow.webContents.on("did-start-navigation", (event, legacyUrl, _inPlace, legacyMainFrame) => {
+    const isMainFrame = event.isMainFrame ?? legacyMainFrame;
+    if (isMainFrame && !(event.isSameDocument)) navStarted.set("main", { url: event.url ?? legacyUrl, at: performance.now() });
+  });
+  mainWindow.webContents.on("did-finish-load", () => {
+    const nav = navStarted.get("main");
+    const url = mainWindow?.webContents.getURL() || "";
+    logger.event("info", "page", `Loaded ${sanitizeUrl(url)}`, nav ? { ms: Math.round(performance.now() - nav.at) } : undefined);
+  });
+  mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (errorCode === ERR_ABORTED) return;
+    logger.event(isMainFrame ? "error" : "warning", "page", `${isMainFrame ? "Page" : "Frame"} failed to load: ${errorDescription} (${errorCode}) ${sanitizeUrl(validatedURL)}`);
+  });
+  mainWindow.webContents.on("render-process-gone", (_event, details) => {
+    if (details.reason !== "clean-exit") logger.event("error", "page", `CRM page process ended: ${details.reason}`, { exitCode: details.exitCode });
+  });
+  mainWindow.on("unresponsive", () => logger.event("error", "page", "The CRM window stopped responding"));
+  mainWindow.on("responsive", () => logger.event("info", "page", "The CRM window is responding again"));
 
   mainWindow.once("ready-to-show", () => {
     closeSplash();
@@ -464,6 +606,8 @@ async function startApp() {
   }
 
   configureSessionSecurity();
+  configureDiagnostics();
+  await setupDebugWindow();
   buildApplicationMenu();
   createSplashWindow();
   await createWindow();
@@ -478,6 +622,7 @@ async function startApp() {
 
 function handleFatalError(error) {
   console.error("Fatal start-up error:", error);
+  logger.event("error", "app", `Fatal start-up error: ${error?.stack || error}`);
   closeSplash();
   dialog.showErrorBox("ITOL Recruitment CRM", `The application could not start.\n\n${error?.stack || error}`);
   isQuitting = true;
@@ -487,6 +632,9 @@ function handleFatalError(error) {
 app.on("web-contents-created", (_event, contents) => hardenWebContents(contents));
 
 if (hasSingleInstanceLock) {
+  logger.event("info", "app", `Starting ITOL Recruitment CRM ${app.getVersion()}`, {
+    electron: process.versions.electron, chrome: process.versions.chrome, os: `${process.platform} ${process.getSystemVersion?.() || ""}`.trim(),
+  });
   app.whenReady().then(startApp).catch(handleFatalError);
 }
 
