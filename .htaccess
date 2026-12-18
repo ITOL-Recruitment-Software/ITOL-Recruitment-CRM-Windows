@@ -11,6 +11,15 @@ AddDefaultCharset UTF-8
     Require all denied
 </FilesMatch>
 
+# Download link for the Windows app: crm.itonlinelearning.com/download/windows/app
+# goes to the installer of the newest published GitHub Release. Every release
+# carries a copy named ITOL-Recruitment-CRM-Setup.exe (no version) for this
+# link; see the draft-release job in .github/workflows/windows-desktop.yml.
+# Handled by Apache before PHP, so desktop-only access never blocks it.
+<IfModule mod_alias.c>
+    RedirectMatch 302 (?i)^/download/windows/app/?$ https://github.com/ITOL-Recruitment-Software/ITOL-Recruitment-CRM-Windows/releases/latest/download/ITOL-Recruitment-CRM-Setup.exe
+</IfModule>
+
 # Custom error documents (paths relative to this .htaccess / document root)
 ErrorDocument 400 /pages/errors/400.php
 ErrorDocument 401 /pages/errors/401.php
