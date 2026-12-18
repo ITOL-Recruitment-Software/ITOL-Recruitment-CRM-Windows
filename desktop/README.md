@@ -56,6 +56,10 @@ npm run build:win
 
 The NSIS installer is written to `release/`. GitHub Actions can also build it through the **Build Windows Desktop Installer** workflow. The generated installer is published as a workflow artifact.
 
+## Developer debug window
+
+Press **Ctrl+Shift+Alt+D** in the CRM window and enter the 4-digit developer code. The window shows live console errors, network requests, app events, connection and server checks, and tools. It is disabled unless the build has the `ITOL_DEBUG_PIN` secret. See [docs/DEBUG.md](../docs/DEBUG.md).
+
 ## Releases
 
 See [docs/RELEASING.md](../docs/RELEASING.md) for versioning, tagging, installer testing, code signing and rollback.
