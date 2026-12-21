@@ -171,18 +171,7 @@ $s->close();
 </header>
 <?php render_profile_modal($userData ?? []); ?>
 
-<aside class="sidebar">
-    <a href="Boss_dashboard.php" class="sidebar-item"><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
-    <a href="ATS_dashboard.php" class="sidebar-item active"><i class="bi bi-kanban"></i><span>ATS System</span></a>
-    <a href="contacts.php" class="sidebar-item"><i class="bi bi-person-rolodex"></i><span>Contacts</span></a>
-    <a href="reports.php" class="sidebar-item"><i class="bi bi-bar-chart-line"></i><span>Reports</span></a>
-    <a href="settings.php" class="sidebar-item"><i class="bi bi-gear"></i><span>Settings</span></a>
-    <div class="sidebar-support">
-        <h6>Need Help?</h6>
-        <p>Contact support team</p>
-        <a href="support.php" class="support-btn">Contact Support</a>
-    </div>
-</aside>
+<?php crm_sidebar(); ?>
 
 <main class="dashboard-container">
 <div class="main-content ats">

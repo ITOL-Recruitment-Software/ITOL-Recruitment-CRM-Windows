@@ -13,6 +13,7 @@
 
 require_once __DIR__ . '/profile_modal.php';
 require_once __DIR__ . '/app_settings.php';
+require_once __DIR__ . '/nav.php';
 
 if (!function_exists('crm_asset_url')) {
     /** ../assets/<path>?v=<modified time>, so browsers pick up changes. */

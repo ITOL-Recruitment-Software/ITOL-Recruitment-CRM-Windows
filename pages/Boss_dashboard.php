@@ -428,205 +428,96 @@ $rcRes = $conn->query("
 while ($r = $rcRes->fetch_assoc()) $recentContacts[] = $r;
 
 // ════════════════════════════════════════════════════════
-//  UK BANK HOLIDAYS (England & Wales)
+//  HOME WIDGETS: my tasks, the week ahead, headlines
 // ════════════════════════════════════════════════════════
-$ukBankHolidays = [
-    '2026-01-01' => "New Year's Day",
-    '2026-04-03' => 'Good Friday',
-    '2026-04-06' => 'Easter Monday',
-    '2026-05-04' => 'Early May bank holiday',
-    '2026-05-25' => 'Spring bank holiday',
-    '2026-08-31' => 'Summer bank holiday',
-    '2026-12-25' => 'Christmas Day',
-    '2026-12-28' => 'Boxing Day (substitute)',
-    '2027-01-01' => "New Year's Day",
-    '2027-03-26' => 'Good Friday',
-    '2027-03-29' => 'Easter Monday',
-    '2027-05-03' => 'Early May bank holiday',
-    '2027-05-31' => 'Spring bank holiday',
-    '2027-08-30' => 'Summer bank holiday',
-    '2027-12-27' => 'Christmas Day (substitute)',
-    '2027-12-28' => 'Boxing Day (substitute)',
-];
+require_once __DIR__ . '/../includes/bank_holidays.php';
+require_once __DIR__ . '/../includes/news.php';
+require_once __DIR__ . '/../includes/departments.php';
 
-$upcomingHolidays = [];
-$todayYmd = date('Y-m-d');
-foreach ($ukBankHolidays as $ymd => $name) {
-    if ($ymd >= $todayYmd) {
-        $upcomingHolidays[$ymd] = $name;
-        if (count($upcomingHolidays) >= 5) break;
+$todayYmd   = date('Y-m-d');
+$weekEndYmd = date('Y-m-d', strtotime('+7 days'));
+$hour       = (int) date('G');
+$greeting   = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+
+// My open tasks (the Tasks page needs database/migrations/2026_12_24_tasks.sql)
+$tasksReady   = crm_table_exists($conn, 'tasks');
+$myTasks      = [];
+$taskOverdue  = 0;
+$taskToday    = 0;
+$weekTasks    = [];
+if ($tasksReady) {
+    $st = $conn->prepare("
+        SELECT t.id, t.title, t.due_date, t.priority, t.status, t.contact_id,
+               c.name AS c_name, c.surname AS c_surname
+        FROM tasks t
+        LEFT JOIN contacts c ON c.id = t.contact_id
+        WHERE t.assigned_to = ? AND t.status <> 'done'
+        ORDER BY (t.due_date IS NULL), t.due_date ASC,
+                 FIELD(t.priority, 'urgent', 'high', 'normal', 'low'), t.id DESC
+        LIMIT 50
+    ");
+    $st->bind_param('s', $username);
+    $st->execute();
+    $res = $st->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $due = $r['due_date'];
+        if ($due !== null && $due < $todayYmd) $taskOverdue++;
+        if ($due === $todayYmd) $taskToday++;
+        if ($due !== null && $due >= $todayYmd && $due <= $weekEndYmd) $weekTasks[] = $r;
+        if (count($myTasks) < 6) $myTasks[] = $r;
     }
+    $st->close();
 }
+$myOpenTasks = $tasksReady ? (int) $conn->query(
+    "SELECT COUNT(*) AS n FROM tasks WHERE status <> 'done' AND assigned_to = '" . $conn->real_escape_string($username) . "'"
+)->fetch_assoc()['n'] : 0;
 
-// ════════════════════════════════════════════════════════
-//  JOB MARKET NEWS — cached 30 min, parallel fetch, max 5
-// ════════════════════════════════════════════════════════
-$newsItems = [];
-$newsError = null;
-
-$newsCacheDir  = sys_get_temp_dir() . '/abs_dash_cache';
-$newsCacheFile = $newsCacheDir . '/job_news.json';
-$newsCacheTtl  = 1800; // 30 minutes
-
-if (!is_dir($newsCacheDir)) {
-    @mkdir($newsCacheDir, 0755, true);
-}
-
-$useCache = false;
-if (is_file($newsCacheFile) && (time() - filemtime($newsCacheFile)) < $newsCacheTtl) {
-    $cached = json_decode((string)@file_get_contents($newsCacheFile), true);
-    if (is_array($cached) && isset($cached['items'])) {
-        $newsItems = $cached['items'];
-        $newsError = $cached['error'] ?? null;
-        $useCache  = true;
-    }
-}
-
-if (!$useCache) {
-    try {
-        $weekStart = strtotime('today -6 days');
-        $collected = [];
-
-        $q = urlencode('UK employment OR "labour market" OR "job market" OR "job vacancies" OR unemployment');
-        $urls = [
-            'api' => "https://freenewsapi.ai/v1/search?q={$q}&lang=en&date=7d&size=12&sort=date",
-            'gnews' => 'https://news.google.com/rss/search?q='
-                . urlencode('UK job market OR UK employment OR "labour market" OR unemployment when:7d')
-                . '&hl=en-GB&gl=GB&ceid=GB:en',
-            'fe' => 'https://www.fenews.co.uk/feed/',
+// The week ahead: deadlines, tasks and bank holidays in the next 7 days
+$weekAhead = [];
+foreach ($deadlineSoon as $d) {
+    if ($d['end_date'] <= $weekEndYmd) {
+        $weekAhead[] = [
+            'date' => $d['end_date'], 'type' => 'deadline',
+            'title' => trim($d['name'] . ' ' . $d['surname']),
+            'meta' => 'Deadline' . ($isBoss && $d['assigned_user'] ? ' · ' . $d['assigned_user'] : ''),
+            'url' => 'contact_preview.php?id=' . (int) $d['id'],
         ];
-
-        // Parallel fetch — total wait ≈ slowest source (max 3s), not 3× sequential
-        $mh = curl_multi_init();
-        $handles = [];
-        foreach ($urls as $key => $url) {
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT        => 3,
-                CURLOPT_CONNECTTIMEOUT => 2,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_USERAGENT      => 'ABS-Recruitment-Dashboard/1.0',
-                CURLOPT_HTTPHEADER     => ['Accept: application/json, application/rss+xml, application/xml, text/xml, */*'],
-            ]);
-            curl_multi_add_handle($mh, $ch);
-            $handles[$key] = $ch;
-        }
-
-        $running = null;
-        do {
-            curl_multi_exec($mh, $running);
-            if ($running) {
-                curl_multi_select($mh, 0.2);
-            }
-        } while ($running > 0);
-
-        $bodies = [];
-        foreach ($handles as $key => $ch) {
-            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $raw  = curl_multi_getcontent($ch);
-            $bodies[$key] = ($code >= 200 && $code < 300 && $raw) ? $raw : null;
-            curl_multi_remove_handle($mh, $ch);
-            curl_close($ch);
-        }
-        curl_multi_close($mh);
-
-        // freenewsapi
-        if (!empty($bodies['api'])) {
-            $decoded = json_decode($bodies['api'], true);
-            foreach (($decoded['results'] ?? []) as $item) {
-                $ts = !empty($item['published_at']) ? strtotime($item['published_at']) : 0;
-                if ($ts < $weekStart) continue;
-                $collected[] = [
-                    'title'        => trim($item['title'] ?? 'Untitled'),
-                    'url'          => $item['url'] ?? '#',
-                    'description'  => $item['description'] ?? '',
-                    'published_at' => $item['published_at'] ?? null,
-                    'source'       => $item['host'] ?? ($item['sitename'] ?? 'News'),
-                    'ts'           => $ts,
-                ];
-            }
-        }
-
-        // Google News RSS
-        if (!empty($bodies['gnews'])) {
-            $xml = @simplexml_load_string($bodies['gnews']);
-            if ($xml && isset($xml->channel->item)) {
-                foreach ($xml->channel->item as $item) {
-                    $title = trim((string)$item->title);
-                    if (preg_match('/\s+-\s+(.+)$/', $title, $m)) {
-                        $source = trim($m[1]);
-                        $title  = trim(preg_replace('/\s+-\s+.+$/', '', $title));
-                    } else {
-                        $source = (string)($item->source ?? 'Google News');
-                    }
-                    $pub = (string)($item->pubDate ?? '');
-                    $ts  = $pub ? strtotime($pub) : 0;
-                    if ($ts < $weekStart) continue;
-                    $collected[] = [
-                        'title'        => $title,
-                        'url'          => (string)$item->link,
-                        'description'  => strip_tags((string)($item->description ?? '')),
-                        'published_at' => $pub ? date('c', $ts) : null,
-                        'source'       => $source ?: 'Google News',
-                        'ts'           => $ts,
-                    ];
-                }
-            }
-        }
-
-        // FE News RSS
-        if (!empty($bodies['fe'])) {
-            $xml = @simplexml_load_string($bodies['fe']);
-            if ($xml && isset($xml->channel->item)) {
-                $keywords = ['job', 'employment', 'labour', 'labor', 'career', 'vacancy', 'unemployment', 'neet', 'employability', 'skills', 'apprentice'];
-                foreach ($xml->channel->item as $item) {
-                    $title = trim((string)$item->title);
-                    $desc  = strip_tags((string)($item->description ?? ''));
-                    $hay   = strtolower($title . ' ' . $desc);
-                    $match = false;
-                    foreach ($keywords as $kw) {
-                        if (strpos($hay, $kw) !== false) { $match = true; break; }
-                    }
-                    if (!$match) continue;
-                    $pub = (string)($item->pubDate ?? '');
-                    $ts  = $pub ? strtotime($pub) : 0;
-                    if ($ts < $weekStart) continue;
-                    $collected[] = [
-                        'title'        => $title,
-                        'url'          => (string)$item->link,
-                        'description'  => $desc,
-                        'published_at' => $pub ? date('c', $ts) : null,
-                        'source'       => 'FE News',
-                        'ts'           => $ts,
-                    ];
-                }
-            }
-        }
-
-        $seen = [];
-        $unique = [];
-        foreach ($collected as $row) {
-            $key = strtolower(preg_replace('/[^a-z0-9]+/', '', $row['title']));
-            if ($key === '' || isset($seen[$key])) continue;
-            $seen[$key] = true;
-            $unique[] = $row;
-        }
-        usort($unique, fn($a, $b) => ($b['ts'] ?? 0) <=> ($a['ts'] ?? 0));
-        $newsItems = array_slice($unique, 0, 10);
-
-        if (empty($newsItems)) {
-            $newsError = 'No job-market news found for this week.';
-        }
-
-        @file_put_contents($newsCacheFile, json_encode([
-            'items' => $newsItems,
-            'error' => $newsError,
-            'cached_at' => time(),
-        ]));
-    } catch (Throwable $e) {
-        $newsError = 'News temporarily unavailable.';
     }
+}
+foreach ($weekTasks as $t) {
+    $weekAhead[] = [
+        'date' => $t['due_date'], 'type' => 'task', 'title' => $t['title'],
+        'meta' => 'Task' . ($t['c_name'] ? ' · ' . trim($t['c_name'] . ' ' . $t['c_surname']) : ''),
+        'url' => 'tasks.php',
+    ];
+}
+foreach (crm_bank_holidays() as $ymd => $hname) {
+    if ($ymd >= $todayYmd && $ymd <= $weekEndYmd) {
+        $weekAhead[] = ['date' => $ymd, 'type' => 'holiday', 'title' => $hname, 'meta' => 'Bank holiday', 'url' => 'calendar.php'];
+    }
+}
+usort($weekAhead, fn($a, $b) => [$a['date'], $a['type']] <=> [$b['date'], $b['type']]);
+$weekAhead = array_slice($weekAhead, 0, 8);
+$nextHoliday = crm_upcoming_bank_holidays(1);
+
+// Placed students with no placement date (they are missing from the placement charts)
+$placedNoDate = (int) $conn->query(
+    "SELECT COUNT(*) AS n FROM contacts WHERE $whereC AND placed_transitioned = 'Placed' AND placement_date IS NULL"
+)->fetch_assoc()['n'];
+
+// Headlines from the News page's cache (never waits on the network here)
+$headlines = array_slice(crm_job_news_cached()['items'], 0, 3);
+
+/** "Today", "Tomorrow", "Mon 4 Jan" or "3 days late" for a Y-m-d date. */
+function dash_due_label(?string $ymd, string $today): array
+{
+    if ($ymd === null || $ymd === '') return ['No date', 'none'];
+    $days = (int) round((strtotime($ymd) - strtotime($today)) / 86400);
+    if ($days < 0)  return [abs($days) === 1 ? '1 day late' : abs($days) . ' days late', 'late'];
+    if ($days === 0) return ['Today', 'today'];
+    if ($days === 1) return ['Tomorrow', 'soon'];
+    if ($days < 7)  return [date('D j M', strtotime($ymd)), 'soon'];
+    return [date('j M', strtotime($ymd)), 'later'];
 }
 
 $job_sites = [
@@ -649,14 +540,6 @@ $job_sites = [
     ['https://www.randstad.co.uk', 'Randstad',   '#002447', 'Rs', 'Randstad'],
 ];
 
-$candidateResources = [
-    ['https://nationalcareers.service.gov.uk/', 'bi-compass', 'National Careers Service'],
-    ['https://findajob.dwp.gov.uk/', 'bi-search', 'Find a job (GOV.UK)'],
-    ['https://www.gov.uk/browse/working', 'bi-bank', 'Working, jobs & pensions'],
-    ['https://www.acas.org.uk/', 'bi-shield-check', 'ACAS advice'],
-    ['https://www.citizensadvice.org.uk/work/', 'bi-people', 'Citizens Advice Work'],
-    ['https://www.prospects.ac.uk/', 'bi-mortarboard', 'Prospects careers'],
-];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -667,6 +550,7 @@ $candidateResources = [
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/dashboard.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/home.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/home.css'); ?>">
     <style>
     .dash-panel {
         background: rgba(255,255,255,.68);
@@ -957,22 +841,7 @@ $candidateResources = [
 </header>
 <?php render_profile_modal($userData ?? []); ?>
 
-<aside class="sidebar">
-<?php
-$nav=[
-    ['Boss_dashboard.php','bi-speedometer2','Dashboard'],
-    ['ATS_dashboard.php','bi-kanban','ATS System'],
-    ['contacts.php','bi-person-rolodex','Contacts'],
-    ['reports.php','bi-bar-chart-line','Reports'],
-    ['settings.php','bi-gear','Settings'],
-];
-foreach($nav as [$href,$icon,$label]):
-    $active=(basename($_SERVER['PHP_SELF'])===$href)?'active':'';
-?>
-    <a href="<?=$href?>" class="<?=$active?> sidebar-item"><i class="bi <?=$icon?>"></i><span><?=$label?></span></a>
-<?php endforeach; ?>
-    <div class="sidebar-support"><h6>Need Help?</h6><p>Contact support team</p><a href="support.php" class="support-btn">Contact Support</a></div>
-</aside>
+<?php crm_sidebar(); ?>
 
 <main class="dashboard-container">
 <div class="main-content">
@@ -983,7 +852,6 @@ foreach($nav as [$href,$icon,$label]):
         <button type="button" class="dash-tab" data-tab="overview"><i class="bi bi-bar-chart"></i> Overview</button>
         <button type="button" class="dash-tab" data-tab="pipeline"><i class="bi bi-diagram-3"></i> Pipeline</button>
         <button type="button" class="dash-tab" data-tab="activity"><i class="bi bi-activity"></i> Activity</button>
-        <button type="button" class="dash-tab" data-tab="news"><i class="bi bi-newspaper"></i> News</button>
         <?php if ($isBoss): ?>
         <button type="button" class="dash-tab" data-tab="team"><i class="bi bi-people"></i> Team</button>
         <?php endif; ?>
@@ -992,8 +860,153 @@ foreach($nav as [$href,$icon,$label]):
     <!-- ══════════ TAB: DASHBOARD ══════════ -->
     <div class="tab-panel active" id="tab-dashboard">
 
-        <div class="dash-panel" style="padding:12px 16px;margin-top:20px;">
-           <h3><i class="bi bi-briefcase"></i> UK Job Resources</h3>
+        <!-- Greeting and quick actions -->
+        <section class="home-hero">
+            <div class="home-hero__text">
+                <p class="home-hero__date"><?= date('l j F Y') ?></p>
+                <h1><?= $greeting ?>, <?= htmlspecialchars($username) ?></h1>
+                <p class="home-hero__summary">
+                    <?php
+                    $bits = [];
+                    if ($tasksReady) {
+                        $bits[] = $taskToday . ' task' . ($taskToday === 1 ? '' : 's') . ' due today';
+                        if ($taskOverdue) $bits[] = $taskOverdue . ' overdue';
+                    }
+                    $dl7 = count(array_filter($deadlineSoon, fn($d) => $d['end_date'] <= $weekEndYmd));
+                    $bits[] = $dl7 . ' deadline' . ($dl7 === 1 ? '' : 's') . ' this week';
+                    if ($nextHoliday) {
+                        $hk = array_key_first($nextHoliday);
+                        $bits[] = 'next bank holiday ' . date('j M', strtotime($hk));
+                    }
+                    echo htmlspecialchars(ucfirst(implode(' · ', $bits)));
+                    ?>
+                </p>
+            </div>
+            <div class="home-actions">
+                <a href="tasks.php?new=1" class="home-action home-action--primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New task</a>
+                <a href="contacts.php?new=1" class="home-action"><i class="bi bi-person-plus" aria-hidden="true"></i> New contact</a>
+                <a href="ATS_dashboard.php" class="home-action"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> ATS check</a>
+                <a href="calendar.php" class="home-action"><i class="bi bi-calendar3" aria-hidden="true"></i> Calendar</a>
+            </div>
+        </section>
+
+        <!-- Key numbers -->
+        <div class="snap-grid">
+            <a href="contacts.php?status_filter=active" class="snap-card" style="--snap:#1a7f5a">
+                <span class="s-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+                <div>
+                    <div class="s-val"><?= (int)($stats['active'] ?? 0) ?></div>
+                    <div class="s-lbl">Active students</div>
+                </div>
+            </a>
+            <a href="reports.php" class="snap-card" style="--snap:#0d6efd">
+                <span class="s-icon"><i class="bi bi-trophy" aria-hidden="true"></i></span>
+                <div>
+                    <div class="s-val"><?= (int)($stats['placed'] ?? 0) ?></div>
+                    <div class="s-lbl">Placed</div>
+                </div>
+            </a>
+            <a href="calendar.php" class="snap-card" style="--snap:#dc3545">
+                <span class="s-icon"><i class="bi bi-alarm" aria-hidden="true"></i></span>
+                <div>
+                    <div class="s-val"><?= count($deadlineSoon) ?></div>
+                    <div class="s-lbl">Deadlines in 14 days</div>
+                </div>
+            </a>
+            <a href="tasks.php" class="snap-card" style="--snap:#6f42c1">
+                <span class="s-icon"><i class="bi bi-check2-square" aria-hidden="true"></i></span>
+                <div>
+                    <div class="s-val"><?= $tasksReady ? $myOpenTasks : (int)$thisMonth ?></div>
+                    <div class="s-lbl"><?= $tasksReady ? 'My open tasks' : 'Added this month' ?></div>
+                </div>
+            </a>
+        </div>
+
+        <div class="home-grid">
+            <!-- My tasks -->
+            <section class="dash-panel home-card">
+                <header class="home-card__head">
+                    <h3><i class="bi bi-check2-square" style="color:#6f42c1"></i> My tasks</h3>
+                    <a href="tasks.php" class="home-card__link">All tasks <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                </header>
+                <?php if (!$tasksReady): ?>
+                    <div class="home-empty">
+                        <i class="bi bi-database" aria-hidden="true"></i>
+                        <p>Tasks need a quick database update before they can be used.</p>
+                    </div>
+                <?php elseif (!$myTasks): ?>
+                    <div class="home-empty">
+                        <i class="bi bi-check-circle" aria-hidden="true"></i>
+                        <p>You're all caught up. Nothing on your list.</p>
+                        <a href="tasks.php?new=1" class="home-action home-action--small"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a task</a>
+                    </div>
+                <?php else: ?>
+                    <ul class="home-tasks">
+                        <?php foreach ($myTasks as $t):
+                            [$dueLbl, $dueTone] = dash_due_label($t['due_date'], $todayYmd);
+                            $prio = in_array($t['priority'], ['urgent', 'high', 'normal', 'low'], true) ? $t['priority'] : 'normal';
+                        ?>
+                        <li class="home-task">
+                            <span class="home-task__prio prio-<?= $prio ?>" title="<?= ucfirst($prio) ?> priority"></span>
+                            <a href="tasks.php" class="home-task__title"><?= htmlspecialchars($t['title']) ?></a>
+                            <?php if ($t['contact_id'] && $t['c_name']): ?>
+                                <a href="contact_preview.php?id=<?= (int)$t['contact_id'] ?>" class="home-chip" title="Open student"><i class="bi bi-person" aria-hidden="true"></i> <?= htmlspecialchars(trim($t['c_name'] . ' ' . $t['c_surname'])) ?></a>
+                            <?php endif; ?>
+                            <span class="home-due due-<?= $dueTone ?>"><?= htmlspecialchars($dueLbl) ?></span>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </section>
+
+            <!-- The week ahead -->
+            <section class="dash-panel home-card">
+                <header class="home-card__head">
+                    <h3><i class="bi bi-calendar-week" style="color:#0d9488"></i> Coming up this week</h3>
+                    <a href="calendar.php" class="home-card__link">Calendar <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                </header>
+                <?php if (!$weekAhead): ?>
+                    <div class="home-empty">
+                        <i class="bi bi-sunrise" aria-hidden="true"></i>
+                        <p>Nothing due in the next 7 days.</p>
+                    </div>
+                <?php else: ?>
+                    <ul class="home-agenda">
+                        <?php foreach ($weekAhead as $ev):
+                            $ts = strtotime($ev['date']);
+                            $isToday = $ev['date'] === $todayYmd;
+                        ?>
+                        <li>
+                            <a href="<?= htmlspecialchars($ev['url']) ?>" class="home-agenda__row">
+                                <span class="home-agenda__date<?= $isToday ? ' is-today' : '' ?>">
+                                    <strong><?= date('j', $ts) ?></strong><span><?= $isToday ? 'Today' : date('D', $ts) ?></span>
+                                </span>
+                                <span class="home-agenda__dot type-<?= $ev['type'] ?>" aria-hidden="true"></span>
+                                <span class="home-agenda__text">
+                                    <strong><?= htmlspecialchars($ev['title']) ?></strong>
+                                    <span><?= htmlspecialchars($ev['meta']) ?></span>
+                                </span>
+                            </a>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+                <div class="home-attention">
+                    <a href="reports.php#attention"><strong><?= (int)$stalled ?></strong> with no workflow steps yet</a>
+                    <a href="contacts.php?status_filter=active"><strong><?= (int)$noNotes ?></strong> active with no notes</a>
+                    <?php if ($placedNoDate): ?>
+                    <a href="contacts.php?placed_filter=placed_no_date"><strong><?= $placedNoDate ?></strong> placed with no date</a>
+                    <?php endif; ?>
+                </div>
+            </section>
+        </div>
+
+        <!-- Job boards -->
+        <div class="dash-panel home-card">
+            <header class="home-card__head">
+                <h3><i class="bi bi-briefcase" style="color:#0d6efd"></i> UK job boards</h3>
+                <span class="home-card__hint">Opens in a new tab</span>
+            </header>
             <div class="job-strip-outer">
                 <button class="strip-btn" type="button" onclick="document.getElementById('js').scrollBy({left:-320,behavior:'smooth'})" aria-label="Scroll left"><i class="bi bi-chevron-left"></i></button>
                 <div class="job-strip" id="js">
@@ -1009,94 +1022,32 @@ foreach($nav as [$href,$icon,$label]):
             </div>
         </div>
 
-        <div class="snap-grid">
-            <div class="snap-card" style="--snap:#1a7f5a">
-                <span class="s-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
-                <div>
-                    <div class="s-val"><?= (int)($stats['active'] ?? 0) ?></div>
-                    <div class="s-lbl">Active</div>
+        <!-- Headlines -->
+        <section class="dash-panel home-card">
+            <header class="home-card__head">
+                <h3><i class="bi bi-newspaper" style="color:#d97706"></i> Job market headlines</h3>
+                <a href="news.php" class="home-card__link">All news <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            </header>
+            <?php if (!$headlines): ?>
+                <div class="home-empty home-empty--row">
+                    <i class="bi bi-newspaper" aria-hidden="true"></i>
+                    <p>Open <a href="news.php">News</a> to load this week's UK job-market stories.</p>
                 </div>
-            </div>
-            <div class="snap-card" style="--snap:#0d6efd">
-                <span class="s-icon"><i class="bi bi-trophy" aria-hidden="true"></i></span>
-                <div>
-                    <div class="s-val"><?= (int)($stats['placed'] ?? 0) ?></div>
-                    <div class="s-lbl">Placed</div>
+            <?php else: ?>
+                <div class="home-news">
+                    <?php foreach ($headlines as $n):
+                        $nUrl = (string) ($n['url'] ?? '');
+                        if (!preg_match('#^https?://#i', $nUrl)) $nUrl = 'news.php';
+                        $nTs = !empty($n['published_at']) ? strtotime($n['published_at']) : false;
+                    ?>
+                    <a href="<?= htmlspecialchars($nUrl) ?>" target="_blank" rel="noopener noreferrer" class="home-news__item">
+                        <span class="home-news__meta"><?= htmlspecialchars($n['source'] ?? 'News') ?><?= $nTs ? ' · ' . date('j M', $nTs) : '' ?></span>
+                        <strong><?= htmlspecialchars($n['title'] ?? '') ?></strong>
+                    </a>
+                    <?php endforeach; ?>
                 </div>
-            </div>
-            <div class="snap-card" style="--snap:#dc3545">
-                <span class="s-icon"><i class="bi bi-alarm" aria-hidden="true"></i></span>
-                <div>
-                    <div class="s-val"><?= count($deadlineSoon) ?></div>
-                    <div class="s-lbl">Deadlines ≤14d</div>
-                </div>
-            </div>
-            <div class="snap-card" style="--snap:#6f42c1">
-                <span class="s-icon"><i class="bi bi-person-plus" aria-hidden="true"></i></span>
-                <div>
-                    <div class="s-val"><?= (int)$thisMonth ?></div>
-                    <div class="s-lbl">Added this month</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="dash-panel">
-            <h3><i class="bi bi-calendar3" style="color:#1a7f5a"></i> UK Calendar &amp; Bank Holidays</h3>
-            <div class="cal-wrap">
-                <div>
-                    <div class="cal-header">
-                        <button type="button" class="cal-nav-btn" id="calPrev" aria-label="Previous month">❮</button>
-                        <h4 id="calTitle">October 2026</h4>
-                        <button type="button" class="cal-nav-btn" id="calNext" aria-label="Next month">❯</button>
-                    </div>
-                    <div class="cal-grid" id="calGrid"></div>
-                    <div style="margin-top:10px;font-size:.72rem;color:#888;display:flex;gap:14px;flex-wrap:wrap;">
-                        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#1a7f5a;vertical-align:middle;"></span> Today</span>
-                        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#fff3cd;border:1px solid #ffe08a;vertical-align:middle;"></span> Bank holiday</span>
-                    </div>
-                </div>
-                <div>
-                    <div style="font-size:.78rem;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">Upcoming holidays</div>
-                    <?php if (empty($upcomingHolidays)): ?>
-                        <p style="color:#888;font-size:.84rem;">No upcoming bank holidays listed.</p>
-                    <?php else: foreach ($upcomingHolidays as $ymd => $hname): ?>
-                        <div class="holiday-list-item">
-                            <span class="holiday-date"><?= date('d M Y', strtotime($ymd)) ?></span>
-                            <span style="text-align:right;"><?= htmlspecialchars($hname) ?></span>
-                        </div>
-                    <?php endforeach; endif; ?>
-                    <div style="margin-top:14px;font-size:.72rem;color:#aaa;">England &amp; Wales · GOV.UK</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="dash-grid">
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3><i class="bi bi-link-45deg" style="color:#0d6efd"></i> Candidate resources</h3>
-                <?php foreach ($candidateResources as [$url, $icon, $label]): ?>
-                <a href="<?= htmlspecialchars($url) ?>" target="_blank" rel="noopener noreferrer" class="resource-link">
-                    <i class="bi <?= $icon ?>"></i> <?= htmlspecialchars($label) ?>
-                </a>
-                <?php endforeach; ?>
-            </div>
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3><i class="bi bi-lightning" style="color:#fd7e14"></i> Quick links</h3>
-                <div class="apps-container" style="margin:0;">
-                    <a href="ATS_dashboard.php" class="app-card"><i class="bi bi-file-earmark-text"></i> ATS Checker</a>
-                    <a href="contacts.php" class="app-card"><i class="bi bi-person-rolodex"></i> All Contacts</a>
-                    <?php if ($isBoss): ?>
-                    <a href="ExportContacts.php" class="app-card"><i class="bi bi-file-earmark-excel"></i> Export Excel</a>
-                    <?php endif; ?>
-                    <a href="reports.php" class="app-card"><i class="bi bi-bar-chart-line"></i> Reports</a>
-                </div>
-                <div style="margin-top:16px;font-size:.78rem;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;">Useful today</div>
-                <div style="font-size:.84rem;color:#444;line-height:1.55;">
-                    <div style="margin-bottom:6px;"><strong><?= count($deadlineSoon) ?></strong> contact<?= count($deadlineSoon) !== 1 ? 's' : '' ?> with deadline in next 14 days</div>
-                    <div style="margin-bottom:6px;"><strong><?= (int)$stalled ?></strong> stalled (0 workflow steps)</div>
-                    <div><strong><?= (int)$noNotes ?></strong> active with no notes yet</div>
-                </div>
-            </div>
-        </div>
+            <?php endif; ?>
+        </section>
     </div>
 
     <!-- ══════════ TAB: OVERVIEW ══════════ -->
@@ -1329,55 +1280,6 @@ foreach($nav as [$href,$icon,$label]):
         <?php endif; ?>
     </div>
 
-    <!-- ══════════ TAB: NEWS ══════════ -->
-    <div class="tab-panel" id="tab-news">
-        <div class="dash-panel">
-            <h3>
-                <i class="bi bi-newspaper" style="color:#0d6efd"></i>
-                Job Market News
-                <span style="margin-left:auto;font-size:.73rem;font-weight:400;color:#888;">
-                    This week · UK employment &amp; careers
-                </span>
-            </h3>
-            <?php if ($newsError): ?>
-                <p style="color:#888;font-size:.84rem;"><?= htmlspecialchars($newsError) ?></p>
-            <?php elseif (empty($newsItems)): ?>
-                <p style="color:#888;font-size:.84rem;">No recent articles found.</p>
-            <?php else: ?>
-                <?php foreach ($newsItems as $n):
-                    $ts   = $n['published_at'] ? strtotime($n['published_at']) : false;
-                    $day  = $ts ? date('d', $ts) : '–';
-                    $mon  = $ts ? date('M', $ts) : '';
-                    $ago  = $ts ? date('d M Y', $ts) : '';
-                    $snip = mb_substr(strip_tags($n['description']), 0, 140);
-                    if (mb_strlen($n['description']) > 140) $snip .= '…';
-                ?>
-                <div class="news-item">
-                    <div class="news-date">
-                        <span class="day"><?= $day ?></span>
-                        <?= htmlspecialchars($mon) ?>
-                    </div>
-                    <div class="news-body">
-                        <a href="<?= htmlspecialchars($n['url']) ?>" target="_blank" rel="noopener noreferrer">
-                            <?= htmlspecialchars($n['title']) ?>
-                        </a>
-                        <div class="news-meta">
-                            <?= htmlspecialchars($n['source']) ?>
-                            <?php if ($ago): ?> · <?= $ago ?><?php endif; ?>
-                        </div>
-                        <?php if ($snip): ?>
-                            <div class="news-snippet"><?= htmlspecialchars($snip) ?></div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-                <?php endforeach; ?>
-            <?php endif; ?>
-            <div style="margin-top:12px;font-size:.72rem;color:#aaa;text-align:right;">
-                freenewsapi.ai · Google News · FE News · free · this week only
-            </div>
-        </div>
-    </div>
-
     <!-- ══════════ TAB: TEAM (boss) ══════════ -->
     <?php if ($isBoss): ?>
     <div class="tab-panel" id="tab-team">
@@ -1423,11 +1325,9 @@ foreach($nav as [$href,$icon,$label]):
 </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script>
 const userProfileData = <?= json_encode($userData) ?>;
 const csrfToken       = <?= json_encode($csrfToken) ?>;
-const UK_HOLIDAYS     = <?= json_encode($ukBankHolidays) ?>;
 
 // ── Tabs ─────────────────────────────────────────────────
 document.querySelectorAll('.dash-tab').forEach(btn => {
@@ -1445,87 +1345,6 @@ document.querySelectorAll('.dash-tab').forEach(btn => {
         }
     });
 });
-
-// ── Calendar ─────────────────────────────────────────────
-(function() {
-    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    const dow = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-    let view = new Date();
-    view.setDate(1);
-
-    const titleEl = document.getElementById('calTitle');
-    const gridEl  = document.getElementById('calGrid');
-    if (!titleEl || !gridEl) return;
-
-    function ymd(d) {
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return y + '-' + m + '-' + day;
-    }
-
-    function render() {
-        titleEl.textContent = monthNames[view.getMonth()] + ' ' + view.getFullYear();
-        gridEl.innerHTML = '';
-        dow.forEach(d => {
-            const el = document.createElement('div');
-            el.className = 'cal-dow';
-            el.textContent = d;
-            gridEl.appendChild(el);
-        });
-
-        const year = view.getFullYear();
-        const month = view.getMonth();
-        const first = new Date(year, month, 1);
-        // Monday-based: getDay() Sun=0 → convert
-        let startPad = (first.getDay() + 6) % 7;
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const prevDays = new Date(year, month, 0).getDate();
-        const todayStr = ymd(new Date());
-
-        for (let i = 0; i < 42; i++) {
-            const cell = document.createElement('div');
-            cell.className = 'cal-day';
-            let dayNum, cellDate, isOther = false;
-
-            if (i < startPad) {
-                dayNum = prevDays - startPad + i + 1;
-                cellDate = new Date(year, month - 1, dayNum);
-                isOther = true;
-            } else if (i >= startPad + daysInMonth) {
-                dayNum = i - startPad - daysInMonth + 1;
-                cellDate = new Date(year, month + 1, dayNum);
-                isOther = true;
-            } else {
-                dayNum = i - startPad + 1;
-                cellDate = new Date(year, month, dayNum);
-            }
-
-            const key = ymd(cellDate);
-            cell.textContent = dayNum;
-            if (isOther) cell.classList.add('other');
-            if (key === todayStr) cell.classList.add('today');
-            if (UK_HOLIDAYS[key]) {
-                cell.classList.add('holiday');
-                cell.title = UK_HOLIDAYS[key];
-                const dot = document.createElement('span');
-                dot.className = 'dot';
-                cell.appendChild(dot);
-            }
-            gridEl.appendChild(cell);
-        }
-    }
-
-    document.getElementById('calPrev').addEventListener('click', () => {
-        view.setMonth(view.getMonth() - 1);
-        render();
-    });
-    document.getElementById('calNext').addEventListener('click', () => {
-        view.setMonth(view.getMonth() + 1);
-        render();
-    });
-    render();
-})();
 
 // ── Profile ──────────────────────────────────────────────
 function toggleProfileMenu() { document.getElementById('profileDropdown').classList.toggle('show'); }

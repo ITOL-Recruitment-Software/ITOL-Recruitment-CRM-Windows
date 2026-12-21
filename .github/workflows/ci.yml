@@ -56,6 +56,12 @@ jobs:
       - name: Run support ticket tests
         run: php tests/support/support_test.php
 
+      - name: Run Tasks unit tests
+        run: php tests/tasks/tasks_test.php
+
+      - name: Run Calendar unit tests
+        run: php tests/calendar/calendar_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

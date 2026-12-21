@@ -485,30 +485,7 @@ usort($timeline, function ($a, $b) {
 <?php endif; ?>
 
 <!-- SIDEBAR -->
-<aside class="sidebar">
-    <?php
-    $nav=[
-        ['Boss_dashboard.php','bi-speedometer2','Dashboard'],
-        //['Job_board.php','bi-briefcase','Job Board'],
-        ['ATS_dashboard.php','bi-kanban','ATS System'],
-        //['Interviews.php','bi-chat-left-dots','Interviews'],
-        ['contacts.php','bi-person-rolodex','Contacts'],
-        ['reports.php','bi-bar-chart-line','Reports'],
-        ['settings.php','bi-gear','Settings'],
-    ];
-    foreach ($nav as [$href, $icon, $label]):
-        $active = (basename($_SERVER['PHP_SELF']) === $href) ? 'active' : '';
-    ?>
-    <a href="<?php echo $href; ?>" class="<?php echo $active; ?> sidebar-item">
-        <i class="bi <?php echo $icon; ?>"></i><span><?php echo $label; ?></span>
-    </a>
-    <?php endforeach; ?>
-    <div class="sidebar-support">
-        <h6>Need Help?</h6>
-        <p>Contact support team</p>
-        <a href="support.php" class="support-btn">Contact Support</a>
-    </div>
-</aside>
+<?php crm_sidebar(); ?>
 
 <!-- MAIN -->
 <main class="dashboard-container">
@@ -556,12 +533,6 @@ usort($timeline, function ($a, $b) {
                 echo renderToggle('Opted Out', 'opted-out-toggle',      $contact['id'], !empty($contact['opted_out']),  'opted-out');
                 echo renderToggle('Placed',    'placed-toggle',         $contact['id'], $isPlaced,                      'placed');
                 ?>
-                <input type="date"
-                       id="placement_date_<?= $contact['id'] ?>"
-                       style="display:none"
-                       value="<?= !empty($contact['placement_date']) ? htmlspecialchars(date('Y-m-d', strtotime($contact['placement_date']))) : '' ?>"
-                       onchange="updatePlacementDate(<?= $contact['id'] ?>)"
-                       <?= $isPlaced ? '' : 'disabled' ?>>
                 <?php
                 echo renderToggle('Defaulter',  'defaulter-toggle',  $contact['id'], !empty($contact['defaulter']),  'defaulter');
                 echo renderToggle('No Contact', 'NoContact-toggle',  $contact['id'], !empty($contact['NoContact']),  'NoContact');
@@ -754,7 +725,19 @@ usort($timeline, function ($a, $b) {
                     <div class="form-grid">
                         <div class="form-group">
                             <label>Placement Date</label>
-                            <p><?= !empty($contact['placement_date']) ? htmlspecialchars(date('d M Y', strtotime($contact['placement_date']))) : 'Not set' ?></p>
+                            <div class="placement-date-row">
+                                <?php if (!empty($contact['placement_date'])): ?>
+                                    <p id="placementDateText"><?= htmlspecialchars(date('d M Y', strtotime($contact['placement_date']))) ?></p>
+                                    <button type="button" class="placement-date-btn" data-open-placement="change">
+                                        <i class="bi bi-pencil" aria-hidden="true"></i> Change date
+                                    </button>
+                                <?php else: ?>
+                                    <p id="placementDateText" class="placement-date-missing"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Not set</p>
+                                    <button type="button" class="placement-date-btn placement-date-btn--warn" data-open-placement="change">
+                                        <i class="bi bi-calendar-plus" aria-hidden="true"></i> Add date
+                                    </button>
+                                <?php endif; ?>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label>Placed Company</label>
@@ -1021,6 +1004,32 @@ usort($timeline, function ($a, $b) {
 </main>
 
 <!-- Popups: shared .crm-modal style (assets/css/crm-modal.css), always centred over a dimmed page -->
+<div id="placementModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="placementModalTitle" style="--crm-modal-width:440px;">
+    <form class="crm-modal__dialog" id="placementForm" novalidate>
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="placementModalTitle">Mark as placed</h2>
+                <p class="crm-modal__subtitle" id="placementModalSub">When did <?php echo htmlspecialchars(trim(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? ''))); ?> start their placement?</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <p class="crm-modal__error" id="placementError" role="alert" hidden></p>
+            <div class="crm-field">
+                <label for="placementDateInput">Placement date</label>
+                <input type="date" id="placementDateInput" required min="2000-01-01"
+                       max="<?= date('Y-m-d', strtotime('+1 year')) ?>"
+                       value="<?= !empty($contact['placement_date']) ? htmlspecialchars(date('Y-m-d', strtotime($contact['placement_date']))) : date('Y-m-d') ?>">
+                <span class="crm-field__hint">Used for the placement charts, Reports and the Calendar.</span>
+            </div>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="crm-btn crm-btn--primary" id="placementSubmit">Mark as placed</button>
+        </div>
+    </form>
+</div>
+
 <div id="socialModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="socialModalTitle">
     <form class="crm-modal__dialog" id="socialForm" novalidate>
         <div class="crm-modal__header">
@@ -1152,6 +1161,10 @@ document.addEventListener('click', async function (event) {
     };
     const type = Object.entries(typeMap).find(([cls]) => toggle.classList.contains(cls))?.[1];
     if (!type) return;
+    if (type === 'placed_transitioned') {
+        if (newState === 1) { openPlacementModal('place'); return; }
+        if (!confirm('Mark this student as not placed? Their placement date is kept in case you switch it back.')) return;
+    }
     const res = await updateContact('toggle_status', { id: contactId, type, value: newState });
     if (res?.success) location.reload();
     else alert('Update failed. Check the browser console for details.');
@@ -1186,6 +1199,36 @@ function toggleNotice(id, noticeColumn, currentStatus) {
         }
     });
 }
+
+// Placement date: asked for when marking as placed, and changeable afterwards
+let placementMode = 'place';
+function openPlacementModal(mode) {
+    placementMode = mode;
+    document.getElementById('placementModalTitle').textContent = mode === 'place' ? 'Mark as placed' : 'Placement date';
+    document.getElementById('placementSubmit').textContent = mode === 'place' ? 'Mark as placed' : 'Save date';
+    showModalError('placementError', '');
+    CrmModal.open('placementModal');
+}
+document.querySelectorAll('[data-open-placement]').forEach(btn => {
+    btn.addEventListener('click', () => openPlacementModal(btn.dataset.openPlacement));
+});
+document.getElementById('placementForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const input = document.getElementById('placementDateInput');
+    if (!input.value || !input.checkValidity()) {
+        showModalError('placementError', 'Choose a date between 2000 and a year from today.');
+        input.focus();
+        return;
+    }
+    const id = <?php echo (int) $id; ?>;
+    setBusy(this, true, 'Saving…');
+    const res = placementMode === 'place'
+        ? await updateContact('toggle_status', { id, type: 'placed_transitioned', value: 1, placement_date: input.value })
+        : await updateContact('update_placement', { id, placement_date: input.value });
+    setBusy(this, false);
+    if (res?.success) { location.reload(); return; }
+    showModalError('placementError', res?.error || 'The date could not be saved. Please try again.');
+});
 
 function showModalError(id, message) {
     const el = document.getElementById(id);
