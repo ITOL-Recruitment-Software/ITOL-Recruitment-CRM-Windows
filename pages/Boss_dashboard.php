@@ -114,7 +114,7 @@ This is the end of the rate limiting Hopefully it works :) and does not crash th
 
 
 require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../includes/profile_modal.php';
+require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 
 if (!isset($conn) || !$conn) {
@@ -630,23 +630,23 @@ if (!$useCache) {
 }
 
 $job_sites = [
-    ['https://uk.indeed.com',         'Indeed',    '#003A9B'],
-    ['https://linkedin.com',          'LinkedIn',  '#0077B5'],
-    ['https://www.reed.co.uk',        'Reed',      '#CF04A9'],
-    ['https://www.cv-library.co.uk',  'CV-Lib',    '#004FA3'],
-    ['https://www.totaljobs.com',     'Totaljobs', '#162447'],
-    ['https://adzuna.co.uk',          'Adzuna',    '#239E27'],
-    ['https://www.glassdoor.co.uk',   'Glassdoor', '#0CAA41'],
-    ['https://www.monster.co.uk',     'Monster',   '#6C49B8'],
-    ['https://www.jobsite.co.uk',     'Jobsite',   '#004B93'],
-    ['https://www.jobserve.com',      'JobServe',  '#ED1C24'],
-    ['https://weworkremotely.com',    'WWR',       '#EE2C3C'],
-    ['https://remoteok.com',          'RemoteOK',  '#FF4742'],
-    ['https://wellfound.com',         'Wellfound', '#000000'],
-    ['https://findajob.dwp.gov.uk',   'Gov UK',    '#00703C'],
-    ['https://www.hays.co.uk',        'Hays',      '#002D62'],
-    ['https://www.michaelpage.co.uk', 'M.Page',    '#002244'],
-    ['https://www.randstad.co.uk',    'Randstad',  '#002447'],
+    ['https://uk.indeed.com',      'Indeed',     '#003A9B', 'In', 'Indeed'],
+    ['https://linkedin.com',       'LinkedIn',   '#0077B5', 'Li', 'LinkedIn'],
+    ['https://www.reed.co.uk',     'Reed',       '#CF04A9', 'R', 'Reed'],
+    ['https://www.cv-library.co.uk', 'CV-Lib',     '#004FA3', 'CV', 'CV-Library'],
+    ['https://www.totaljobs.com',  'Totaljobs',  '#162447', 'TJ', 'Totaljobs'],
+    ['https://adzuna.co.uk',       'Adzuna',     '#239E27', 'Az', 'Adzuna'],
+    ['https://www.glassdoor.co.uk', 'Glassdoor',  '#0CAA41', 'G', 'Glassdoor'],
+    ['https://www.monster.co.uk',  'Monster',    '#6C49B8', 'M', 'Monster'],
+    ['https://www.jobsite.co.uk',  'Jobsite',    '#004B93', 'JS', 'Jobsite'],
+    ['https://www.jobserve.com',   'JobServe',   '#ED1C24', 'JS', 'JobServe'],
+    ['https://weworkremotely.com', 'WWR',        '#EE2C3C', 'WR', 'We Work Remotely'],
+    ['https://remoteok.com',       'RemoteOK',   '#FF4742', 'RO', 'RemoteOK'],
+    ['https://wellfound.com',      'Wellfound',  '#000000', 'W', 'Wellfound'],
+    ['https://findajob.dwp.gov.uk', 'Gov UK',     '#00703C', 'GOV', 'Find a job (GOV.UK)'],
+    ['https://www.hays.co.uk',     'Hays',       '#002D62', 'H', 'Hays'],
+    ['https://www.michaelpage.co.uk', 'M.Page',     '#002244', 'MP', 'Michael Page'],
+    ['https://www.randstad.co.uk', 'Randstad',   '#002447', 'Rs', 'Randstad'],
 ];
 
 $candidateResources = [
@@ -665,7 +665,6 @@ $candidateResources = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | ABS Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/dashboard.css'); ?>">
     <style>
@@ -763,6 +762,14 @@ $candidateResources = [
         border:1px solid rgba(0,0,0,.08); flex-shrink:0; transition:.15s;
     }
     .job-icon-card:hover { background:#fff; box-shadow:0 4px 12px rgba(0,0,0,.1); }
+    .job-icon-card { color:#1f2937; padding:6px 12px 6px 6px; gap:8px; }
+    .job-mono {
+        display:inline-flex; align-items:center; justify-content:center;
+        min-width:26px; height:26px; padding:0 5px; border-radius:7px;
+        color:#fff; font-size:.68rem; font-weight:800; letter-spacing:.02em;
+    }
+    .job-ext { font-size:.75rem; opacity:.4; transition:opacity .15s; }
+    .job-icon-card:hover .job-ext { opacity:.8; }
     .strip-btn { background:rgba(255,255,255,.8); border:1px solid rgba(0,0,0,.1); border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
 
     .news-item {
@@ -912,13 +919,21 @@ $candidateResources = [
     }
     @media (max-width: 700px) { .snap-grid { grid-template-columns: 1fr 1fr; } }
     .snap-card {
-        background: rgba(255,255,255,.65); border-radius: 14px;
-        border: 1px solid rgba(255,255,255,.5); padding: 14px 12px; text-align: center;
+        display: flex; align-items: center; gap: 14px;
+        background: rgba(255,255,255,.94); border-radius: 16px;
+        border: 1px solid rgba(15,23,42,.06); padding: 14px 16px;
+        box-shadow: 0 4px 14px rgba(15,23,42,.06);
     }
-    .snap-card .s-val { font-size: 1.6rem; font-weight: 800; line-height: 1; }
-    .snap-card .s-lbl { font-size: .68rem; font-weight: 700; color: #888; text-transform: uppercase; margin-top: 4px; }
+    .snap-card .s-icon {
+        flex: none; width: 42px; height: 42px; border-radius: 12px;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-size: 1.25rem; color: var(--snap, #00B2A9);
+        background: color-mix(in srgb, var(--snap, #00B2A9) 12%, transparent);
+    }
+    .snap-card .s-val { font-size: 1.6rem; font-weight: 800; line-height: 1; color: var(--snap, #0f172a); }
+    .snap-card .s-lbl { font-size: .68rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .03em; margin-top: 5px; }
     </style>
-<?= crm_modal_assets() ?>
+<?= crm_head_assets() ?>
 </head>
 <body>
 
@@ -934,7 +949,6 @@ $candidateResources = [
                 <img src="<?= htmlspecialchars($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
                     <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="javascript:void(0)" onclick="openNotificationsPopup()"><i class="bi bi-bell"></i> Notifications</a>
                     <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
                 </div>
             </div>
@@ -981,34 +995,48 @@ foreach($nav as [$href,$icon,$label]):
         <div class="dash-panel" style="padding:12px 16px;margin-top:20px;">
            <h3><i class="bi bi-briefcase"></i> UK Job Resources</h3>
             <div class="job-strip-outer">
-                <button class="strip-btn" type="button" onclick="document.getElementById('js').scrollBy({left:-320,behavior:'smooth'})">❮</button>
+                <button class="strip-btn" type="button" onclick="document.getElementById('js').scrollBy({left:-320,behavior:'smooth'})" aria-label="Scroll left"><i class="bi bi-chevron-left"></i></button>
                 <div class="job-strip" id="js">
-                    <?php foreach ($job_sites as [$url, $lbl, $col]): ?>
-                    <a href="<?= htmlspecialchars($url) ?>" target="_blank" class="job-icon-card" style="color:<?= $col ?>">
-                        <i class="bi bi-box-arrow-up-right" style="font-size:.65rem;opacity:.45;"></i><?= htmlspecialchars($lbl) ?>
+                    <?php foreach ($job_sites as [$url, $lbl, $col, $mono, $title]): ?>
+                    <a href="<?= htmlspecialchars($url) ?>" target="_blank" rel="noopener" class="job-icon-card" title="Open <?= htmlspecialchars($title) ?> in a new tab">
+                        <span class="job-mono" style="background:<?= $col ?>" aria-hidden="true"><?= htmlspecialchars($mono) ?></span>
+                        <span class="job-name"><?= htmlspecialchars($lbl) ?></span>
+                        <i class="bi bi-arrow-up-right job-ext" aria-hidden="true"></i>
                     </a>
                     <?php endforeach; ?>
                 </div>
-                <button class="strip-btn" type="button" onclick="document.getElementById('js').scrollBy({left:320,behavior:'smooth'})">❯</button>
+                <button class="strip-btn" type="button" onclick="document.getElementById('js').scrollBy({left:320,behavior:'smooth'})" aria-label="Scroll right"><i class="bi bi-chevron-right"></i></button>
             </div>
         </div>
 
         <div class="snap-grid">
-            <div class="snap-card">
-                <div class="s-val" style="color:#1a7f5a"><?= (int)($stats['active'] ?? 0) ?></div>
-                <div class="s-lbl">Active</div>
+            <div class="snap-card" style="--snap:#1a7f5a">
+                <span class="s-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+                <div>
+                    <div class="s-val"><?= (int)($stats['active'] ?? 0) ?></div>
+                    <div class="s-lbl">Active</div>
+                </div>
             </div>
-            <div class="snap-card">
-                <div class="s-val" style="color:#0d6efd"><?= (int)($stats['placed'] ?? 0) ?></div>
-                <div class="s-lbl">Placed</div>
+            <div class="snap-card" style="--snap:#0d6efd">
+                <span class="s-icon"><i class="bi bi-trophy" aria-hidden="true"></i></span>
+                <div>
+                    <div class="s-val"><?= (int)($stats['placed'] ?? 0) ?></div>
+                    <div class="s-lbl">Placed</div>
+                </div>
             </div>
-            <div class="snap-card">
-                <div class="s-val" style="color:#dc3545"><?= count($deadlineSoon) ?></div>
-                <div class="s-lbl">Deadlines ≤14d</div>
+            <div class="snap-card" style="--snap:#dc3545">
+                <span class="s-icon"><i class="bi bi-alarm" aria-hidden="true"></i></span>
+                <div>
+                    <div class="s-val"><?= count($deadlineSoon) ?></div>
+                    <div class="s-lbl">Deadlines ≤14d</div>
+                </div>
             </div>
-            <div class="snap-card">
-                <div class="s-val" style="color:#6f42c1"><?= (int)$thisMonth ?></div>
-                <div class="s-lbl">Added this month</div>
+            <div class="snap-card" style="--snap:#6f42c1">
+                <span class="s-icon"><i class="bi bi-person-plus" aria-hidden="true"></i></span>
+                <div>
+                    <div class="s-val"><?= (int)$thisMonth ?></div>
+                    <div class="s-lbl">Added this month</div>
+                </div>
             </div>
         </div>
 
@@ -1281,6 +1309,7 @@ foreach($nav as [$href,$icon,$label]):
             </div>
         </div>
 
+        <?php if (crm_setting('show_online_status')): ?>
         <div class="dash-panel">
             <h3><span class="online-dot"></span> Staff Online Now
                 <span style="margin-left:auto;font-size:.75rem;font-weight:400;color:#888;"><?= count($onlineUsers) ?> active</span>
@@ -1297,6 +1326,7 @@ foreach($nav as [$href,$icon,$label]):
             </div>
             <?php endforeach; endif; ?>
         </div>
+        <?php endif; ?>
     </div>
 
     <!-- ══════════ TAB: NEWS ══════════ -->

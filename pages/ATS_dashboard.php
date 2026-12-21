@@ -82,7 +82,7 @@ This is the end of the rate limiting Hopefully it works :) and does not crash th
 
 
 require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../includes/profile_modal.php';
+require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 
 // AI insights run on the server (actions/ats_ai.php). The API key is never
@@ -129,7 +129,6 @@ $s->close();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ATS CV Checker | ITOL Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= @filemtime(__DIR__ . '/../assets/css/dashboard.css') ?: time() ?>">
     <link rel="stylesheet" href="../assets/css/ats.css?v=<?= @filemtime(__DIR__ . '/../assets/css/ats.css') ?: time() ?>">
     <style>
@@ -149,7 +148,7 @@ $s->close();
         .profile-dropdown a:hover{background:rgba(0,178,169,.08)}
         .profile-menu-container{position:relative}
     </style>
-<?= crm_modal_assets() ?>
+<?= crm_head_assets() ?>
 </head>
 <body class="ats-page">
 <header class="top-nav">

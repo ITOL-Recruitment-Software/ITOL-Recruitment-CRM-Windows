@@ -7,6 +7,7 @@ session_start([
 ]);
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/ui.php';
 
 // =============================
 // Developer Mode Configuration
@@ -41,8 +42,8 @@ $message = "";
 // =============================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $username = trim($_POST['username']);
-    $password = trim($_POST['password']);
+    $username = trim((string) ($_POST['username'] ?? ''));
+    $password = trim((string) ($_POST['password'] ?? ''));
 
     // -------------------------------------------------------------
     // RATE LIMITER: Brute-Force Check (Max 5 failures per 15 mins)
@@ -91,20 +92,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 session_regenerate_id(true);
                 logAttempt($conn, $username, "success");
 
-                // Role-based redirects
-                switch ($userData['role']) {
-                    case 'boss':
-                        header("Location: Boss_dashboard.php");
-                        break;
-                    case 'staff':
-                        header("Location: Boss_dashboard.php");
-                        break;
-                    case 'developer':
-                        header("Location: dev_dashboard.php");
-                        break;
-                    default:
-                        header("Location: Boss_dashboard.php");
-                }
+                // Every role starts on the dashboard.
+                header("Location: Boss_dashboard.php");
                 exit();
             }
             else {
@@ -136,11 +125,12 @@ function logAttempt($conn, $username, $status) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login Page</title>
+    <title>Sign in · ITOL CRM</title>
     <link rel="stylesheet" href="../assets/css/login.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/login.css'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<?= crm_head_assets() ?>
 </head>
 <body>
     <!-- Main Form Content Wrapper -->
@@ -152,67 +142,32 @@ function logAttempt($conn, $username, $status) {
                 <p>Please enter your details to sign in to your dashboard.</p>
             </div>
 
-            <!-- Social Logins Grid -->
-            <div class="social-group">
-                <!-- HubSpot -->
-                <button type="button" class="social-button hubspot-btn">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M21.386 10.142a3.86 3.86 0 0 0-4.757-2.73 3.86 3.86 0 0 0-4.636-1.503l-4.14-4.14a.827.827 0 0 0-1.17 0l-.827.828a.827.827 0 0 0 0 1.17l4.088 4.087a3.862 3.862 0 0 0 .502 4.908L8.14 15.07a3.856 3.856 0 1 0 1.488 1.488l2.307-2.307a3.863 3.863 0 0 0 4.908.502l4.087 4.088a.827.827 0 0 0 1.17 0l.828-.827a.827.827 0 0 0 0-1.17l-4.14-4.14a3.855 3.855 0 0 0 2.598-2.572zm-15.6 9.073a1.543 1.543 0 1 1 0-3.086 1.543 1.543 0 0 1 0 3.086zm8.103-8.103a1.543 1.543 0 1 1 0-3.086 1.543 1.543 0 0 1 0 3.086z"/>
-                    </svg>
-                    <span>HubSpot</span>
-                </button>
-
-                <!-- Microsoft -->
-                <button type="button" class="social-button microsoft-btn">
-                    <svg viewBox="0 0 23 23" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
-                        <path fill="#f25022" d="M0 0h11v11H0z"/>
-                        <path fill="#7fba00" d="M12 0h11v11H12z"/>
-                        <path fill="#00a4ef" d="M0 12h11v11H0z"/>
-                        <path fill="#ffb900" d="M12 12h11v11H12z"/>
-                    </svg>
-                    <span>Microsoft</span>
-                </button>
-            </div>
-
-            <div class="divider">
-                <span>or sign in with email</span>
-            </div>
-
-            <!-- Error Notification Alert Box 
-            <?php if(!empty($message)): ?>
-                <div class="error-message" style="color: #de3831; background-color: #fce8e6; padding: 12px; border-radius: 6px; text-align: center; margin-bottom: 20px; font-weight: 500; font-size: 14px; border: 1px solid #f7c9c5;">
-                    <?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?>
+            <?php if (!empty($message)): ?>
+                <div class="error-message" role="alert">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    <span><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
             <?php endif; ?>
-            -->
 
-            <!-- Main Form (Updated attributes) -->
-            <form class="login-form" method="POST" action="">
+            <form class="login-form" method="POST" action="" id="loginForm">
                 <div class="form-group">
-                    <label for="email">Email Address</label>
-                    <input type="text" id="username" name="username" placeholder="Username" required autocomplete="off">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" placeholder="Your username" required autocomplete="username" autocapitalize="none" spellcheck="false"
+                        value="<?= htmlspecialchars((string) ($_POST['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"<?= empty($message) ? ' autofocus' : '' ?>>
                 </div>
 
                 <div class="form-group">
                     <label for="password">Password</label>
                     <div class="input-wrapper">
-                        <input type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password">
-                        <button type="button" class="toggle-password" aria-label="Toggle password visibility">
+                        <input type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password"<?= !empty($message) ? ' autofocus' : '' ?>>
+                        <button type="button" class="toggle-password" id="togglePassword" aria-label="Show password" aria-pressed="false">
                             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         </button>
                     </div>
                 </div>
 
-                <div class="form-options">
-                    <label class="checkbox-container">
-                        <input type="checkbox" id="remember-me">
-                        <span class="checkmark"></span>
-                        Keep me signed in
-                    </label>
-                </div>
-
                 <button type="submit" class="cta-button">
-                    <span>Sign In to Account</span>
+                    <span>Sign in</span>
                 </button>
 
                 <!-- New Redirection Area -->
@@ -230,42 +185,35 @@ function logAttempt($conn, $username, $status) {
     </div>
 
     <footer class="login-footer">
-        <a href="#">Privacy Policy</a>
-        <span>•</span>
-        <a href="#">Terms of Service</a>
-        <span>•</span>
-        <a href="#">Contact Support</a>
+        <span><i class="bi bi-lock" aria-hidden="true"></i> Trouble signing in? Ask your CRM administrator to reset your password.</span>
+        <span class="login-footer__sep" aria-hidden="true">•</span>
+        <span>&copy; <?= date('Y') ?> IT Online Learning</span>
     </footer>
 
-    <!-- New Floating Chat Widget 
-    <div class="chat-widget close">
-        <div class="chat-header" onclick="document.querySelector('.chat-widget').classList.toggle('close')">
-            <div class="chat-status-group">
-                <div class="status-dot"></div>
-                <span class="chat-title">ITOL Assistant</span>
-            </div>
-            <svg class="chevron-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="18 15 12 9 6 15"></polyline>
-            </svg>
-        </div>
-        <div class="chat-body">
-            <div class="chat-message bot">
-                <p>Hi there! 👋 Need any help signing into your ITOL account?</p>
-            </div>
-        </div>
-        <div class="chat-footer">
-            <input type="text" placeholder="Type a message..." aria-label="Chat message text">
-            <button class="chat-send-btn" aria-label="Send message">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="22" y1="2" x2="11" y2="13"></line>
-                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                </svg>
-            </button>
-        </div>
-    </div>
--->
-    <script src="../assets/js/login.js"></script>
     <script>
+        // Show or hide the password
+        (function () {
+            var btn = document.getElementById('togglePassword');
+            var input = document.getElementById('password');
+            if (btn && input) {
+                btn.addEventListener('click', function () {
+                    var show = input.type === 'password';
+                    input.type = show ? 'text' : 'password';
+                    btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                    btn.classList.toggle('is-on', show);
+                    input.focus();
+                });
+            }
+            var form = document.getElementById('loginForm');
+            if (form) {
+                form.addEventListener('submit', function () {
+                    var cta = form.querySelector('.cta-button');
+                    if (cta) cta.classList.add('is-loading');
+                });
+            }
+        })();
+
         function checkCachePrompt() {
             const today = new Date().toDateString();
             const lastPrompt = localStorage.getItem('cache_prompt_date');
