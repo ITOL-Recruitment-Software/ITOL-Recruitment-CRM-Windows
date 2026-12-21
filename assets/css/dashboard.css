@@ -845,77 +845,7 @@ body {
     display: block;
 }
 
-/* =====================================================
-   PROFILE EDIT POPUP
-===================================================== */
-#profilePopup {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 2000;
-    width: 100%;
-    max-width: 420px;
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    padding: 32px;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-#profilePopup h2 {
-    color: var(--color-deep-obsidian);
-    font-size: 1.4rem;
-    font-weight: 800;
-    margin-bottom: 4px;
-}
-
-#profilePopup input,
-#profilePicUrl {
-    width: 100%;
-    padding: 13px 16px;
-    border-radius: 12px;
-    border: 1.5px solid rgba(0, 0, 0, 0.1);
-    background: #f9fafb;
-    font-family: inherit;
-    font-size: 0.95rem;
-    outline: none;
-    transition: var(--transition);
-}
-
-#profilePopup input:focus,
-#profilePicUrl:focus {
-    border-color: var(--color-vibrant-teal);
-    background: white;
-    box-shadow: 0 0 0 3px var(--color-soft-teal);
-}
-
-.input-row {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    width: 100%;
-}
-
-#profilePopup button {
-    background: linear-gradient(135deg, var(--color-vibrant-teal), #009a92);
-    color: white;
-    border: none;
-    padding: 13px;
-    border-radius: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: var(--transition);
-    margin-top: 8px;
-}
-
-#profilePopup button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(0, 178, 169, 0.32);
-}
+/* My Profile popup: see assets/css/crm-modal.css */
 
 /* =====================================================
    CONTACT TABLE
@@ -1229,12 +1159,6 @@ body.menu-open {
         flex: 1 1 100%;
     }
 
-    #profilePopup {
-        width: calc(100% - 24px);
-        padding: 20px;
-        left: 12px;
-        right: 12px;
-    }
 
     .brand-logo img {
         height: 28px;

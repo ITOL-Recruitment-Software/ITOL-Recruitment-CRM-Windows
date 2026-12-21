@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/profile_modal.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 
@@ -407,6 +408,7 @@ function getGuaranteeStatus($row) {
         }
 
 </style>
+<?= crm_modal_assets() ?>
 </head>
 <body>
 <header class="top-nav">
@@ -427,19 +429,8 @@ function getGuaranteeStatus($row) {
             </div>
         </div>
     </div>
-    <div id="profilePopup" style="display:none;">
-        <h2>Edit Profile</h2>
-        <div style="text-align:center;margin-bottom:15px;">
-            <img id="profilePicPreview" src="" alt="Profile Picture" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--color-vibrant-teal);">
-        </div>
-        <input type="text" id="profilePicUrl" placeholder="Image URL">
-        <div class="input-row">
-            <input type="text" id="profileName" placeholder="Full Name">
-            <input type="email" id="profileEmail" placeholder="Email">
-        </div>
-        <button onclick="saveProfile()">Save Changes</button>
-    </div>
 </header>
+<?php render_profile_modal($userData ?? []); ?>
 
 <aside class="sidebar">
     <?php
@@ -1178,32 +1169,7 @@ function toggleProfileMenu() {
     document.getElementById('profileDropdown').classList.toggle('show');
 }
 
-function openProfilePopup() {
-    document.getElementById('profileName').value = userProfileData.username || '';
-    document.getElementById('profileEmail').value = userProfileData.email || '';
-    document.getElementById('profilePicUrl').value = userProfileData.profile_pic || '';
-    document.getElementById('profilePicPreview').src = userProfileData.profile_pic || '../assets/img/ProfileLogo.jpg';
-    document.getElementById('profilePopup').style.display = 'block';
-    document.getElementById('profileDropdown').classList.remove('show');
-}
 
-function saveProfile() {
-    const body = new URLSearchParams({
-        name: document.getElementById('profileName').value,
-        email: document.getElementById('profileEmail').value,
-        pic: document.getElementById('profilePicUrl').value,
-        csrf_token: csrfToken,
-    });
-    fetch('../actions/update_profile.php', {
-        method: 'POST', credentials: 'include',
-        headers: { 'X-CSRF-Token': csrfToken }, body,
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.success) { document.getElementById('profilePopup').style.display = 'none'; location.reload(); }
-        else alert('Error: ' + data.message);
-    });
-}
 
 function submitContact() {
     const formData = new FormData(document.getElementById('addContactForm'));
