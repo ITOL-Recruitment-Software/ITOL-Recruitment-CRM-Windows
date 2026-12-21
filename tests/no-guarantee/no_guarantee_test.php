@@ -50,5 +50,17 @@ foreach ($bad as $what => [$enrolled, $input]) {
 $check(ng_row_value(['faild_exam' => 1], NG_COL_FAILED_EXAM) === 1, 'case-insensitive column read');
 $check(ng_row_value([], NG_COL_FAILED_EXAM) === null, 'missing column reads as null');
 
+// No-Guarantee Students list query
+$q = ng_list_query([], true);
+$check(str_contains($q['sql'], '(guaranteed = 0 OR guaranteed IS NULL)') && $q['types'] === '' && $q['params'] === [], 'list: only non-guaranteed, no filters');
+$q = ng_list_query(['assigned_user' => 'advisor1', 'search' => 'smith', 'date_from' => '2026-01-01', 'date_to' => 'bad'], true);
+$check($q['types'] === 'ssssss' . 's' && $q['params'][0] === 'advisor1' && $q['params'][1] === '%smith%' && end($q['params']) === '2026-01-01', 'list: user, search, valid date only');
+$q = ng_list_query(['ng_completed' => 'no', 'ng_payment_missed' => 'yes', 'ng_failed_exam' => 'no'], true);
+$check(str_contains($q['sql'], 'Exams_Passed_Date IS NULL') && str_contains($q['sql'], 'Payment_Missed = 1') && str_contains($q['sql'], '(Faild_Exam = 0 OR Faild_Exam IS NULL)'), 'list: no-guarantee filters');
+$q = ng_list_query(['ng_completed' => 'yes', 'ng_payment_missed' => 'yes'], false);
+$check(!str_contains($q['sql'], 'Exams_Passed_Date') && !str_contains($q['sql'], 'Payment_Missed'), 'list: new filters ignored before migration');
+$q = ng_list_query(['ng_completed' => "yes' OR 1=1 --"], true);
+$check(!str_contains($q['sql'], 'OR 1=1'), 'list: unknown filter values ignored');
+
 echo $failures ? "$failures failure(s)\n" : "All no-guarantee tests passed\n";
 exit($failures ? 1 : 0);

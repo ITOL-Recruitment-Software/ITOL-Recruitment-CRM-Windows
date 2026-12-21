@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/no_guarantee.php';
 
 // ============================
 // SECURITY CHECK
@@ -39,6 +40,23 @@ $refund_filter  = $_GET['refund_filter'] ?? '';
 // ============================
 // BUILD QUERY
 // ============================
+$isNoGuarantee = ($tab === 'no_guarantee');
+$ngColumnsReady = $isNoGuarantee && ng_columns_ready($conn);
+if ($isNoGuarantee) {
+    // Same query and filters as the No-Guarantee Students tab.
+    $pick = static fn (string $k): string => in_array($_GET[$k] ?? '', ['yes', 'no'], true) ? $_GET[$k] : '';
+    $q = ng_list_query([
+        'assigned_user' => $filter_user, 'search' => $search, 'course_filter' => $course_filter,
+        'package_filter' => $package_filter, 'placed_filter' => $placed_filter,
+        'date_from' => $date_from, 'date_to' => $date_to,
+        'ng_completed' => $pick('ng_completed'), 'ng_payment_missed' => $pick('ng_payment_missed'),
+        'ng_failed_exam' => $pick('ng_failed_exam'),
+    ], $ngColumnsReady);
+    $stmt = $conn->prepare($q['sql']);
+    if ($q['params']) $stmt->bind_param($q['types'], ...$q['params']);
+    $stmt->execute();
+    $result = $stmt->get_result();
+} else {
 if ($tab === 'guarantee') {
     $sql    = "SELECT * FROM contacts WHERE guaranteed = 1";
     $params = [];
@@ -122,11 +140,12 @@ if (!empty($params)) {
 }
 $stmt->execute();
 $result = $stmt->get_result();
+} // end: not the no-guarantee tab
 
 // ============================
 // SET HEADERS FOR EXCEL DOWNLOAD
 // ============================
-$filename = ($tab === 'guarantee' ? 'Guarantee_Students_' : 'Contacts_') . date('Y-m-d') . '.xls';
+$filename = ($tab === 'guarantee' ? 'Guarantee_Students_' : ($isNoGuarantee ? 'No_Guarantee_Students_' : 'Contacts_')) . date('Y-m-d') . '.xls';
 
 header("Content-Type: application/vnd.ms-excel; charset=utf-8");
 header("Content-Disposition: attachment; filename=\"$filename\"");
@@ -158,8 +177,12 @@ echo "<tr style='background:#00B2A9; color:#FFFFFF; font-weight:bold;'>
         <th>Refund Given</th>
         <th>Opted Out</th>
         <th>Defaulter</th>
-        <th>No Contact</th>
-      </tr>";
+        <th>No Contact</th>";
+if ($isNoGuarantee) {
+    echo "<th>Enrolled Date</th><th>Exam Passed Date</th><th>Time Taken</th><th>Days Taken</th>
+          <th>Payment Missed</th><th>Failed Exam</th><th>Other Reason</th>";
+}
+echo "</tr>";
 echo "</thead>";
 echo "<tbody>";
 
@@ -190,11 +213,27 @@ if ($result && $result->num_rows > 0) {
                 <td>$refund</td>
                 <td>$optedOut</td>
                 <td>$defaulter</td>
-                <td>$noContact</td>
-              </tr>";
+                <td>$noContact</td>";
+        if ($isNoGuarantee) {
+            $exam = ng_row_value($row, NG_COL_EXAM_PASSED);
+            $exam = ($exam === null || $exam === '' || str_starts_with((string) $exam, '0000')) ? null : substr((string) $exam, 0, 10);
+            $dur  = ng_course_duration($row['enrolled_date'] ?? null, $exam);
+            $flag = static function ($v): string {
+                if ($v === null || $v === '') return '';
+                return ((int) $v === 1) ? 'Yes' : 'No';
+            };
+            echo "<td>" . htmlspecialchars((string) ($row['enrolled_date'] ?? '')) . "</td>
+                <td>" . htmlspecialchars((string) ($exam ?? '')) . "</td>
+                <td>" . htmlspecialchars($dur['label'] ?? ($exam === null ? 'Not completed' : 'Check dates')) . "</td>
+                <td>" . ($dur['days'] ?? '') . "</td>
+                <td>" . $flag(ng_row_value($row, NG_COL_PAY_MISSED)) . "</td>
+                <td>" . $flag(ng_row_value($row, NG_COL_FAILED_EXAM)) . "</td>
+                <td>" . htmlspecialchars((string) (ng_row_value($row, NG_COL_OTHER_REASON) ?? '')) . "</td>";
+        }
+        echo "</tr>";
     }
 } else {
-    echo "<tr><td colspan='17' style='text-align:center;'>No contacts found.</td></tr>";
+    echo "<tr><td colspan='" . ($isNoGuarantee ? 24 : 17) . "' style='text-align:center;'>No contacts found.</td></tr>";
 }
 
 echo "</tbody>";
