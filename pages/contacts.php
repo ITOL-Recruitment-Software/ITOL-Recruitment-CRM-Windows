@@ -1,7 +1,9 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/profile_modal.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/no_guarantee.php';
 
 // 1. Session Timeout
 $timeout = 7200;
@@ -121,6 +123,10 @@ $package_filter  = $_GET['package_filter']     ?? '';
 $date_from       = $_GET['date_from']          ?? '';
 $date_to         = $_GET['date_to']            ?? '';
 $refund_filter   = $_GET['refund_filter']      ?? '';   // for guarantee tab
+// No-guarantee tab filters
+$ng_completed      = in_array($_GET['ng_completed'] ?? '', ['yes', 'no'], true) ? $_GET['ng_completed'] : '';
+$ng_payment_missed = in_array($_GET['ng_payment_missed'] ?? '', ['yes', 'no'], true) ? $_GET['ng_payment_missed'] : '';
+$ng_failed_exam    = in_array($_GET['ng_failed_exam'] ?? '', ['yes', 'no'], true) ? $_GET['ng_failed_exam'] : '';
 $active_tab      = $_GET['tab'] ?? 'contacts';
 
 // 6. All Contacts Query
@@ -243,6 +249,26 @@ $g_stmt->execute();
 $g_result = $g_stmt->get_result();
 $g_total  = $g_result->num_rows;
 
+// 7b. No-Guarantee Students Query (filters shared with ExportContacts.php)
+$ngColumnsReady = ng_columns_ready($conn);
+$ng_query = ng_list_query([
+    'assigned_user'     => $current_role === 'staff' ? $username : $filter_user,
+    'search'            => $search,
+    'course_filter'     => $course_filter,
+    'package_filter'    => $package_filter,
+    'placed_filter'     => $placed_filter,
+    'date_from'         => $date_from,
+    'date_to'           => $date_to,
+    'ng_completed'      => $ng_completed,
+    'ng_payment_missed' => $ng_payment_missed,
+    'ng_failed_exam'    => $ng_failed_exam,
+], $ngColumnsReady);
+$ng_stmt = $conn->prepare($ng_query['sql']);
+if ($ng_query['params']) $ng_stmt->bind_param($ng_query['types'], ...$ng_query['params']);
+$ng_stmt->execute();
+$ng_result = $ng_stmt->get_result();
+$ng_total  = $ng_result->num_rows;
+
 // 8. Users dropdown
 $users_result = $conn->query(
     "SELECT username FROM users WHERE LOWER(role) NOT IN ('developer','boss') ORDER BY username ASC"
@@ -271,7 +297,7 @@ function filterUrl($overrides = [], $remove = []) {
 }
 
 $activeFilters = 0;
-foreach (['assigned_user','status_filter','course_filter','placed_filter','package_filter','date_from','date_to','refund_filter'] as $f) {
+foreach (['assigned_user','status_filter','course_filter','placed_filter','package_filter','date_from','date_to','refund_filter','ng_completed','ng_payment_missed','ng_failed_exam'] as $f) {
     if (!empty($_GET[$f])) $activeFilters++;
 }
 
@@ -343,6 +369,9 @@ function getGuaranteeStatus($row) {
         .ng-heading p{margin:0;font-size:.78rem;color:#777}
         .ng-duration p{margin:4px 0 0;font-weight:600;color:#0369a1}
         [data-ng][hidden]{display:none !important}
+        .ng-flag-yes{background:#fee2e2;color:#991b1b;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
+        .ng-date{white-space:nowrap}
+        .ng-reason{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .guarantee-unknown{background:#f3f4f6;color:#4b5563;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
         .refund-select{padding:5px 10px;border-radius:8px;border:1px solid rgba(0,0,0,.12);font-size:.82rem;font-family:inherit;background:#fff;cursor:pointer;max-width:100%}
         .placed-badge{display:inline-block;padding:2px 8px;border-radius:20px;background:#d4edda;color:#1a7f5a;font-size:.72rem;font-weight:700;margin-left:6px;white-space:nowrap}
@@ -379,6 +408,7 @@ function getGuaranteeStatus($row) {
         }
 
 </style>
+<?= crm_modal_assets() ?>
 </head>
 <body>
 <header class="top-nav">
@@ -399,19 +429,8 @@ function getGuaranteeStatus($row) {
             </div>
         </div>
     </div>
-    <div id="profilePopup" style="display:none;">
-        <h2>Edit Profile</h2>
-        <div style="text-align:center;margin-bottom:15px;">
-            <img id="profilePicPreview" src="" alt="Profile Picture" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--color-vibrant-teal);">
-        </div>
-        <input type="text" id="profilePicUrl" placeholder="Image URL">
-        <div class="input-row">
-            <input type="text" id="profileName" placeholder="Full Name">
-            <input type="email" id="profileEmail" placeholder="Email">
-        </div>
-        <button onclick="saveProfile()">Save Changes</button>
-    </div>
 </header>
+<?php render_profile_modal($userData ?? []); ?>
 
 <aside class="sidebar">
     <?php
@@ -448,6 +467,10 @@ function getGuaranteeStatus($row) {
                 <a href="<?= filterUrl(['tab' => 'guarantee'], []) ?>" class="contacts-tab <?= $active_tab === 'guarantee' ? 'active' : '' ?>">
                     <i class="bi bi-shield-check"></i> Guarantee Students
                     <?php if ($g_total > 0): ?><span class="tab-count"><?= $g_total ?></span><?php endif; ?>
+                </a>
+                <a href="<?= filterUrl(['tab' => 'no_guarantee'], []) ?>" class="contacts-tab <?= $active_tab === 'no_guarantee' ? 'active' : '' ?>">
+                    <i class="bi bi-shield-x"></i> No-Guarantee Students
+                    <?php if ($ng_total > 0): ?><span class="tab-count"><?= $ng_total ?></span><?php endif; ?>
                 </a>
             </div>
             <?php if ($current_role === 'boss'): ?>
@@ -627,7 +650,7 @@ function getGuaranteeStatus($row) {
                 </table>
             </div>
 
-            <?php else: ?>
+            <?php elseif ($active_tab !== 'no_guarantee'): ?>
             <!-- ===================== GUARANTEE STUDENTS ===================== -->
             <form method="GET" action="contacts.php" id="guaranteeFilterForm">
                 <input type="hidden" name="tab" value="guarantee">
@@ -807,6 +830,210 @@ function getGuaranteeStatus($row) {
                     </tbody>
                 </table>
             </div>
+            <?php elseif ($active_tab === 'no_guarantee'): ?>
+            <!-- ===================== NO-GUARANTEE STUDENTS ===================== -->
+            <form method="GET" action="contacts.php" id="noGuaranteeFilterForm">
+                <input type="hidden" name="tab" value="no_guarantee">
+
+                <div class="filter-top-row">
+                    <div class="search-group">
+                        <i class="bi bi-search search-icon"></i>
+                        <input type="text" name="search" class="glass-input search-input"
+                               placeholder="Search no-guarantee students…"
+                               value="<?= htmlspecialchars($search) ?>">
+                    </div>
+
+                    <select name="course_filter" class="glass-input course-select">
+                        <option value="">All Courses</option>
+                        <?php foreach ($courses as $c): ?>
+                            <option value="<?= htmlspecialchars($c, ENT_QUOTES) ?>" <?= ($course_filter === $c) ? 'selected' : '' ?>><?= htmlspecialchars($c) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <button type="submit" class="cta-button search-btn"><i class="bi bi-search"></i> Search</button>
+
+                    <button type="button" class="filter-toggle-btn" onclick="document.getElementById('noGuaranteeFilterPanel')?.classList.toggle('open')">
+                        <i class="bi bi-sliders"></i> Filters
+                        <?php if ($activeFilters > 0): ?><span class="filter-badge"><?= $activeFilters ?></span><?php endif; ?>
+                    </button>
+
+                    <?php if ($current_role === 'boss'): ?>
+                    <a href="ExportContacts.php?tab=no_guarantee&<?= http_build_query(array_filter([
+                        'search' => $search, 'assigned_user' => $filter_user, 'course_filter' => $course_filter,
+                        'placed_filter' => $placed_filter, 'package_filter' => $package_filter,
+                        'date_from' => $date_from, 'date_to' => $date_to, 'ng_completed' => $ng_completed,
+                        'ng_payment_missed' => $ng_payment_missed, 'ng_failed_exam' => $ng_failed_exam
+                    ])) ?>" class="export-btn">
+                        <i class="bi bi-file-earmark-excel"></i> Export
+                    </a>
+                    <?php endif; ?>
+
+                    <div class="result-count"><i class="bi bi-shield-x"></i> <?= $ng_total ?> no-guarantee student<?= $ng_total !== 1 ? 's' : '' ?></div>
+                </div>
+
+                <div class="filter-panel <?= $activeFilters > 0 ? 'open' : '' ?>" id="noGuaranteeFilterPanel">
+                    <div class="filter-panel-header">
+                        <span><i class="bi bi-funnel"></i> Advanced Filters</span>
+                        <a href="contacts.php?tab=no_guarantee" class="clear-filters-link"><i class="bi bi-x-circle"></i> Clear all</a>
+                    </div>
+                    <div class="filter-grid">
+                        <?php if ($current_role === 'boss'): ?>
+                        <div class="filter-group">
+                            <label>Assigned User</label>
+                            <select name="assigned_user">
+                                <option value="">All Users</option>
+                                <?php $users_result->data_seek(0); while ($u = $users_result->fetch_assoc()): ?>
+                                <option value="<?= htmlspecialchars($u['username']) ?>" <?= ($filter_user === $u['username']) ? 'selected' : '' ?>><?= htmlspecialchars($u['username']) ?></option>
+                                <?php endwhile; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
+
+                        <div class="filter-group">
+                            <label>Course Completed</label>
+                            <select name="ng_completed">
+                                <option value="">All</option>
+                                <option value="yes" <?= $ng_completed === 'yes' ? 'selected' : '' ?>>Exam passed</option>
+                                <option value="no"  <?= $ng_completed === 'no'  ? 'selected' : '' ?>>Not completed yet</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>Payment Missed</label>
+                            <select name="ng_payment_missed">
+                                <option value="">All</option>
+                                <option value="yes" <?= $ng_payment_missed === 'yes' ? 'selected' : '' ?>>Yes</option>
+                                <option value="no"  <?= $ng_payment_missed === 'no'  ? 'selected' : '' ?>>No</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>Failed Exam</label>
+                            <select name="ng_failed_exam">
+                                <option value="">All</option>
+                                <option value="yes" <?= $ng_failed_exam === 'yes' ? 'selected' : '' ?>>Yes</option>
+                                <option value="no"  <?= $ng_failed_exam === 'no'  ? 'selected' : '' ?>>No</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>Placement</label>
+                            <select name="placed_filter">
+                                <option value="">All</option>
+                                <option value="placed" <?= $placed_filter === 'placed' ? 'selected' : '' ?>>Placed</option>
+                                <option value="not_placed" <?= $placed_filter === 'not_placed' ? 'selected' : '' ?>>Not Placed</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>Package</label>
+                            <select name="package_filter">
+                                <option value="">All Packages</option>
+                                <?php foreach ($packages as $p): ?>
+                                <option value="<?= htmlspecialchars($p, ENT_QUOTES) ?>" <?= ($package_filter === $p) ? 'selected' : '' ?>><?= htmlspecialchars($p) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>Enrolled From</label>
+                            <input type="date" name="date_from" value="<?= htmlspecialchars($date_from) ?>">
+                        </div>
+
+                        <div class="filter-group">
+                            <label>Enrolled To</label>
+                            <input type="date" name="date_to" value="<?= htmlspecialchars($date_to) ?>">
+                        </div>
+                    </div>
+                    <div class="filter-actions">
+                        <button type="submit" class="cta-button apply-btn"><i class="bi bi-check2"></i> Apply Filters</button>
+                    </div>
+                </div>
+
+                <?php
+                $ngLabels = ['yes' => 'Yes', 'no' => 'No'];
+                $ngChipMap = [
+                    'assigned_user'     => ['label' => 'User',             'value' => $filter_user],
+                    'course_filter'     => ['label' => 'Course',           'value' => $course_filter],
+                    'ng_completed'      => ['label' => 'Completed',        'value' => $ngLabels[$ng_completed] ?? ''],
+                    'ng_payment_missed' => ['label' => 'Payment missed',   'value' => $ngLabels[$ng_payment_missed] ?? ''],
+                    'ng_failed_exam'    => ['label' => 'Failed exam',      'value' => $ngLabels[$ng_failed_exam] ?? ''],
+                    'placed_filter'     => ['label' => 'Placed',           'value' => $placed_filter],
+                    'package_filter'    => ['label' => 'Package',          'value' => $package_filter],
+                    'date_from'         => ['label' => 'Enrolled from',    'value' => $date_from],
+                    'date_to'           => ['label' => 'Enrolled to',      'value' => $date_to],
+                ];
+                $ngHasChips = array_filter($ngChipMap, fn($c) => $c['value'] !== '');
+                if (!empty($ngHasChips)): ?>
+                <div class="chips-row">
+                    <?php foreach ($ngHasChips as $key => $chip): ?>
+                        <a href="<?= filterUrl(['tab' => 'no_guarantee'], [$key]) ?>" class="active-chip" title="Remove filter">
+                            <?= htmlspecialchars($chip['label']) ?>: <strong><?= htmlspecialchars($chip['value']) ?></strong>
+                            <i class="bi bi-x"></i>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+            </form>
+
+            <div class="table-container">
+                <table class="contacts-table">
+                    <thead>
+                        <tr>
+                            <th>Profile ID</th><th>Name</th><th>Enrolled</th><th>Course</th>
+                            <th>Assigned User</th><th>Exam Passed</th><th>Time Taken</th>
+                            <th>Payment Missed</th><th>Failed Exam</th><th>Other Reason</th>
+                            <?php if ($current_role === 'boss'): ?><th>Actions</th><?php endif; ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php if ($ng_result && $ng_result->num_rows > 0):
+                        $ng_result->data_seek(0);
+                        while ($row = $ng_result->fetch_assoc()):
+                            $rowClass   = getCourseColorClass($row['course']);
+                            $isPlaced   = ($row['placed_transitioned'] === 'Placed');
+                            $examPassed = ng_row_value($row, NG_COL_EXAM_PASSED);
+                            $examPassed = ($examPassed === null || $examPassed === '' || str_starts_with((string) $examPassed, '0000')) ? null : substr((string) $examPassed, 0, 10);
+                            $duration   = ng_course_duration($row['enrolled_date'] ?? null, $examPassed);
+                            $payMissed  = ng_row_value($row, NG_COL_PAY_MISSED);
+                            $failedExam = ng_row_value($row, NG_COL_FAILED_EXAM);
+                            $reason     = trim((string) (ng_row_value($row, NG_COL_OTHER_REASON) ?? ''));
+                            $yesNo = static fn ($v): string => ($v !== null && $v !== '' && (int) $v === 1)
+                                ? '<span class="ng-flag-yes">Yes</span>'
+                                : (($v === null || $v === '') ? '<span style="color:#888;">—</span>' : 'No');
+                    ?>
+                        <tr class="<?= $rowClass ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
+                            <td><?= htmlspecialchars((string) $row['profile_id']) ?></td>
+                            <td>
+                                <?= htmlspecialchars($row['name'] . ' ' . $row['surname']) ?>
+                                <?php if ($isPlaced): ?><span class="placed-badge">Placed</span><?php endif; ?>
+                            </td>
+                            <td class="ng-date"><?= htmlspecialchars((string) ($row['enrolled_date'] ?? '—')) ?></td>
+                            <td><?= htmlspecialchars((string) $row['course']) ?></td>
+                            <td><?= htmlspecialchars((string) $row['assigned_user']) ?></td>
+                            <td class="ng-date"><?= $examPassed !== null ? htmlspecialchars($examPassed) : '<span style="color:#888;">—</span>' ?></td>
+                            <td>
+                                <?php if ($duration !== null): ?>
+                                    <span class="guarantee-pending" title="<?= (int) $duration['days'] ?> days"><?= htmlspecialchars($duration['label']) ?></span>
+                                <?php elseif ($examPassed === null): ?>
+                                    <span class="guarantee-unknown">Not completed</span>
+                                <?php else: ?>
+                                    <span class="guarantee-eligible">Check dates</span>
+                                <?php endif; ?>
+                            </td>
+                            <td><?= $yesNo($payMissed) ?></td>
+                            <td><?= $yesNo($failedExam) ?></td>
+                            <td class="ng-reason" title="<?= htmlspecialchars($reason) ?>"><?= $reason !== '' ? htmlspecialchars($reason) : '<span style="color:#888;">—</span>' ?></td>
+                            <?php if ($current_role === 'boss'): ?>
+                            <td><a href="editContact.php?id=<?= (int)$row['id'] ?>" class="edit-btn" onclick="event.stopPropagation()">Edit</a></td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endwhile; else: ?>
+                        <tr><td colspan="11" style="text-align:center;padding:20px;">No no-guarantee students found.</td></tr>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
             <?php endif; ?>
         </section>
     </div>
@@ -942,32 +1169,7 @@ function toggleProfileMenu() {
     document.getElementById('profileDropdown').classList.toggle('show');
 }
 
-function openProfilePopup() {
-    document.getElementById('profileName').value = userProfileData.username || '';
-    document.getElementById('profileEmail').value = userProfileData.email || '';
-    document.getElementById('profilePicUrl').value = userProfileData.profile_pic || '';
-    document.getElementById('profilePicPreview').src = userProfileData.profile_pic || '../assets/img/ProfileLogo.jpg';
-    document.getElementById('profilePopup').style.display = 'block';
-    document.getElementById('profileDropdown').classList.remove('show');
-}
 
-function saveProfile() {
-    const body = new URLSearchParams({
-        name: document.getElementById('profileName').value,
-        email: document.getElementById('profileEmail').value,
-        pic: document.getElementById('profilePicUrl').value,
-        csrf_token: csrfToken,
-    });
-    fetch('../actions/update_profile.php', {
-        method: 'POST', credentials: 'include',
-        headers: { 'X-CSRF-Token': csrfToken }, body,
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.success) { document.getElementById('profilePopup').style.display = 'none'; location.reload(); }
-        else alert('Error: ' + data.message);
-    });
-}
 
 function submitContact() {
     const formData = new FormData(document.getElementById('addContactForm'));
