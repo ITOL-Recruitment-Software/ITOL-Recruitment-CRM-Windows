@@ -191,3 +191,53 @@ function ng_row_value(array $contact, string $column)
     }
     return null;
 }
+
+/**
+ * Query for the "No-Guarantee Students" list (Contacts page and its Excel
+ * export). Same filters as the Guarantee Students tab, plus the
+ * no-guarantee ones: ng_completed (yes/no), ng_payment_missed (yes/no),
+ * ng_failed_exam (yes/no). The no-guarantee filters are ignored until the
+ * migration has added the columns, so the list still works before then.
+ *
+ * @param array $f filters: assigned_user (already restricted for staff by the
+ *                 caller), search, course_filter, package_filter, placed_filter,
+ *                 date_from, date_to (enrolled date), ng_completed,
+ *                 ng_payment_missed, ng_failed_exam
+ * @return array{sql: string, types: string, params: array}
+ */
+function ng_list_query(array $f, bool $columnsReady): array
+{
+    $sql = 'SELECT * FROM contacts WHERE (guaranteed = 0 OR guaranteed IS NULL)';
+    $types = '';
+    $params = [];
+    $add = static function (string $clause, string $type = '', $value = null) use (&$sql, &$types, &$params): void {
+        $sql .= ' AND ' . $clause;
+        if ($type !== '') { $types .= $type; $params[] = $value; }
+    };
+
+    if (($f['assigned_user'] ?? '') !== '') $add('assigned_user = ?', 's', $f['assigned_user']);
+    if (($f['search'] ?? '') !== '') {
+        $sql .= ' AND (profile_id LIKE ? OR name LIKE ? OR surname LIKE ? OR email LIKE ? OR phone LIKE ?)';
+        $types .= 'sssss';
+        array_push($params, ...array_fill(0, 5, '%' . $f['search'] . '%'));
+    }
+    if (($f['course_filter'] ?? '') !== '')  $add('course = ?', 's', $f['course_filter']);
+    if (($f['package_filter'] ?? '') !== '') $add('package = ?', 's', $f['package_filter']);
+    if (($f['placed_filter'] ?? '') === 'placed')     $add("placed_transitioned = 'Placed'");
+    if (($f['placed_filter'] ?? '') === 'not_placed') $add("(placed_transitioned IS NULL OR placed_transitioned <> 'Placed')");
+    if (($f['date_from'] ?? '') !== '' && ng_valid_date($f['date_from'])) $add('enrolled_date >= ?', 's', $f['date_from']);
+    if (($f['date_to'] ?? '') !== '' && ng_valid_date($f['date_to']))     $add('enrolled_date <= ?', 's', $f['date_to']);
+
+    if ($columnsReady) {
+        $completed = $f['ng_completed'] ?? '';
+        if ($completed === 'yes') $add(NG_COL_EXAM_PASSED . ' IS NOT NULL');
+        if ($completed === 'no')  $add(NG_COL_EXAM_PASSED . ' IS NULL');
+        foreach (['ng_payment_missed' => NG_COL_PAY_MISSED, 'ng_failed_exam' => NG_COL_FAILED_EXAM] as $key => $column) {
+            if (($f[$key] ?? '') === 'yes') $add("$column = 1");
+            if (($f[$key] ?? '') === 'no')  $add("($column = 0 OR $column IS NULL)");
+        }
+    }
+
+    $sql .= ' ORDER BY enrolled_date DESC, id DESC';
+    return ['sql' => $sql, 'types' => $types, 'params' => $params];
+}
