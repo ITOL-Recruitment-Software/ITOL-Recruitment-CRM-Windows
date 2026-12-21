@@ -71,7 +71,7 @@ if (!isset($conn) || !($conn instanceof mysqli) || $conn->connect_errno) {
 }
 
 try {
-    if (!crm_table_exists($conn, 'support_tickets') || !crm_table_exists($conn, 'support_ticket_replies')) {
+    if (!support_schema_ready($conn)) {
         support_fail(503, SUPPORT_NOT_SET_UP, ['not_set_up' => true]);
     }
 

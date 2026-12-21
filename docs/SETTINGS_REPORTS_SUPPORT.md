@@ -6,6 +6,8 @@
 - the `support_tickets` and `support_ticket_replies` tables;
 - the `audit_log` table.
 
+If the CRM already had a `support_tickets` table from the earlier Contact Support form, also run `database/migrations/2026_12_23_upgrade_old_support_tickets.sql`. The first update leaves an existing table as it is; this one adds the missing columns and keeps the old tickets. Both are safe to run more than once, so running both everywhere is fine.
+
 Until it runs, the pages still work: the Department column and filters are hidden, Support says it isn't set up yet, and nothing is written to the audit log.
 
 ## Settings (bosses only)
