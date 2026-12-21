@@ -7,7 +7,7 @@ error_reporting(E_ALL);
 session_start();
 
 require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../includes/profile_modal.php';
+require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 
@@ -212,7 +212,6 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Contact | ABS Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/dashboard.css'); ?>">
     <style>
     /* ── Page-specific overrides ── */
@@ -350,7 +349,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
     .contact-chip-info h2 { margin: 0; font-size: 1.25rem; font-weight: 800; color: #222; }
     .contact-chip-info p  { margin: 2px 0 0; font-size: .8rem; color: #999; }
     </style>
-<?= crm_modal_assets() ?>
+<?= crm_head_assets() ?>
 </head>
 <body>
 

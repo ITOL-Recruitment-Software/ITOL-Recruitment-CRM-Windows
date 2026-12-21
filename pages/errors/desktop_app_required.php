@@ -33,8 +33,8 @@ $misconfigured = (bool) ($misconfigured ?? false);
     <title>Use the desktop app | ITOL Recruitment CRM</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="<?= $h($cssUrl) ?>">
+    <link rel="stylesheet" href="<?= $h($baseUrl . '/assets/css/icons.css') ?>">
     <style>
         [hidden] { display: none !important; }
         .desktop-contact { margin-top: .75rem; font-weight: 600; }

@@ -2,6 +2,7 @@
 session_start();
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
+require_once __DIR__ . '/../includes/app_settings.php';
 
 // ============================
 // SECURITY CHECK
@@ -11,17 +12,19 @@ if (!isset($_SESSION['username'])) {
     exit();
 }
 
-// Only boss can export
+// Bosses can export; staff only when Settings → System → "Allow staff exports" is on,
+// and then only their own contacts.
 $role_stmt = $conn->prepare("SELECT role FROM users WHERE username = ?");
 $role_stmt->bind_param("s", $_SESSION['username']);
 $role_stmt->execute();
 $role = strtolower($role_stmt->get_result()->fetch_assoc()['role'] ?? 'staff');
 $role_stmt->close();
 
-if ($role !== 'boss') {
+if (!crm_can_export($role)) {
     header("Location: contacts.php");
     exit();
 }
+$exportOwnOnly = ($role !== 'boss');
 
 // ============================
 // GET FILTERS FROM URL
@@ -36,6 +39,9 @@ $package_filter = $_GET['package_filter'] ?? '';
 $date_from      = $_GET['date_from'] ?? '';
 $date_to        = $_GET['date_to'] ?? '';
 $refund_filter  = $_GET['refund_filter'] ?? '';
+if ($exportOwnOnly) {
+    $filter_user = (string) $_SESSION['username'];
+}
 
 // ============================
 // BUILD QUERY
