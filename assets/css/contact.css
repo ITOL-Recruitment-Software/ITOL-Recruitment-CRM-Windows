@@ -1437,3 +1437,77 @@ select:focus {
         grid-column: span 1 !important;
     }
 }
+
+/* Placement date with its Change/Add button (contact preview) */
+.placement-date-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.placement-date-row p {
+    margin: 0;
+}
+
+.placement-date-missing {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #b45309 !important;
+    font-weight: 600;
+}
+
+.placement-date-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 999px;
+    background: #ffffff;
+    color: #0f766e;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.placement-date-btn:hover {
+    background: rgba(0, 178, 169, 0.08);
+    border-color: rgba(0, 178, 169, 0.4);
+}
+
+.placement-date-btn--warn {
+    border-color: #fcd34d;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+html[data-theme="dark"] .placement-date-btn {
+    background: #1f2937;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #5eead4;
+}
+
+html[data-theme="dark"] .placement-date-btn--warn {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.4);
+    color: #fcd34d;
+}
+
+html[data-theme="dark"] .placement-date-missing {
+    color: #fcd34d !important;
+}
+
+/* Solid placement card so it stays readable over the photo background */
+.glass-card.placement-card {
+    background: linear-gradient(135deg, #f0fdf4, #ecfdf5) !important;
+    border-color: rgba(26, 127, 90, 0.25) !important;
+}
+
+html[data-theme="dark"] .glass-card.placement-card {
+    background: linear-gradient(135deg, rgba(6, 78, 59, 0.55), rgba(17, 24, 39, 0.96)) !important;
+    border-color: rgba(16, 185, 129, 0.3) !important;
+}

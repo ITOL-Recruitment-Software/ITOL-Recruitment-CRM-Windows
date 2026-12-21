@@ -372,29 +372,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 <?php render_profile_modal($userData ?? []); ?>
 
 <!-- ════ SIDEBAR ════ -->
-<aside class="sidebar">
-    <?php
-    $nav=[
-        ['Boss_dashboard.php','bi-speedometer2','Dashboard'],
-        //['Job_board.php','bi-briefcase','Job Board'],
-        ['ATS_dashboard.php','bi-kanban','ATS System'],
-        //['Interviews.php','bi-chat-left-dots','Interviews'],
-        ['contacts.php','bi-person-rolodex','Contacts'],
-        ['reports.php','bi-bar-chart-line','Reports'],
-        ['settings.php','bi-gear','Settings'],
-    ];
-    foreach ($nav as [$href, $icon, $label]):
-        $active = (basename($_SERVER['PHP_SELF']) === $href) ? 'active' : '';
-    ?>
-    <a href="<?= $href ?>" class="<?= $active ?> sidebar-item">
-        <i class="bi <?= $icon ?>"></i><span><?= $label ?></span>
-    </a>
-    <?php endforeach; ?>
-    <div class="sidebar-support">
-        <h6>Need Help?</h6><p>Contact support team</p>
-        <a href="support.php" class="support-btn">Contact Support</a>
-    </div>
-</aside>
+<?php crm_sidebar(); ?>
 
 <!-- ════ MAIN ════ -->
 <main class="dashboard-container">
