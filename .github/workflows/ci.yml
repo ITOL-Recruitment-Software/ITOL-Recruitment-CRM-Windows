@@ -47,6 +47,9 @@ jobs:
           done < <(git ls-files -z -- '*.php')
           exit $status
 
+      - name: Run PHP unit tests
+        run: php tests/no-guarantee/no_guarantee_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

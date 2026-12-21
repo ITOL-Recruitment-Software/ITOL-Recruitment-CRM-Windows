@@ -1,0 +1,19 @@
+[
+  { "enrolled": "2026-01-15", "passed": "2026-01-15", "days": 0,   "label": "0 days" },
+  { "enrolled": "2026-01-15", "passed": "2026-01-18", "days": 3,   "label": "3 days" },
+  { "enrolled": "2026-01-15", "passed": "2026-01-22", "days": 7,   "label": "1 week" },
+  { "enrolled": "2026-01-15", "passed": "2026-02-10", "days": 26,  "label": "3 weeks, 5 days" },
+  { "enrolled": "2026-01-15", "passed": "2026-02-15", "days": 31,  "label": "1 month" },
+  { "enrolled": "2026-01-15", "passed": "2026-04-27", "days": 102, "label": "3 months, 12 days" },
+  { "enrolled": "2026-01-31", "passed": "2026-02-28", "days": 28,  "label": "1 month" },
+  { "enrolled": "2026-01-31", "passed": "2026-03-01", "days": 29,  "label": "1 month, 1 day" },
+  { "enrolled": "2024-01-31", "passed": "2024-03-01", "days": 30,  "label": "1 month, 1 day" },
+  { "enrolled": "2026-03-31", "passed": "2026-04-30", "days": 30,  "label": "1 month" },
+  { "enrolled": "2025-12-31", "passed": "2026-03-01", "days": 60,  "label": "2 months, 1 day" },
+  { "enrolled": "2024-02-29", "passed": "2025-02-28", "days": 365, "label": "1 year" },
+  { "enrolled": "2024-02-29", "passed": "2025-03-01", "days": 366, "label": "1 year, 1 day" },
+  { "enrolled": "2025-06-10", "passed": "2026-12-01", "days": 539, "label": "1 year, 5 months, 21 days" },
+  { "enrolled": "2026-02-01", "passed": "2026-01-01", "days": null, "label": null },
+  { "enrolled": "",           "passed": "2026-01-01", "days": null, "label": null },
+  { "enrolled": "2026-02-30", "passed": "2026-03-10", "days": null, "label": null }
+]
