@@ -48,8 +48,8 @@ $cssVersion = @filemtime(__DIR__ . '/../assets/css/errors.css') ?: time();
     <title><?= (int) $errorCode ?> — <?= htmlspecialchars($errorTitle) ?> | ABS CRM</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="<?= htmlspecialchars($cssUrl) ?>?v=<?= $cssVersion ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($baseRoot . '/assets/css/icons.css') ?>?v=<?= @filemtime(__DIR__ . '/../assets/css/icons.css') ?: 1 ?>">
 </head>
 <body class="error-page">
     <div class="error-card" role="alert">

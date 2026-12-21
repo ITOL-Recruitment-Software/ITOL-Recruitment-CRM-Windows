@@ -1,0 +1,50 @@
+<?php
+/**
+ * Shared look-and-feel for every CRM page.
+ *
+ * Put `<?= crm_head_assets() ?>` just before </head>. It adds:
+ *  - the light/dark theme, applied before the page draws so there's no flash
+ *    (choice saved per device; first visit follows the Windows/OS setting);
+ *  - the CRM icon set (assets/css/icons.css), drawn locally, no icon CDN;
+ *  - the dark theme overrides (assets/css/theme.css);
+ *  - the shared popup style and script (crm-modal).
+ * assets/js/theme.js adds the sun/moon switch to the top bar.
+ */
+
+require_once __DIR__ . '/profile_modal.php';
+require_once __DIR__ . '/app_settings.php';
+
+if (!function_exists('crm_asset_url')) {
+    /** ../assets/<path>?v=<modified time>, so browsers pick up changes. */
+    function crm_asset_url(string $path): string
+    {
+        $file = dirname(__DIR__) . '/assets/' . $path;
+        $v    = @filemtime($file) ?: 1;
+        return '../assets/' . $path . '?v=' . $v;
+    }
+}
+
+if (!function_exists('crm_head_assets')) {
+    function crm_head_assets(): string
+    {
+        static $printed = false;
+        if ($printed) {
+            return '';
+        }
+        $printed = true;
+
+        // Runs first: sets data-theme on <html> from the saved choice.
+        $init = "<script>(function(){try{var t=localStorage.getItem('crm-theme');"
+              . "if(t!=='dark'&&t!=='light'){t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}"
+              . "document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>\n";
+
+        return $init
+            . '<link rel="stylesheet" href="' . crm_asset_url('css/icons.css') . '">' . "\n"
+            . '<link rel="stylesheet" href="' . crm_asset_url('css/theme.css') . '">' . "\n"
+            . '<script src="' . crm_asset_url('js/theme.js') . '" defer></script>' . "\n"
+            . crm_modal_assets();
+    }
+}
+
+// Every CRM page loads this file, so maintenance mode is enforced here.
+crm_enforce_maintenance();

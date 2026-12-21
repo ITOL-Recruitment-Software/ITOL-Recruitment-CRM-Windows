@@ -1,9 +1,10 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../includes/profile_modal.php';
+require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
+require_once __DIR__ . '/../includes/app_settings.php';
 
 // 1. Session Timeout
 $timeout = 7200;
@@ -111,6 +112,7 @@ $role_stmt->execute();
 $userData     = $role_stmt->get_result()->fetch_assoc();
 $role_stmt->close();
 $current_role = $userData['role']        ?? 'staff';
+$canExport    = crm_can_export((string) $current_role);
 $profile_pic  = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
 
 // 5. Filter inputs
@@ -322,7 +324,6 @@ function getGuaranteeStatus($row) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contacts | ABS Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/contact.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/contact.css'); ?>">
     <style>
         .course-ba{background-color:#FFEBEE!important}.course-cipd{background-color:#FCE4EC!important}
@@ -408,7 +409,7 @@ function getGuaranteeStatus($row) {
         }
 
 </style>
-<?= crm_modal_assets() ?>
+<?= crm_head_assets() ?>
 </head>
 <body>
 <header class="top-nav">
@@ -423,7 +424,6 @@ function getGuaranteeStatus($row) {
                 <img src="<?php echo htmlspecialchars($profile_pic); ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
                     <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="javascript:void(0)" onclick="openNotificationsPopup()"><i class="bi bi-bell"></i> Notifications</a>
                     <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
                 </div>
             </div>
@@ -503,7 +503,7 @@ function getGuaranteeStatus($row) {
                         <?php if ($activeFilters > 0): ?><span class="filter-badge"><?= $activeFilters ?></span><?php endif; ?>
                     </button>
                     <?php endif; ?>
-                    <?php if ($current_role === 'boss'): ?>
+                    <?php if ($canExport): ?>
                     <a href="ExportContacts.php?<?= http_build_query(array_filter([
                         'search' => $search, 'assigned_user' => $filter_user, 'status_filter' => $status_filter,
                         'course_filter' => $course_filter, 'placed_filter' => $placed_filter,
@@ -679,7 +679,7 @@ function getGuaranteeStatus($row) {
                     </button>
                     <?php endif; ?>
 
-                    <?php if ($current_role === 'boss'): ?>
+                    <?php if ($canExport): ?>
                     <a href="ExportContacts.php?tab=guarantee&<?= http_build_query(array_filter([
                         'search' => $search, 'assigned_user' => $filter_user, 'course_filter' => $course_filter,
                         'placed_filter' => $placed_filter, 'package_filter' => $package_filter,
@@ -857,7 +857,7 @@ function getGuaranteeStatus($row) {
                         <?php if ($activeFilters > 0): ?><span class="filter-badge"><?= $activeFilters ?></span><?php endif; ?>
                     </button>
 
-                    <?php if ($current_role === 'boss'): ?>
+                    <?php if ($canExport): ?>
                     <a href="ExportContacts.php?tab=no_guarantee&<?= http_build_query(array_filter([
                         'search' => $search, 'assigned_user' => $filter_user, 'course_filter' => $course_filter,
                         'placed_filter' => $placed_filter, 'package_filter' => $package_filter,

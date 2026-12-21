@@ -22,9 +22,11 @@ $_SESSION['LAST_ACTIVITY'] = time();
 
 $username = $_SESSION['username'];
 require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../includes/profile_modal.php';
+require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/abort.php';
+require_once __DIR__ . '/../includes/departments.php';
+require_once __DIR__ . '/../includes/app_settings.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -45,71 +47,26 @@ if ($s) {
     $s->close();
 }
 
-/* 
- Rate Limiting to 10 per 60 seconds
-*/
-
-$limit = 100 ; // limiting to only 10 / 60 seconds
+// Rate limiting: 100 requests per 60 seconds per user
+$limit = 100;
 $timeWindow = 60;
-
-// Check current signed in user
-$userId = $username ?? session_id();
-
-$key = 'rate_limit_' . $userId;
+$key = 'rate_limit_' . $username;
 $currentTime = time();
-
-// Starting the Request Counter for Rate Limit :)
 if (!isset($_SESSION[$key])) {
-    $_SESSION[$key] = [
-        'count' => 0,
-        'start_time' => $currentTime
-    ];
+    $_SESSION[$key] = ['count' => 0, 'start_time' => $currentTime];
 }
-
 $rateLimit = &$_SESSION[$key];
-
-// RESETING the Counter after the time window expires
 if (($currentTime - $rateLimit['start_time']) >= $timeWindow) {
     $rateLimit['count'] = 0;
     $rateLimit['start_time'] = $currentTime;
 }
-
-// Checking Whether the limit has been over 10 in the last 60 Seconds
 if ($rateLimit['count'] >= $limit) {
     http_response_code(429);
-
-    header('Content-type: application/json');
-    header('Retry-After: ' . (
-        $timeWindow - ($currentTime - $rateLimit['start_time'])
-    ));
+    header('Retry-After: ' . ($timeWindow - ($currentTime - $rateLimit['start_time'])));
     header('Location: ../404.php');
-
-    /*
-    echo json_encode([
-        'success' => false, 
-        'message' => 'Too many requests have been sent Weirdo!!! What 2 minutes then try again!!! :)'
-    ]);
-    */  
-
     exit;
 }
-
-// Count this Request
 $rateLimit['count']++;
-/*
-// Continue processing the request in json
-header('Content-Type: application/json');
-
-echo json_encode([
-    'success' => true, 
-    'message' => 'Request accepted Nerd!!', 
-    'requests_remaining' => $limit - $rateLimit['count']
-]);
-
-/*
-This is the end of the rate limiting Hopefully it works :) and does not crash the server.
- */
-
 
 // Profile
 $s = $conn->prepare('SELECT username, email, profile_pic, role, id FROM users WHERE username=?');
@@ -127,279 +84,492 @@ if ($current_role !== 'boss') {
     abort(403, 'Boss access only. You do not have permission to view Settings.');
 }
 
-// Ensure users table has expected columns
-$conn->query("
-CREATE TABLE IF NOT EXISTS users (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(50) NOT NULL UNIQUE,
-    email VARCHAR(100) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    role ENUM('staff','manager','boss','developer') NOT NULL DEFAULT 'staff',
-    active TINYINT(1) NOT NULL DEFAULT 1,
-    profile_pic VARCHAR(255) DEFAULT NULL,
-    last_login_time DATETIME DEFAULT NULL,
-    last_ip_address VARCHAR(45) DEFAULT NULL,
-    last_page_visited VARCHAR(100) DEFAULT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-");
+$hasDept      = crm_column_exists($conn, 'users', 'department');
+$hasAudit     = crm_table_exists($conn, 'audit_log');
+$hasLoginLogs = crm_table_exists($conn, 'login_logs');
+$departments  = crm_departments();
+$roles        = ['staff' => 'Staff', 'manager' => 'Manager', 'boss' => 'Boss'];
 
-$message = '';
-$msgType = '';
 $activeTab = $_GET['tab'] ?? 'users';
 if (!in_array($activeTab, ['users', 'system', 'security'], true)) {
     $activeTab = 'users';
 }
 
-// ── System settings (JSON under config/data) ──────────────
-$settingsFile = dirname(__DIR__) . '/config/data/settings.json';
-$defaultSettings = [
-    'email_notifications'    => true,
-    'desktop_notifications'  => false,
-    'sms_notifications'      => true,
-    'auto_assign_candidates' => true,
-    'require_2fa'            => false,
-    'show_online_status'     => true,
-    'weekly_report_email'    => true,
-    'dark_mode_ui'           => false,
-    'allow_staff_exports'    => false,
-    'audit_log_enabled'      => true,
-    'maintenance_mode'       => false,
-];
-
-$settings = $defaultSettings;
-if (file_exists($settingsFile)) {
-    $json = json_decode((string) file_get_contents($settingsFile), true);
-    if (is_array($json)) {
-        $settings = array_merge($defaultSettings, $json);
-    }
+// Users-tab filters (kept across actions)
+$roleFilter = strtolower((string) ($_GET['role'] ?? 'all'));
+if ($roleFilter !== 'all' && !isset($roles[$roleFilter])) {
+    $roleFilter = 'all';
+}
+$deptFilter = (string) ($_GET['dept'] ?? 'all');
+if ($deptFilter !== 'all' && $deptFilter !== 'none') {
+    $deptFilter = crm_department_or_null($deptFilter) ?? 'all';
+}
+if (!$hasDept) {
+    $deptFilter = 'all';
+}
+$statusFilter = (string) ($_GET['status'] ?? 'all');
+if (!in_array($statusFilter, ['all', 'active', 'inactive'], true)) {
+    $statusFilter = 'all';
+}
+$search = trim((string) ($_GET['q'] ?? ''));
+if (mb_strlen($search) > 60) {
+    $search = mb_substr($search, 0, 60);
 }
 
-function saveSettingsFile(string $path, array $data): bool
+/** settings.php?tab=…&filters, for redirects and links. */
+function settings_url(string $tab, array $extra = []): string
 {
-    $dir = dirname($path);
-    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
-        return false;
+    global $roleFilter, $deptFilter, $statusFilter, $search;
+    $q = ['tab' => $tab];
+    if ($tab === 'users') {
+        $q += array_filter([
+            'role'   => $roleFilter !== 'all' ? $roleFilter : null,
+            'dept'   => $deptFilter !== 'all' ? $deptFilter : null,
+            'status' => $statusFilter !== 'all' ? $statusFilter : null,
+            'q'      => $search !== '' ? $search : null,
+        ]);
     }
-    $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-    return $json !== false && file_put_contents($path, $json) !== false;
+    $q = array_merge($q, $extra);
+    return 'settings.php?' . http_build_query($q);
 }
 
-// ── POST handlers ────────────────────────────────────────
+function settings_flash(string $message, string $type, array $reopen = []): void
+{
+    $_SESSION['settings_flash'] = ['message' => $message, 'type' => $type, 'reopen' => $reopen];
+}
+
+function settings_client_ip(): string
+{
+    $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+    if (str_contains((string) $ip, ',')) {
+        $ip = trim(explode(',', (string) $ip)[0]);
+    }
+    return substr((string) $ip, 0, 45);
+}
+
+/** Adds an audit entry when the audit log is on (or $force, for turning it off). */
+function settings_audit(mysqli $conn, bool $hasAudit, string $actor, string $action, string $details, bool $force = false): void
+{
+    if (!$hasAudit || (!$force && !crm_setting('audit_log_enabled'))) {
+        return;
+    }
+    $ip = settings_client_ip();
+    $details = mb_substr($details, 0, 255);
+    $stmt = $conn->prepare('INSERT INTO audit_log (username, action, details, ip_address) VALUES (?, ?, ?, ?)');
+    if ($stmt) {
+        $stmt->bind_param('ssss', $actor, $action, $details, $ip);
+        $stmt->execute();
+        $stmt->close();
+    }
+}
+
+/** Active bosses other than $exceptId. */
+function settings_other_active_bosses(mysqli $conn, int $exceptId): int
+{
+    $stmt = $conn->prepare("SELECT COUNT(*) FROM users WHERE LOWER(TRIM(COALESCE(role,''))) = 'boss' AND active = 1 AND id <> ?");
+    $stmt->bind_param('i', $exceptId);
+    $stmt->execute();
+    $n = (int) $stmt->get_result()->fetch_row()[0];
+    $stmt->close();
+    return $n;
+}
+
+function settings_load_user(mysqli $conn, int $uid): ?array
+{
+    $stmt = $conn->prepare('SELECT * FROM users WHERE id = ?');
+    $stmt->bind_param('i', $uid);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc() ?: null;
+    $stmt->close();
+    return $row;
+}
+
+// ── POST handlers: each one saves, sets a message and redirects (no resubmits on refresh) ──
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     CsrfToken::verify($_POST['csrf_token'] ?? null);
+    $action = (string) ($_POST['action'] ?? '');
+    $redirectTab = 'users';
 
-    if (isset($_POST['save_settings'])) {
-        foreach ($defaultSettings as $key => $default) {
-            $settings[$key] = isset($_POST[$key]);
-        }
-        if (saveSettingsFile($settingsFile, $settings)) {
-            $message = 'Settings saved successfully.';
-            $msgType = 'success';
-        } else {
-            $message = 'Could not write settings file. Check folder permissions on config/data/.';
-            $msgType = 'error';
-        }
-        $activeTab = 'system';
-        $csrfToken = CsrfToken::rotate();
-    }
-
-    if (isset($_POST['create_user'])) {
-        $new_username = trim($_POST['username'] ?? '');
-        $new_email    = trim($_POST['email'] ?? '');
-        $new_password = trim($_POST['password'] ?? '');
-        $new_role     = $_POST['role'] ?? 'staff';
-        $allowedRoles = ['staff', 'manager', 'boss'];
-        if (!in_array($new_role, $allowedRoles, true)) {
+    if ($action === 'create_user') {
+        $new_username = trim((string) ($_POST['username'] ?? ''));
+        $new_email    = trim((string) ($_POST['email'] ?? ''));
+        $new_password = (string) ($_POST['password'] ?? '');
+        $new_role     = strtolower((string) ($_POST['role'] ?? 'staff'));
+        $new_dept     = crm_department_or_null((string) ($_POST['department'] ?? ''));
+        if (!isset($roles[$new_role])) {
             $new_role = 'staff';
         }
+        $old = ['username' => $new_username, 'email' => $new_email, 'role' => $new_role, 'department' => $new_dept ?? ''];
+        $error = '';
+
         if ($new_username === '' || $new_email === '' || $new_password === '') {
-            $message = 'All fields are required.';
-            $msgType = 'error';
+            $error = 'Username, email and password are all required.';
+        } elseif (mb_strlen($new_username) < 3 || mb_strlen($new_username) > 50) {
+            $error = 'Username must be 3 to 50 characters.';
+        } elseif (!filter_var($new_email, FILTER_VALIDATE_EMAIL) || strlen($new_email) > 100) {
+            $error = 'Please enter a valid email address.';
         } elseif (strlen($new_password) < 8) {
-            $message = 'Password must be at least 8 characters.';
-            $msgType = 'error';
-        } elseif (!filter_var($new_email, FILTER_VALIDATE_EMAIL)) {
-            $message = 'Please enter a valid email address.';
-            $msgType = 'error';
+            $error = 'Password must be at least 8 characters.';
+        } else {
+            $chk = $conn->prepare('SELECT username, email FROM users WHERE username = ? OR email = ? LIMIT 1');
+            $chk->bind_param('ss', $new_username, $new_email);
+            $chk->execute();
+            $dupe = $chk->get_result()->fetch_assoc();
+            $chk->close();
+            if ($dupe) {
+                $error = strcasecmp((string) $dupe['username'], $new_username) === 0
+                    ? 'That username is already taken.'
+                    : 'That email address is already used by another account.';
+            }
+        }
+
+        if ($error !== '') {
+            settings_flash($error, 'error', ['modal' => 'create', 'old' => $old]);
         } else {
             $hashed = password_hash($new_password, PASSWORD_DEFAULT);
-            $stmt = $conn->prepare('INSERT INTO users (username, email, role, password) VALUES (?, ?, ?, ?)');
-            $stmt->bind_param('ssss', $new_username, $new_email, $new_role, $hashed);
-            if ($stmt->execute()) {
-                $message = 'User created successfully.';
-                $msgType = 'success';
+            if ($hasDept) {
+                $stmt = $conn->prepare('INSERT INTO users (username, email, role, department, password, active) VALUES (?, ?, ?, ?, ?, 1)');
+                $stmt->bind_param('sssss', $new_username, $new_email, $new_role, $new_dept, $hashed);
             } else {
-                $message = 'Could not create user (username or email may already exist).';
-                $msgType = 'error';
+                $stmt = $conn->prepare('INSERT INTO users (username, email, role, password, active) VALUES (?, ?, ?, ?, 1)');
+                $stmt->bind_param('ssss', $new_username, $new_email, $new_role, $hashed);
+            }
+            if ($stmt->execute()) {
+                settings_flash('Added ' . $new_username . '. They can sign in now.', 'success');
+                settings_audit($conn, $hasAudit, $username, 'user.create',
+                    $new_username . ' (' . $new_role . ($new_dept ? ', ' . $new_dept : '') . ')');
+            } else {
+                settings_flash('Could not add the user. Please try again.', 'error', ['modal' => 'create', 'old' => $old]);
             }
             $stmt->close();
         }
-        $activeTab = 'users';
-        $csrfToken = CsrfToken::rotate();
-    }
-
-    if (isset($_POST['update_password'])) {
-        $uid = (int) ($_POST['user_id'] ?? 0);
-        $new_password = trim($_POST['new_password'] ?? '');
-        if ($uid < 1 || $new_password === '') {
-            $message = 'Please enter a valid password.';
-            $msgType = 'error';
-        } elseif (strlen($new_password) < 8) {
-            $message = 'Password must be at least 8 characters.';
-            $msgType = 'error';
+    } elseif ($action === 'update_user') {
+        $uid    = (int) ($_POST['user_id'] ?? 0);
+        $target = $uid > 0 ? settings_load_user($conn, $uid) : null;
+        if (!$target) {
+            settings_flash('That user no longer exists.', 'error');
         } else {
-            $hashed = password_hash($new_password, PASSWORD_DEFAULT);
-            $stmt = $conn->prepare('UPDATE users SET password = ? WHERE id = ?');
-            $stmt->bind_param('si', $hashed, $uid);
-            $stmt->execute();
-            $stmt->close();
-            $message = 'Password updated successfully.';
-            $msgType = 'success';
-        }
-        $activeTab = 'users';
-        $csrfToken = CsrfToken::rotate();
-    }
+            $email    = trim((string) ($_POST['email'] ?? ''));
+            $role     = strtolower((string) ($_POST['role'] ?? ''));
+            $dept     = crm_department_or_null((string) ($_POST['department'] ?? ''));
+            $password = (string) ($_POST['new_password'] ?? '');
+            $oldRole  = strtolower((string) ($target['role'] ?? ''));
+            $error    = '';
 
-    if (isset($_POST['toggle_active'])) {
-        $uid = (int) ($_POST['user_id'] ?? 0);
-        $new_active = (int) ($_POST['new_active'] ?? 0);
-        if ($uid === $user_id) {
-            $message = 'You cannot deactivate your own account.';
-            $msgType = 'error';
-        } elseif ($uid > 0) {
-            $new_active = $new_active ? 1 : 0;
-            $stmt = $conn->prepare('UPDATE users SET active = ? WHERE id = ?');
-            $stmt->bind_param('ii', $new_active, $uid);
-            $stmt->execute();
-            $stmt->close();
-            $message = $new_active ? 'User activated.' : 'User deactivated.';
-            $msgType = 'success';
-        }
-        $activeTab = 'users';
-        $csrfToken = CsrfToken::rotate();
-    }
+            if (!isset($roles[$role])) {
+                $error = 'Please choose a role.';
+            } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
+                $error = 'Please enter a valid email address.';
+            } elseif ($password !== '' && strlen($password) < 8) {
+                $error = 'A new password must be at least 8 characters.';
+            } elseif ($uid === $user_id && $role !== 'boss') {
+                $error = "You can't remove your own boss role. Ask another boss to change it.";
+            } elseif ($oldRole === 'boss' && $role !== 'boss' && !empty($target['active'])
+                && settings_other_active_bosses($conn, $uid) === 0) {
+                $error = 'This is the only active boss. Make someone else a boss first.';
+            } else {
+                $chk = $conn->prepare('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1');
+                $chk->bind_param('si', $email, $uid);
+                $chk->execute();
+                if ($chk->get_result()->fetch_row()) {
+                    $error = 'That email address is already used by another account.';
+                }
+                $chk->close();
+            }
 
-    if (isset($_POST['delete_user'])) {
-        $uid = (int) ($_POST['user_id'] ?? 0);
-        if ($uid === $user_id) {
-            $message = 'You cannot delete your own account.';
-            $msgType = 'error';
-        } elseif ($uid > 0) {
-            $stmt = $conn->prepare('DELETE FROM users WHERE id = ? AND role <> ?');
-            $bossRole = 'boss';
-            // Soft-safe: allow delete but never delete self (already blocked)
+            if ($error !== '') {
+                settings_flash($error, 'error', ['modal' => 'edit', 'id' => $uid,
+                    'old' => ['email' => $email, 'role' => $role, 'department' => $dept ?? '']]);
+            } else {
+                $sets  = ['email = ?', 'role = ?'];
+                $types = 'ss';
+                $vals  = [$email, $role];
+                if ($hasDept) {
+                    $sets[] = 'department = ?';
+                    $types .= 's';
+                    $vals[] = $dept;
+                }
+                if ($password !== '') {
+                    $sets[] = 'password = ?';
+                    $types .= 's';
+                    $vals[] = password_hash($password, PASSWORD_DEFAULT);
+                }
+                $types .= 'i';
+                $vals[] = $uid;
+                $stmt = $conn->prepare('UPDATE users SET ' . implode(', ', $sets) . ' WHERE id = ?');
+                $stmt->bind_param($types, ...$vals);
+                $stmt->execute();
+                $stmt->close();
+
+                $changes = [];
+                if (strcasecmp((string) ($target['email'] ?? ''), $email) !== 0) {
+                    $changes[] = 'email';
+                }
+                if ($oldRole !== $role) {
+                    $changes[] = 'role ' . $oldRole . ' → ' . $role;
+                }
+                if ($hasDept && (string) ($target['department'] ?? '') !== (string) ($dept ?? '')) {
+                    $changes[] = 'department ' . (($target['department'] ?? '') ?: 'none') . ' → ' . ($dept ?: 'none');
+                }
+                if ($password !== '') {
+                    $changes[] = 'password reset';
+                }
+                settings_flash('Saved changes to ' . $target['username'] . '.', 'success');
+                if ($changes) {
+                    settings_audit($conn, $hasAudit, $username, 'user.update', $target['username'] . ': ' . implode(', ', $changes));
+                }
+            }
+        }
+    } elseif ($action === 'toggle_active') {
+        $uid    = (int) ($_POST['user_id'] ?? 0);
+        $target = $uid > 0 ? settings_load_user($conn, $uid) : null;
+        if (!$target) {
+            settings_flash('That user no longer exists.', 'error');
+        } elseif ($uid === $user_id) {
+            settings_flash("You can't deactivate your own account.", 'error');
+        } else {
+            $makeActive = empty($target['active']) ? 1 : 0;
+            if (!$makeActive && strtolower((string) $target['role']) === 'boss' && settings_other_active_bosses($conn, $uid) === 0) {
+                settings_flash('This is the only active boss, so it stays active.', 'error');
+            } else {
+                $stmt = $conn->prepare('UPDATE users SET active = ? WHERE id = ?');
+                $stmt->bind_param('ii', $makeActive, $uid);
+                $stmt->execute();
+                $stmt->close();
+                settings_flash($target['username'] . ($makeActive ? ' can sign in again.' : " is deactivated and can't sign in."), 'success');
+                settings_audit($conn, $hasAudit, $username, $makeActive ? 'user.activate' : 'user.deactivate', (string) $target['username']);
+            }
+        }
+    } elseif ($action === 'delete_user') {
+        $uid    = (int) ($_POST['user_id'] ?? 0);
+        $target = $uid > 0 ? settings_load_user($conn, $uid) : null;
+        if (!$target) {
+            settings_flash('That user no longer exists.', 'error');
+        } elseif ($uid === $user_id) {
+            settings_flash("You can't delete your own account.", 'error');
+        } elseif (strtolower((string) $target['role']) === 'boss' && !empty($target['active'])
+            && settings_other_active_bosses($conn, $uid) === 0) {
+            settings_flash("This is the only active boss, so it can't be deleted.", 'error');
+        } else {
             $stmt = $conn->prepare('DELETE FROM users WHERE id = ?');
             $stmt->bind_param('i', $uid);
             if ($stmt->execute() && $stmt->affected_rows > 0) {
-                $message = 'User deleted.';
-                $msgType = 'success';
+                settings_flash('Deleted ' . $target['username'] . '. Their contacts stay assigned to them until you reassign them.', 'success');
+                settings_audit($conn, $hasAudit, $username, 'user.delete', (string) $target['username']);
             } else {
-                $message = 'Could not delete user.';
-                $msgType = 'error';
+                settings_flash('Could not delete the user.', 'error');
             }
             $stmt->close();
         }
-        $activeTab = 'users';
-        $csrfToken = CsrfToken::rotate();
+    } elseif ($action === 'save_settings') {
+        $scope = (string) ($_POST['scope'] ?? 'system');
+        $keys  = $scope === 'security'
+            ? ['audit_log_enabled']
+            : ['maintenance_mode', 'allow_staff_exports', 'show_online_status'];
+        $redirectTab = $scope === 'security' ? 'security' : 'system';
+        $before = crm_settings();
+        $after  = $before;
+        foreach ($keys as $k) {
+            $after[$k] = !empty($_POST[$k]);
+        }
+        $changed = [];
+        foreach ($keys as $k) {
+            if ($before[$k] !== $after[$k]) {
+                $changed[] = str_replace('_', ' ', $k) . ' ' . ($after[$k] ? 'on' : 'off');
+            }
+        }
+        if (crm_save_settings($after)) {
+            settings_flash('Settings saved.', 'success');
+            if ($changed) {
+                // Recorded even when this save turns the audit log off.
+                $logIt = $before['audit_log_enabled'] || $after['audit_log_enabled'];
+                if ($logIt) {
+                    settings_audit($conn, $hasAudit, $username, 'settings.update', implode(', ', $changed), true);
+                }
+            }
+        } else {
+            settings_flash("Could not save: the server can't write to config/data/. Check that folder's permissions.", 'error');
+        }
     }
+
+    header('Location: ' . settings_url($redirectTab));
+    exit;
 }
+
+$flash = $_SESSION['settings_flash'] ?? null;
+unset($_SESSION['settings_flash']);
+$settings = crm_settings();
 
 // ── Users list ───────────────────────────────────────────
-$roleFilter = $_GET['role'] ?? 'all';
-$allowedFilters = ['all', 'staff', 'manager', 'boss'];
-if (!in_array($roleFilter, $allowedFilters, true)) {
-    $roleFilter = 'all';
+$where  = [];
+$types  = '';
+$params = [];
+if ($roleFilter !== 'all') {
+    $where[] = "LOWER(TRIM(COALESCE(role,''))) = ?";
+    $types  .= 's';
+    $params[] = $roleFilter;
 }
-
-function loadUsers(object $conn, string $roleFilter): object|false
-{
-    if ($roleFilter === 'all') {
-        return $conn->query("
-            SELECT * FROM users
-            ORDER BY CASE LOWER(COALESCE(role,''))
-                WHEN 'boss' THEN 1 WHEN 'manager' THEN 2 WHEN 'staff' THEN 3 ELSE 4 END,
-                created_at DESC
-        ");
-    }
-    $stmt = $conn->prepare('SELECT * FROM users WHERE LOWER(TRIM(COALESCE(role,\'\'))) = ? ORDER BY created_at DESC');
-    if (!$stmt) {
-        return false;
-    }
-    $stmt->bind_param('s', $roleFilter);
-    $stmt->execute();
-    return $stmt->get_result();
+if ($hasDept && $deptFilter === 'none') {
+    $where[] = "(department IS NULL OR department = '')";
+} elseif ($hasDept && $deptFilter !== 'all') {
+    $where[] = 'department = ?';
+    $types  .= 's';
+    $params[] = $deptFilter;
 }
-
-$users_result = loadUsers($conn, $roleFilter);
-if ($users_result === false) {
+if ($statusFilter === 'active') {
+    $where[] = 'active = 1';
+} elseif ($statusFilter === 'inactive') {
+    $where[] = '(active = 0 OR active IS NULL)';
+}
+if ($search !== '') {
+    $where[] = '(username LIKE ? OR email LIKE ?)';
+    $types  .= 'ss';
+    $like = '%' . $search . '%';
+    $params[] = $like;
+    $params[] = $like;
+}
+$sql = 'SELECT * FROM users' . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
+     . " ORDER BY CASE LOWER(COALESCE(role,'')) WHEN 'boss' THEN 1 WHEN 'manager' THEN 2 WHEN 'staff' THEN 3 ELSE 4 END, username ASC";
+$stmt = $conn->prepare($sql);
+if (!$stmt) {
     abort(500, 'Users query failed.');
 }
+if ($params) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$users = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
 
-$c = $conn->query("SELECT COUNT(*) AS a,
-    SUM(LOWER(TRIM(COALESCE(role,'')))='staff') AS s,
-    SUM(LOWER(TRIM(COALESCE(role,'')))='manager') AS m,
-    SUM(LOWER(TRIM(COALESCE(role,'')))='boss') AS b,
-    SUM(active=1) AS active_cnt
-    FROM users")->fetch_assoc();
-$countAll     = (int) ($c['a'] ?? 0);
-$countStaff   = (int) ($c['s'] ?? 0);
-$countManager = (int) ($c['m'] ?? 0);
-$countBoss    = (int) ($c['b'] ?? 0);
-$activeUsers  = (int) ($c['active_cnt'] ?? 0);
-$inactiveUsers = max(0, $countAll - $activeUsers);
+// Counts
+$roleCounts = ['all' => 0, 'staff' => 0, 'manager' => 0, 'boss' => 0];
+$activeUsers = 0;
+$res = $conn->query("SELECT LOWER(TRIM(COALESCE(role,''))) AS r, COUNT(*) AS n, SUM(active = 1) AS a FROM users GROUP BY r");
+while ($r = $res->fetch_assoc()) {
+    $roleCounts['all'] += (int) $r['n'];
+    if (isset($roleCounts[$r['r']])) {
+        $roleCounts[$r['r']] += (int) $r['n'];
+    }
+    $activeUsers += (int) $r['a'];
+}
+$inactiveUsers = max(0, $roleCounts['all'] - $activeUsers);
+
+$deptCounts = [];
+if ($hasDept) {
+    foreach ($departments as $d) {
+        $deptCounts[$d] = 0;
+    }
+    $deptCounts['Not set'] = 0;
+    $res = $conn->query('SELECT department, COUNT(*) AS n FROM users GROUP BY department');
+    while ($r = $res->fetch_assoc()) {
+        $d = crm_department_or_null($r['department']) ?? 'Not set';
+        $deptCounts[$d] += (int) $r['n'];
+    }
+}
 
 $onlineUsers = [];
-$ouRes = @$conn->query("
-    SELECT username, last_page_visited, last_login_time
-    FROM users
-    WHERE last_login_time >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
-    ORDER BY last_login_time DESC LIMIT 8
-");
-if ($ouRes) {
-    while ($r = $ouRes->fetch_assoc()) {
-        $onlineUsers[] = $r;
+if ($settings['show_online_status']) {
+    $ouRes = $conn->query("
+        SELECT username, last_page_visited, last_login_time
+        FROM users
+        WHERE last_login_time >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+        ORDER BY last_login_time DESC LIMIT 8
+    ");
+    if ($ouRes) {
+        $onlineUsers = $ouRes->fetch_all(MYSQLI_ASSOC);
     }
 }
 
 $recentUsers = [];
-$ruRes = @$conn->query('SELECT id, username, role, created_at FROM users ORDER BY created_at DESC LIMIT 5');
+$ruRes = $conn->query('SELECT username, role, created_at FROM users ORDER BY created_at DESC LIMIT 5');
 if ($ruRes) {
-    while ($r = $ruRes->fetch_assoc()) {
-        $recentUsers[] = $r;
+    $recentUsers = $ruRes->fetch_all(MYSQLI_ASSOC);
+}
+
+// Security tab data
+$recentLogins = [];
+$failed24h = 0;
+if ($activeTab === 'security' && $hasLoginLogs) {
+    $r = $conn->query('SELECT username_attempted, status, created_at FROM login_logs ORDER BY created_at DESC, id DESC LIMIT 15');
+    if ($r) {
+        $recentLogins = $r->fetch_all(MYSQLI_ASSOC);
+    }
+    $r = $conn->query("SELECT COUNT(*) FROM login_logs WHERE status IN ('failed','locked_out') AND created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)");
+    if ($r) {
+        $failed24h = (int) $r->fetch_row()[0];
+    }
+}
+$auditRows = [];
+if ($activeTab === 'security' && $hasAudit) {
+    $r = $conn->query('SELECT username, action, details, created_at FROM audit_log ORDER BY created_at DESC, id DESC LIMIT 20');
+    if ($r) {
+        $auditRows = $r->fetch_all(MYSQLI_ASSOC);
     }
 }
 
 $phpVersion = PHP_VERSION;
 $dbOk = ($conn && !$conn->connect_error);
-$settingsWritable = is_dir(dirname($settingsFile))
-    ? (is_writable(dirname($settingsFile)) || (file_exists($settingsFile) && is_writable($settingsFile)))
-    : is_writable(dirname(dirname($settingsFile)));
+$settingsDir = dirname(crm_settings_file());
+$settingsWritable = is_dir($settingsDir) ? is_writable($settingsDir) : is_writable(dirname($settingsDir));
 $diskFree = @disk_free_space(dirname(__DIR__));
 $diskFreeLabel = $diskFree !== false ? round($diskFree / 1024 / 1024 / 1024, 1) . ' GB free' : 'N/A';
 
-function ios_toggle(string $name, string $label, bool $on): void
+$h = static fn($v): string => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+
+/** "5 min ago", "Yesterday", "3 Mar 2026". */
+function settings_when(?string $dt): string
 {
-    $active = $on ? 'active' : '';
-    $checked = $on ? 'checked' : '';
-    echo '<label class="ios-row ios-toggle-row">';
-    echo '<span class="ios-row-label">' . htmlspecialchars($label) . '</span>';
-    echo '<div class="ios-switch ' . $active . '"><div class="ios-switch-knob"></div></div>';
-    echo '<input type="checkbox" name="' . htmlspecialchars($name) . '" value="1" ' . $checked . ' hidden>';
+    if (!$dt) {
+        return 'Never';
+    }
+    $t = strtotime($dt);
+    if ($t === false) {
+        return 'Never';
+    }
+    $diff = time() - $t;
+    if ($diff < 60) {
+        return 'Just now';
+    }
+    if ($diff < 3600) {
+        return floor($diff / 60) . ' min ago';
+    }
+    if ($diff < 86400) {
+        return floor($diff / 3600) . ' h ago';
+    }
+    if ($diff < 172800) {
+        return 'Yesterday';
+    }
+    return date('j M Y', $t);
+}
+
+function settings_switch(string $name, string $label, string $help, bool $on, string $icon): void
+{
+    $id = 'sw_' . $name;
+    echo '<label class="set-switch" for="' . $id . '">';
+    echo '<span class="set-switch__icon"><i class="bi ' . htmlspecialchars($icon) . '" aria-hidden="true"></i></span>';
+    echo '<span class="set-switch__text"><strong>' . htmlspecialchars($label) . '</strong><span>' . htmlspecialchars($help) . '</span></span>';
+    echo '<input type="checkbox" class="switch" id="' . $id . '" name="' . htmlspecialchars($name) . '" value="1"' . ($on ? ' checked' : '') . '>';
     echo '</label>';
 }
+
+$deptClass = static fn(?string $d): string => 'dept-' . strtolower((string) ($d ?: 'none'));
+$actionLabels = [
+    'user.create' => 'Added user', 'user.update' => 'Changed user', 'user.delete' => 'Deleted user',
+    'user.activate' => 'Activated user', 'user.deactivate' => 'Deactivated user', 'settings.update' => 'Changed settings',
+];
+$loginLabels = ['success' => 'Signed in', 'failed' => 'Wrong password', 'inactive' => 'Deactivated account', 'locked_out' => 'Locked out'];
+$jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Settings | ABS Recruitment</title>
+    <title>Settings | ITOL Recruitment CRM</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= @filemtime(__DIR__ . '/../assets/css/dashboard.css') ?: time() ?>">
     <link rel="stylesheet" href="../assets/css/settings.css?v=<?= @filemtime(__DIR__ . '/../assets/css/settings.css') ?: time() ?>">
-<?= crm_modal_assets() ?>
+<?= crm_head_assets() ?>
 </head>
 <body>
 
@@ -409,12 +579,12 @@ function ios_toggle(string $name, string $label, bool $on): void
             <i class="bi bi-list"></i>
         </button>
         <a href="Boss_dashboard.php" class="brand-logo">
-            <img src="../assets/img/ITOL_logo.png" alt="ABS Logo" onerror="this.style.display='none'">
+            <img src="../assets/img/ITOL_logo.png" alt="ITOL" onerror="this.style.display='none'">
         </a>
         <div class="user-actions">
-            <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username) ?></strong></span>
+            <span class="welcome-text">Welcome back, <strong><?= $h($username) ?></strong></span>
             <div class="profile-menu-container">
-                <img src="<?= htmlspecialchars($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
+                <img src="<?= $h($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
                     <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
                     <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
@@ -427,14 +597,12 @@ function ios_toggle(string $name, string $label, bool $on): void
 
 <aside class="sidebar">
 <?php
-$nav=[
-    ['Boss_dashboard.php','bi-speedometer2','Dashboard'],
-    //['Job_board.php','bi-briefcase','Job Board'],
-    ['ATS_dashboard.php','bi-kanban','ATS System'],
-    //['Interviews.php','bi-chat-left-dots','Interviews'],
-    ['contacts.php','bi-person-rolodex','Contacts'],
-    ['reports.php','bi-bar-chart-line','Reports'],
-    ['settings.php','bi-gear','Settings'],
+$nav = [
+    ['Boss_dashboard.php', 'bi-speedometer2', 'Dashboard'],
+    ['ATS_dashboard.php', 'bi-kanban', 'ATS System'],
+    ['contacts.php', 'bi-person-rolodex', 'Contacts'],
+    ['reports.php', 'bi-bar-chart-line', 'Reports'],
+    ['settings.php', 'bi-gear', 'Settings'],
 ];
 foreach ($nav as [$href, $icon, $label]):
     $active = (basename($_SERVER['PHP_SELF']) === $href) ? 'active' : '';
@@ -451,309 +619,508 @@ foreach ($nav as [$href, $icon, $label]):
 </aside>
 
 <main class="dashboard-container">
-<div class="main-content">
+<div class="main-content settings-page">
 
-    <div class="settings-header">
-        <div>
-            <h2><i class="bi bi-gear" style="color:var(--color-vibrant-teal)"></i> Settings</h2>
-            <p class="settings-sub">Manage users, system preferences, and security</p>
+    <section class="set-card set-head">
+        <div class="set-head__title">
+            <span class="set-head__icon"><i class="bi bi-gear"></i></span>
+            <div>
+                <h1>Settings</h1>
+                <p>Manage your team, how the CRM behaves and who has signed in.</p>
+            </div>
         </div>
-    </div>
+        <nav class="set-tabs" aria-label="Settings sections">
+            <a href="<?= $h(settings_url('users')) ?>" class="set-tab <?= $activeTab === 'users' ? 'active' : '' ?>" <?= $activeTab === 'users' ? 'aria-current="page"' : '' ?>>
+                <i class="bi bi-people"></i> Users
+            </a>
+            <a href="settings.php?tab=system" class="set-tab <?= $activeTab === 'system' ? 'active' : '' ?>" <?= $activeTab === 'system' ? 'aria-current="page"' : '' ?>>
+                <i class="bi bi-sliders"></i> System
+            </a>
+            <a href="settings.php?tab=security" class="set-tab <?= $activeTab === 'security' ? 'active' : '' ?>" <?= $activeTab === 'security' ? 'aria-current="page"' : '' ?>>
+                <i class="bi bi-shield-lock"></i> Security
+            </a>
+        </nav>
+    </section>
 
-    <?php if ($message): ?>
-        <div class="alert-msg <?= $msgType === 'success' ? 'alert-success' : 'alert-error' ?>" role="status">
-            <?= htmlspecialchars($message) ?>
+    <?php if ($settings['maintenance_mode']): ?>
+        <div class="set-alert set-alert--warn" role="status">
+            <i class="bi bi-exclamation-triangle"></i>
+            <span><strong>Maintenance mode is on.</strong> Only bosses can use the CRM. Turn it off in <a href="settings.php?tab=system">System</a>.</span>
         </div>
     <?php endif; ?>
 
-    <!-- Tabs -->
-    <nav class="settings-tabs" aria-label="Settings sections">
-        <a href="?tab=users&role=<?= urlencode($roleFilter) ?>" class="settings-tab <?= $activeTab === 'users' ? 'active' : '' ?>">
-            <i class="bi bi-people"></i> Users
-        </a>
-        <a href="?tab=system" class="settings-tab <?= $activeTab === 'system' ? 'active' : '' ?>">
-            <i class="bi bi-sliders"></i> System
-        </a>
-        <a href="?tab=security" class="settings-tab <?= $activeTab === 'security' ? 'active' : '' ?>">
-            <i class="bi bi-shield-lock"></i> Security
-        </a>
-    </nav>
+    <?php if ($flash && empty($flash['reopen'])): ?>
+        <div class="set-alert <?= $flash['type'] === 'success' ? 'set-alert--ok' : 'set-alert--error' ?>" role="status">
+            <i class="bi <?= $flash['type'] === 'success' ? 'bi-check-circle' : 'bi-exclamation-circle' ?>"></i>
+            <span><?= $h($flash['message']) ?></span>
+        </div>
+    <?php endif; ?>
 
     <?php if ($activeTab === 'users'): ?>
-    <!-- ════════════ USERS TAB ════════════ -->
-    <div class="settings-grid">
-        <div>
-            <div class="panel-toolbar">
-                <h3>User Management</h3>
-                <button type="button" id="openUserFormBtn" class="open-form-btn">
-                    <i class="bi bi-person-plus"></i> Add User
+    <!-- ════════════ USERS ════════════ -->
+    <div class="set-grid">
+        <section class="set-card">
+            <div class="set-toolbar">
+                <div>
+                    <h2>Team members</h2>
+                    <p class="set-muted"><?= count($users) ?> shown of <?= $roleCounts['all'] ?></p>
+                </div>
+                <button type="button" class="set-btn set-btn--primary" id="openCreateUser">
+                    <i class="bi bi-person-plus"></i> Add user
                 </button>
             </div>
 
-            <div class="role-filters">
-                <a href="?tab=users&role=all" class="role-filter-btn <?= $roleFilter === 'all' ? 'active' : '' ?>">
-                    All <span class="count"><?= $countAll ?></span>
-                </a>
-                <a href="?tab=users&role=staff" class="role-filter-btn <?= $roleFilter === 'staff' ? 'active' : '' ?>">
-                    Staff <span class="count"><?= $countStaff ?></span>
-                </a>
-                <a href="?tab=users&role=manager" class="role-filter-btn <?= $roleFilter === 'manager' ? 'active' : '' ?>">
-                    Manager <span class="count"><?= $countManager ?></span>
-                </a>
-                <a href="?tab=users&role=boss" class="role-filter-btn <?= $roleFilter === 'boss' ? 'active' : '' ?>">
-                    Boss <span class="count"><?= $countBoss ?></span>
-                </a>
-            </div>
-
-            <div id="userFormModal" class="modal" hidden>
-                <div class="modal-content">
-                    <button type="button" class="close-btn" id="closeUserFormBtn" aria-label="Close">&times;</button>
-                    <h3>Create New User</h3>
-                    <form method="POST" autocomplete="off">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                        <label for="new_username">Username</label>
-                        <input type="text" id="new_username" name="username" required minlength="3" maxlength="50">
-                        <label for="new_email">Email</label>
-                        <input type="email" id="new_email" name="email" required>
-                        <label for="new_password">Password (min 8 characters)</label>
-                        <input type="password" id="new_password" name="password" required minlength="8">
-                        <label for="new_role">Role</label>
-                        <select id="new_role" name="role" required>
-                            <option value="staff">Staff</option>
-                            <option value="manager">Manager</option>
-                            <option value="boss">Boss</option>
-                        </select>
-                        <button type="submit" name="create_user" value="1">Create User</button>
-                    </form>
+            <?php if (!$hasDept): ?>
+                <div class="set-alert set-alert--info">
+                    <i class="bi bi-info-circle"></i>
+                    <span>Departments need a one-off database update. Run <code>database/migrations/2026_12_22_departments_support_audit.sql</code>, then refresh this page.</span>
                 </div>
-            </div>
+            <?php endif; ?>
 
-            <div class="table-wrap">
-                <table class="users-table">
+            <form method="GET" class="set-filters" id="userFilters">
+                <input type="hidden" name="tab" value="users">
+                <div class="set-chips" role="group" aria-label="Filter by role">
+                    <?php foreach (['all' => 'All'] + $roles as $rk => $rl): ?>
+                        <button type="submit" name="role" value="<?= $h($rk) ?>" class="set-chip <?= $roleFilter === $rk ? 'active' : '' ?>" <?= $roleFilter === $rk ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>>
+                            <?= $h($rl) ?> <span class="set-chip__n"><?= (int) ($roleCounts[$rk] ?? 0) ?></span>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <input type="hidden" name="role" value="<?= $h($roleFilter) ?>" id="roleKeep">
+                <div class="set-filters__right">
+                    <label class="set-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" name="q" value="<?= $h($search) ?>" placeholder="Search name or email" aria-label="Search users">
+                    </label>
+                    <?php if ($hasDept): ?>
+                    <select name="dept" class="set-select" aria-label="Filter by department" onchange="this.form.submit()">
+                        <option value="all">All departments</option>
+                        <?php foreach ($departments as $d): ?>
+                            <option value="<?= $h($d) ?>" <?= $deptFilter === $d ? 'selected' : '' ?>><?= $h($d) ?></option>
+                        <?php endforeach; ?>
+                        <option value="none" <?= $deptFilter === 'none' ? 'selected' : '' ?>>No department</option>
+                    </select>
+                    <?php endif; ?>
+                    <select name="status" class="set-select" aria-label="Filter by status" onchange="this.form.submit()">
+                        <option value="all">Any status</option>
+                        <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option>
+                        <option value="inactive" <?= $statusFilter === 'inactive' ? 'selected' : '' ?>>Inactive</option>
+                    </select>
+                </div>
+            </form>
+
+            <div class="set-table-wrap">
+                <table class="set-table">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Username</th>
-                            <th>Email</th>
+                            <th>User</th>
                             <th>Role</th>
-                            <th>Created</th>
-                            <th>Password</th>
+                            <?php if ($hasDept): ?><th>Department</th><?php endif; ?>
                             <th>Status</th>
-                            <th></th>
+                            <th>Last active</th>
+                            <th class="set-col-added">Added</th>
+                            <th class="set-table__actions"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
-                    <?php if ($users_result && $users_result->num_rows > 0): ?>
-                        <?php while ($user = $users_result->fetch_assoc()):
-                            $isActive = !empty($user['active']);
-                            $activeClass = $isActive ? 'toggle-active' : 'toggle-inactive';
-                            $activeText  = $isActive ? 'Active' : 'Inactive';
-                            $new_active  = $isActive ? 0 : 1;
-                            $roleClass   = 'role-' . strtolower((string) ($user['role'] ?? 'staff'));
-                            $uid = (int) $user['id'];
-                        ?>
-                        <tr>
-                            <td><?= $uid ?></td>
-                            <td><?= htmlspecialchars((string) $user['username']) ?></td>
-                            <td><?= htmlspecialchars((string) $user['email']) ?></td>
-                            <td><span class="role-badge <?= $roleClass ?>"><?= htmlspecialchars((string) $user['role']) ?></span></td>
-                            <td><?= htmlspecialchars((string) ($user['created_at'] ?? '')) ?></td>
+                    <?php if (!$users): ?>
+                        <tr><td colspan="<?= $hasDept ? 7 : 6 ?>" class="set-empty">No users match these filters.</td></tr>
+                    <?php endif; ?>
+                    <?php foreach ($users as $u):
+                        $uid      = (int) $u['id'];
+                        $isSelf   = $uid === $user_id;
+                        $isActive = !empty($u['active']);
+                        $role     = strtolower((string) ($u['role'] ?? 'staff'));
+                        $dept     = $hasDept ? crm_department_or_null($u['department'] ?? null) : null;
+                        $initial  = mb_strtoupper(mb_substr((string) $u['username'], 0, 1)) ?: '?';
+                        $payload  = json_encode([
+                            'id' => $uid, 'username' => (string) $u['username'], 'email' => (string) ($u['email'] ?? ''),
+                            'role' => $role, 'department' => $dept ?? '', 'self' => $isSelf,
+                        ], $jsonFlags);
+                    ?>
+                        <tr class="<?= $isActive ? '' : 'is-inactive' ?>">
                             <td>
-                                <form method="POST" class="password-form">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                                    <input type="hidden" name="user_id" value="<?= $uid ?>">
-                                    <input type="password" name="new_password" placeholder="New" required minlength="8">
-                                    <button type="submit" name="update_password" value="1">Update</button>
-                                </form>
+                                <div class="set-user">
+                                    <span class="set-avatar <?= $h($deptClass($dept)) ?>" aria-hidden="true"><?= $h($initial) ?></span>
+                                    <div class="set-user__meta">
+                                        <strong><?= $h($u['username']) ?><?php if ($isSelf): ?> <span class="set-you">You</span><?php endif; ?></strong>
+                                        <span><?= $h(($u['email'] ?? '') ?: 'No email') ?></span>
+                                    </div>
+                                </div>
                             </td>
+                            <td><span class="role-pill role-<?= $h($role) ?>"><?= $h($roles[$role] ?? ucfirst($role)) ?></span></td>
+                            <?php if ($hasDept): ?>
+                            <td>
+                                <?php if ($dept): ?>
+                                    <span class="dept-pill <?= $h($deptClass($dept)) ?>"><?= $h($dept) ?></span>
+                                <?php else: ?>
+                                    <span class="set-muted">Not set</span>
+                                <?php endif; ?>
+                            </td>
+                            <?php endif; ?>
                             <td>
                                 <form method="POST">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                                    <input type="hidden" name="action" value="toggle_active">
                                     <input type="hidden" name="user_id" value="<?= $uid ?>">
-                                    <input type="hidden" name="new_active" value="<?= $new_active ?>">
-                                    <button type="submit" name="toggle_active" value="1" class="toggle-btn <?= $activeClass ?>"
-                                        <?= $uid === $user_id ? 'disabled title="Cannot change your own status"' : '' ?>>
-                                        <?= $activeText ?>
+                                    <button type="submit" class="status-pill <?= $isActive ? 'is-on' : 'is-off' ?>"
+                                        <?= $isSelf ? "disabled title=\"You can't deactivate yourself\"" : 'title="' . ($isActive ? 'Click to deactivate' : 'Click to activate') . '"' ?>>
+                                        <span class="status-dot"></span><?= $isActive ? 'Active' : 'Inactive' ?>
                                     </button>
                                 </form>
                             </td>
-                            <td>
-                                <?php if ($uid !== $user_id): ?>
-                                <form method="POST" onsubmit="return confirm('Delete this user permanently?');">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                            <td class="set-nowrap" title="<?= $h($u['last_login_time'] ?? '') ?>"><?= $h(settings_when($u['last_login_time'] ?? null)) ?></td>
+                            <td class="set-nowrap set-col-added"><?= !empty($u['created_at']) ? $h(date('j M Y', strtotime((string) $u['created_at']))) : '—' ?></td>
+                            <td class="set-table__actions">
+                                <button type="button" class="icon-btn" data-edit-user="<?= $h($payload) ?>" title="Edit <?= $h($u['username']) ?>" aria-label="Edit <?= $h($u['username']) ?>">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <?php if (!$isSelf): ?>
+                                <form method="POST" class="inline-form" data-confirm="<?= $h('Delete ' . $u['username'] . ' permanently? Their contacts stay assigned to them until you reassign them.') ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                                    <input type="hidden" name="action" value="delete_user">
                                     <input type="hidden" name="user_id" value="<?= $uid ?>">
-                                    <button type="submit" name="delete_user" value="1" class="btn-danger-sm" title="Delete user">
+                                    <button type="submit" class="icon-btn icon-btn--danger" title="Delete <?= $h($u['username']) ?>" aria-label="Delete <?= $h($u['username']) ?>">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </form>
                                 <?php endif; ?>
                             </td>
                         </tr>
-                        <?php endwhile; ?>
-                    <?php else: ?>
-                        <tr><td colspan="8" class="empty-row">No users found.</td></tr>
-                    <?php endif; ?>
+                    <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
 
-        <div class="side-column">
-            <div class="side-card">
-                <h4><i class="bi bi-bar-chart"></i> User Overview</h4>
-                <div class="mini-stats">
-                    <div class="mini-stat"><div class="val"><?= $countAll ?></div><div class="lbl">Total</div></div>
-                    <div class="mini-stat"><div class="val" style="color:#065f46"><?= $activeUsers ?></div><div class="lbl">Active</div></div>
-                    <div class="mini-stat"><div class="val" style="color:#9a3412"><?= $inactiveUsers ?></div><div class="lbl">Inactive</div></div>
-                    <div class="mini-stat"><div class="val" style="color:#00B2A9"><?= count($onlineUsers) ?></div><div class="lbl">Online</div></div>
+        <aside class="set-side">
+            <section class="set-card">
+                <h3><i class="bi bi-bar-chart"></i> Overview</h3>
+                <div class="set-stats">
+                    <div><strong><?= $roleCounts['all'] ?></strong><span>Total</span></div>
+                    <div class="ok"><strong><?= $activeUsers ?></strong><span>Active</span></div>
+                    <div class="warn"><strong><?= $inactiveUsers ?></strong><span>Inactive</span></div>
+                    <?php if ($settings['show_online_status']): ?>
+                    <div class="teal"><strong><?= count($onlineUsers) ?></strong><span>Online</span></div>
+                    <?php else: ?>
+                    <div><strong><?= $roleCounts['boss'] ?></strong><span>Bosses</span></div>
+                    <?php endif; ?>
                 </div>
-            </div>
+            </section>
 
-            <div class="side-card">
-                <h4><i class="bi bi-circle-fill" style="color:#22c55e;font-size:.65rem"></i> Online now</h4>
+            <?php if ($hasDept): ?>
+            <section class="set-card">
+                <h3><i class="bi bi-diagram-3"></i> Departments</h3>
+                <ul class="set-dept-list">
+                    <?php $maxDept = max(1, ...array_values($deptCounts)); ?>
+                    <?php foreach ($deptCounts as $d => $n): if ($d === 'Not set' && $n === 0) continue; ?>
+                        <li>
+                            <a href="<?= $h('settings.php?' . http_build_query(['tab' => 'users', 'dept' => $d === 'Not set' ? 'none' : $d])) ?>">
+                                <span class="dept-dot <?= $h($deptClass($d === 'Not set' ? null : $d)) ?>"></span>
+                                <span class="set-dept-list__name"><?= $h($d) ?></span>
+                                <span class="set-dept-list__bar"><span class="<?= $h($deptClass($d === 'Not set' ? null : $d)) ?>" style="width:<?= round($n / $maxDept * 100) ?>%"></span></span>
+                                <strong><?= $n ?></strong>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+            <?php endif; ?>
+
+            <?php if ($settings['show_online_status']): ?>
+            <section class="set-card">
+                <h3><span class="online-dot-lg"></span> Online now</h3>
                 <?php if ($onlineUsers): ?>
-                    <ul class="online-list">
+                    <ul class="set-list">
                         <?php foreach ($onlineUsers as $ou): ?>
-                        <li>
-                            <strong><?= htmlspecialchars($ou['username']) ?></strong>
-                            <span><?= htmlspecialchars((string) ($ou['last_page_visited'] ?? '')) ?></span>
-                        </li>
+                        <li><strong><?= $h($ou['username']) ?></strong><span><?= $h(basename((string) ($ou['last_page_visited'] ?? ''))) ?></span></li>
                         <?php endforeach; ?>
                     </ul>
                 <?php else: ?>
-                    <p class="muted">No users active in the last 15 minutes.</p>
+                    <p class="set-muted">Nobody active in the last 15 minutes.</p>
                 <?php endif; ?>
-            </div>
+            </section>
+            <?php endif; ?>
 
-            <div class="side-card">
-                <h4><i class="bi bi-clock-history"></i> Recently added</h4>
+            <section class="set-card">
+                <h3><i class="bi bi-clock-history"></i> Recently added</h3>
                 <?php if ($recentUsers): ?>
-                    <ul class="online-list">
+                    <ul class="set-list">
                         <?php foreach ($recentUsers as $ru): ?>
-                        <li>
-                            <strong><?= htmlspecialchars($ru['username']) ?></strong>
-                            <span><?= htmlspecialchars((string) $ru['role']) ?> · <?= htmlspecialchars((string) $ru['created_at']) ?></span>
-                        </li>
+                        <li><strong><?= $h($ru['username']) ?></strong><span><?= $h(ucfirst((string) $ru['role'])) ?><?= !empty($ru['created_at']) ? ' · ' . $h(date('j M Y', strtotime((string) $ru['created_at']))) : '' ?></span></li>
                         <?php endforeach; ?>
                     </ul>
                 <?php else: ?>
-                    <p class="muted">No recent users.</p>
+                    <p class="set-muted">No users yet.</p>
                 <?php endif; ?>
+            </section>
+        </aside>
+    </div>
+
+    <!-- Add user -->
+    <div id="createUserModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="createUserTitle">
+        <form class="crm-modal__dialog" method="POST" autocomplete="off">
+            <div class="crm-modal__header">
+                <div>
+                    <h2 class="crm-modal__title" id="createUserTitle">Add a user</h2>
+                    <p class="crm-modal__subtitle">They can sign in straight away with this username and password.</p>
+                </div>
+                <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><i class="bi bi-x-lg"></i></button>
             </div>
-        </div>
+            <div class="crm-modal__body">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="create_user">
+                <p class="crm-modal__error" id="createUserError" role="alert" hidden></p>
+                <section class="crm-modal__section">
+                    <h3 class="crm-modal__section-title">Sign-in</h3>
+                    <div class="crm-field">
+                        <label for="cu_username">Username</label>
+                        <input type="text" id="cu_username" name="username" required minlength="3" maxlength="50" autocomplete="off">
+                    </div>
+                    <div class="crm-field">
+                        <label for="cu_email">Email</label>
+                        <input type="email" id="cu_email" name="email" required maxlength="100" autocomplete="off">
+                    </div>
+                    <div class="crm-field">
+                        <label for="cu_password">Password</label>
+                        <input type="password" id="cu_password" name="password" required minlength="8" autocomplete="new-password">
+                        <p class="crm-field__hint">At least 8 characters. Share it with them privately.</p>
+                    </div>
+                </section>
+                <section class="crm-modal__section">
+                    <h3 class="crm-modal__section-title">Access</h3>
+                    <div class="crm-field-row">
+                        <div class="crm-field">
+                            <label for="cu_role">Role</label>
+                            <select id="cu_role" name="role" class="crm-select">
+                                <?php foreach ($roles as $rk => $rl): ?><option value="<?= $h($rk) ?>"><?= $h($rl) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php if ($hasDept): ?>
+                        <div class="crm-field">
+                            <label for="cu_department">Department</label>
+                            <select id="cu_department" name="department" class="crm-select">
+                                <option value="">Not set</option>
+                                <?php foreach ($departments as $d): ?><option value="<?= $h($d) ?>"><?= $h($d) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                    <p class="crm-field__hint">Bosses see everything and can change settings. Staff see only the contacts assigned to them.</p>
+                </section>
+            </div>
+            <div class="crm-modal__footer">
+                <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+                <button type="submit" class="crm-btn crm-btn--primary">Add user</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Edit user -->
+    <div id="editUserModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="editUserTitle">
+        <form class="crm-modal__dialog" method="POST" autocomplete="off">
+            <div class="crm-modal__header">
+                <div>
+                    <h2 class="crm-modal__title" id="editUserTitle">Edit user</h2>
+                    <p class="crm-modal__subtitle" id="editUserSubtitle"></p>
+                </div>
+                <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="crm-modal__body">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="update_user">
+                <input type="hidden" name="user_id" id="eu_id">
+                <p class="crm-modal__error" id="editUserError" role="alert" hidden></p>
+                <section class="crm-modal__section">
+                    <h3 class="crm-modal__section-title">Details</h3>
+                    <div class="crm-field">
+                        <label for="eu_username">Username</label>
+                        <input type="text" id="eu_username" readonly>
+                        <p class="crm-field__hint">Usernames can't be changed, because contacts are assigned by username.</p>
+                    </div>
+                    <div class="crm-field">
+                        <label for="eu_email">Email</label>
+                        <input type="email" id="eu_email" name="email" required maxlength="100">
+                    </div>
+                    <div class="crm-field-row">
+                        <div class="crm-field">
+                            <label for="eu_role">Role</label>
+                            <select id="eu_role" name="role" class="crm-select">
+                                <?php foreach ($roles as $rk => $rl): ?><option value="<?= $h($rk) ?>"><?= $h($rl) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php if ($hasDept): ?>
+                        <div class="crm-field">
+                            <label for="eu_department">Department</label>
+                            <select id="eu_department" name="department" class="crm-select">
+                                <option value="">Not set</option>
+                                <?php foreach ($departments as $d): ?><option value="<?= $h($d) ?>"><?= $h($d) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                </section>
+                <section class="crm-modal__section">
+                    <h3 class="crm-modal__section-title">Reset password</h3>
+                    <div class="crm-field">
+                        <label for="eu_password">New password</label>
+                        <input type="password" id="eu_password" name="new_password" minlength="8" autocomplete="new-password" placeholder="Leave blank to keep their current password">
+                        <p class="crm-field__hint">At least 8 characters. They'll use it the next time they sign in.</p>
+                    </div>
+                </section>
+            </div>
+            <div class="crm-modal__footer">
+                <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+                <button type="submit" class="crm-btn crm-btn--primary">Save changes</button>
+            </div>
+        </form>
     </div>
     <?php endif; ?>
 
     <?php if ($activeTab === 'system'): ?>
-    <!-- ════════════ SYSTEM TAB ════════════ -->
-    <div class="settings-grid">
-        <div>
-            <form method="POST" id="settingsForm" class="ios-panel">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="save_settings" value="1">
-
-                <div class="ios-section-title">Notifications</div>
-                <div class="ios-group">
-                    <?php ios_toggle('email_notifications', 'Email Notifications', !empty($settings['email_notifications'])); ?>
-                    <?php ios_toggle('desktop_notifications', 'Push Notifications', !empty($settings['desktop_notifications'])); ?>
-                    <?php ios_toggle('sms_notifications', 'SMS Notifications', !empty($settings['sms_notifications'])); ?>
-                    <?php ios_toggle('weekly_report_email', 'Weekly Report Emails', !empty($settings['weekly_report_email'])); ?>
+    <!-- ════════════ SYSTEM ════════════ -->
+    <div class="set-grid">
+        <section class="set-card">
+            <div class="set-toolbar">
+                <div>
+                    <h2>How the CRM behaves</h2>
+                    <p class="set-muted">These apply to everyone.</p>
                 </div>
-
-                <div class="ios-section-title">Workflow</div>
-                <div class="ios-group">
-                    <?php ios_toggle('auto_assign_candidates', 'Auto-assign Candidates', !empty($settings['auto_assign_candidates'])); ?>
-                    <?php ios_toggle('allow_staff_exports', 'Allow Staff Exports', !empty($settings['allow_staff_exports'])); ?>
+            </div>
+            <form method="POST" class="set-switches">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="save_settings">
+                <input type="hidden" name="scope" value="system">
+                <?php settings_switch('maintenance_mode', 'Maintenance mode',
+                    "Only bosses can use the CRM. Everyone else sees a 'closed for maintenance' page until you turn this off.",
+                    $settings['maintenance_mode'], 'bi-tools'); ?>
+                <?php settings_switch('allow_staff_exports', 'Allow staff exports',
+                    'Staff can download their own contacts to Excel. Bosses can always export everything.',
+                    $settings['allow_staff_exports'], 'bi-file-earmark-excel'); ?>
+                <?php settings_switch('show_online_status', 'Show who is online',
+                    'Shows staff who were active in the last 15 minutes on the dashboard and in Settings.',
+                    $settings['show_online_status'], 'bi-activity'); ?>
+                <div class="set-actions">
+                    <button type="submit" class="set-btn set-btn--primary"><i class="bi bi-check2-circle"></i> Save settings</button>
                 </div>
-
-                <div class="ios-section-title">Appearance</div>
-                <div class="ios-group">
-                    <?php ios_toggle('dark_mode_ui', 'Dark Mode', !empty($settings['dark_mode_ui'])); ?>
-                    <?php ios_toggle('show_online_status', 'Show Online Status', !empty($settings['show_online_status'])); ?>
-                </div>
-
-                <div class="ios-section-title">System</div>
-                <div class="ios-group">
-                    <?php ios_toggle('maintenance_mode', 'Maintenance Mode', !empty($settings['maintenance_mode'])); ?>
-                </div>
-
-                <button type="submit" class="cta-button">
-                    <i class="bi bi-check2-circle"></i> Save Settings
-                </button>
             </form>
-        </div>
+        </section>
 
-        <div class="side-column">
-            <div class="side-card">
-                <h4><i class="bi bi-hdd-stack"></i> Environment</h4>
-                <ul class="env-list">
-                    <li><span>PHP</span><strong><?= htmlspecialchars($phpVersion) ?></strong></li>
+        <aside class="set-side">
+            <section class="set-card">
+                <h3><i class="bi bi-moon"></i> Light and dark mode</h3>
+                <p class="set-muted">Each person picks their own with the <i class="bi bi-moon"></i> / <i class="bi bi-sun"></i> button in the top bar. It's remembered on their computer and starts out matching their Windows setting.</p>
+            </section>
+            <section class="set-card">
+                <h3><i class="bi bi-hdd-stack"></i> Environment</h3>
+                <ul class="set-env">
+                    <li><span>PHP</span><strong><?= $h($phpVersion) ?></strong></li>
                     <li><span>Database</span><strong class="<?= $dbOk ? 'ok' : 'bad' ?>"><?= $dbOk ? 'Connected' : 'Error' ?></strong></li>
                     <li><span>Settings file</span><strong class="<?= $settingsWritable ? 'ok' : 'bad' ?>"><?= $settingsWritable ? 'Writable' : 'Not writable' ?></strong></li>
-                    <li><span>Disk</span><strong><?= htmlspecialchars($diskFreeLabel) ?></strong></li>
-                    <li><span>Path</span><strong class="path-hint">config/data/settings.json</strong></li>
+                    <li><span>Database update</span><strong class="<?= $hasDept && $hasAudit ? 'ok' : 'bad' ?>"><?= $hasDept && $hasAudit ? 'Done' : 'Needed' ?></strong></li>
+                    <li><span>Disk</span><strong><?= $h($diskFreeLabel) ?></strong></li>
                 </ul>
-            </div>
-            <div class="side-card">
-                <h4><i class="bi bi-info-circle"></i> Tip</h4>
-                <p class="muted">Maintenance mode shows the maintenance page to non-boss users when you enable it in app logic.</p>
-            </div>
-        </div>
+            </section>
+        </aside>
     </div>
     <?php endif; ?>
 
     <?php if ($activeTab === 'security'): ?>
-    <!-- ════════════ SECURITY TAB ════════════ -->
-    <div class="settings-grid">
-        <div>
-            <form method="POST" class="ios-panel">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="save_settings" value="1">
-                <?php
-                // Preserve other toggles when saving from security tab only
-                foreach ($defaultSettings as $key => $default) {
-                    if (in_array($key, ['require_2fa', 'audit_log_enabled'], true)) {
-                        continue;
-                    }
-                    if (!empty($settings[$key])) {
-                        echo '<input type="hidden" name="' . htmlspecialchars($key) . '" value="1">';
-                    }
-                }
-                ?>
+    <!-- ════════════ SECURITY ════════════ -->
+    <div class="set-grid">
+        <div class="set-stack">
+            <section class="set-card">
+                <form method="POST" class="set-switches">
+                    <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                    <input type="hidden" name="action" value="save_settings">
+                    <input type="hidden" name="scope" value="security">
+                    <?php settings_switch('audit_log_enabled', 'Audit log',
+                        'Records who added, changed, deactivated or deleted users, and who changed these settings.',
+                        $settings['audit_log_enabled'], 'bi-journal-text'); ?>
+                    <div class="set-actions">
+                        <button type="submit" class="set-btn set-btn--primary"><i class="bi bi-shield-check"></i> Save</button>
+                    </div>
+                </form>
+            </section>
 
-                <div class="ios-section-title">Privacy &amp; Security</div>
-                <div class="ios-group">
-                    <?php ios_toggle('require_2fa', 'Two-Factor Authentication (policy flag)', !empty($settings['require_2fa'])); ?>
-                    <?php ios_toggle('audit_log_enabled', 'Audit Log', !empty($settings['audit_log_enabled'])); ?>
+            <section class="set-card">
+                <div class="set-toolbar">
+                    <div>
+                        <h2>Recent sign-ins</h2>
+                        <p class="set-muted">The last 15 attempts<?= $hasLoginLogs ? ' · ' . $failed24h . ' failed in the last 24 hours' : '' ?></p>
+                    </div>
                 </div>
+                <?php if (!$recentLogins): ?>
+                    <p class="set-muted">No sign-in attempts recorded yet.</p>
+                <?php else: ?>
+                <div class="set-table-wrap">
+                    <table class="set-table">
+                        <thead><tr><th>When</th><th>Username</th><th>Result</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($recentLogins as $l): $ok = $l['status'] === 'success'; ?>
+                            <tr>
+                                <td class="set-nowrap" title="<?= $h($l['created_at']) ?>"><?= $h(settings_when($l['created_at'])) ?></td>
+                                <td><?= $h($l['username_attempted']) ?></td>
+                                <td><span class="status-pill <?= $ok ? 'is-on' : 'is-off' ?> is-static"><span class="status-dot"></span><?= $h($loginLabels[$l['status']] ?? $l['status']) ?></span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <?php endif; ?>
+            </section>
 
-                <button type="submit" class="cta-button">
-                    <i class="bi bi-shield-check"></i> Save Security Settings
-                </button>
-            </form>
-
-            <div class="side-card" style="margin-top:20px">
-                <h4><i class="bi bi-key"></i> Session &amp; access</h4>
-                <ul class="env-list">
-                    <li><span>Session timeout</span><strong>2 hours</strong></li>
-                    <li><span>CSRF protection</span><strong class="ok">Enabled</strong></li>
-                    <li><span>Password hashing</span><strong class="ok">PASSWORD_DEFAULT</strong></li>
-                    <li><span>Your role</span><strong><?= htmlspecialchars($current_role) ?></strong></li>
-                </ul>
-            </div>
+            <section class="set-card">
+                <div class="set-toolbar">
+                    <div>
+                        <h2>Audit log</h2>
+                        <p class="set-muted">The last 20 changes made in Settings</p>
+                    </div>
+                </div>
+                <?php if (!$hasAudit): ?>
+                    <p class="set-muted">The audit log needs a one-off database update: run <code>database/migrations/2026_12_22_departments_support_audit.sql</code>.</p>
+                <?php elseif (!$auditRows): ?>
+                    <p class="set-muted">Nothing recorded yet.</p>
+                <?php else: ?>
+                <div class="set-table-wrap">
+                    <table class="set-table">
+                        <thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($auditRows as $a): ?>
+                            <tr>
+                                <td class="set-nowrap" title="<?= $h($a['created_at']) ?>"><?= $h(settings_when($a['created_at'])) ?></td>
+                                <td><?= $h($a['username']) ?></td>
+                                <td class="set-nowrap"><?= $h($actionLabels[$a['action']] ?? $a['action']) ?></td>
+                                <td><?= $h($a['details']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <?php endif; ?>
+            </section>
         </div>
 
-        <div class="side-column">
-            <div class="side-card">
-                <h4><i class="bi bi-exclamation-triangle"></i> Recommendations</h4>
-                <ul class="tips-list">
-                    <li>Use strong unique passwords (8+ characters).</li>
-                    <li>Deactivate accounts for staff who leave.</li>
-                    <li>Keep <code>config/.env</code> out of public access.</li>
-                    <li>Enable HTTPS in production for secure cookies.</li>
+        <aside class="set-side">
+            <section class="set-card">
+                <h3><i class="bi bi-key"></i> Sign-in protection</h3>
+                <ul class="set-env">
+                    <li><span>Session timeout</span><strong>2 hours idle</strong></li>
+                    <li><span>Wrong passwords</span><strong>Locked 15 min after 5</strong></li>
+                    <li><span>Passwords</span><strong class="ok">Hashed</strong></li>
+                    <li><span>Form protection</span><strong class="ok">CSRF tokens</strong></li>
                 </ul>
-            </div>
-        </div>
+            </section>
+            <section class="set-card">
+                <h3><i class="bi bi-lightbulb"></i> Good practice</h3>
+                <ul class="set-tips">
+                    <li>Deactivate accounts as soon as someone leaves.</li>
+                    <li>Use the edit button to reset a forgotten password.</li>
+                    <li>Keep at least two active bosses so nobody gets locked out.</li>
+                    <li>Check Recent sign-ins if someone reports a lockout.</li>
+                </ul>
+            </section>
+        </aside>
     </div>
     <?php endif; ?>
 
@@ -805,29 +1172,99 @@ foreach ($nav as [$href, $icon, $label]):
     }
   });
 
-  // Add user modal
-  var modal = document.getElementById('userFormModal');
-  var openBtn = document.getElementById('openUserFormBtn');
-  var closeBtn = document.getElementById('closeUserFormBtn');
-  if (modal && openBtn) {
-    openBtn.addEventListener('click', function () { modal.hidden = false; });
-    if (closeBtn) closeBtn.addEventListener('click', function () { modal.hidden = true; });
-    modal.addEventListener('click', function (e) {
-      if (e.target === modal) modal.hidden = true;
+  // Role chips submit the filter form with the clicked role only.
+  var filters = document.getElementById('userFilters');
+  if (filters) {
+    filters.addEventListener('submit', function (e) {
+      var keep = document.getElementById('roleKeep');
+      if (keep) keep.disabled = !!(e.submitter && e.submitter.name === 'role');
     });
   }
 
-  // iOS-style toggles
-  document.querySelectorAll('.ios-toggle-row').forEach(function (row) {
-    row.addEventListener('click', function (e) {
-      e.preventDefault();
-      var sw = row.querySelector('.ios-switch');
-      var input = row.querySelector('input[type="checkbox"]');
-      if (!sw || !input) return;
-      sw.classList.toggle('active');
-      input.checked = sw.classList.contains('active');
+  // Confirm before deleting
+  document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      if (!confirm(f.getAttribute('data-confirm'))) e.preventDefault();
     });
   });
+
+  function showError(id, msg) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
+  // Add user
+  var openCreate = document.getElementById('openCreateUser');
+  if (openCreate) {
+    openCreate.addEventListener('click', function () {
+      showError('createUserError', '');
+      CrmModal.open('createUserModal');
+    });
+  }
+
+  // Edit user
+  function openEdit(u, error) {
+    document.getElementById('eu_id').value = u.id;
+    document.getElementById('eu_username').value = u.username;
+    document.getElementById('eu_email').value = u.email || '';
+    var role = document.getElementById('eu_role');
+    role.value = u.role || 'staff';
+    // Your own role is fixed (another boss must change it). The server checks too.
+    role.disabled = !!u.self;
+    var dept = document.getElementById('eu_department');
+    if (dept) dept.value = u.department || '';
+    document.getElementById('eu_password').value = '';
+    document.getElementById('editUserTitle').textContent = 'Edit ' + u.username;
+    document.getElementById('editUserSubtitle').textContent = u.self
+      ? 'This is you. Another boss would need to change your role.'
+      : 'Change their email, role, department or password.';
+    showError('editUserError', error || '');
+    CrmModal.open('editUserModal');
+  }
+  document.querySelectorAll('[data-edit-user]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      openEdit(JSON.parse(btn.getAttribute('data-edit-user')));
+    });
+  });
+  // A disabled select isn't sent, so enable it just before sending.
+  var editForm = document.querySelector('#editUserModal form');
+  if (editForm) {
+    editForm.addEventListener('submit', function () {
+      document.getElementById('eu_role').disabled = false;
+    });
+  }
+
+  // After a failed save, re-open the popup with what was typed and the reason.
+  var reopen = <?= json_encode($flash['reopen'] ?? null, $jsonFlags) ?>;
+  var reopenMsg = <?= json_encode(!empty($flash['reopen']) ? (string) $flash['message'] : '', $jsonFlags) ?>;
+  if (reopen && reopen.modal) {
+    var run = function () {
+      if (reopen.modal === 'create') {
+        var o = reopen.old || {};
+        document.getElementById('cu_username').value = o.username || '';
+        document.getElementById('cu_email').value = o.email || '';
+        document.getElementById('cu_role').value = o.role || 'staff';
+        var d = document.getElementById('cu_department');
+        if (d) d.value = o.department || '';
+        showError('createUserError', reopenMsg);
+        CrmModal.open('createUserModal');
+      } else if (reopen.modal === 'edit') {
+        var btn = Array.prototype.find.call(document.querySelectorAll('[data-edit-user]'), function (b) {
+          return JSON.parse(b.getAttribute('data-edit-user')).id === reopen.id;
+        });
+        if (!btn) return;
+        var u = JSON.parse(btn.getAttribute('data-edit-user'));
+        var old = reopen.old || {};
+        if (old.email !== undefined) u.email = old.email;
+        if (old.role) u.role = old.role;
+        if (old.department !== undefined) u.department = old.department;
+        openEdit(u, reopenMsg);
+      }
+    };
+    if (window.CrmModal) run(); else window.addEventListener('load', run);
+  }
 })();
 </script>
 </body>

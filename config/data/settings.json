@@ -1,13 +1,6 @@
 {
-    "email_notifications": true,
-    "desktop_notifications": false,
-    "sms_notifications": true,
-    "auto_assign_candidates": true,
-    "require_2fa": false,
-    "show_online_status": true,
-    "weekly_report_email": true,
-    "dark_mode_ui": false,
+    "maintenance_mode": false,
     "allow_staff_exports": false,
-    "audit_log_enabled": true,
-    "maintenance_mode": false
+    "show_online_status": true,
+    "audit_log_enabled": true
 }

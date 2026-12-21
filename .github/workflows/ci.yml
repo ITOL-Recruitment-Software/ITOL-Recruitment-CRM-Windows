@@ -50,6 +50,12 @@ jobs:
       - name: Run PHP unit tests
         run: php tests/no-guarantee/no_guarantee_test.php
 
+      - name: Run Reports unit tests
+        run: php tests/reports/reports_test.php
+
+      - name: Run support ticket tests
+        run: php tests/support/support_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest
@@ -65,10 +71,12 @@ jobs:
       - name: Check desktop JavaScript syntax
         run: node --check desktop/main.js
 
-      - name: Check ATS JavaScript syntax
+      - name: Check shared and ATS JavaScript syntax
         run: |
           node --check assets/js/ats-engine.js
           node --check assets/js/ats.js
+          node --check assets/js/theme.js
+          node --check assets/js/crm-modal.js
 
       - name: Run ATS engine tests
         run: npm test
