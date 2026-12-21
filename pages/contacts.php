@@ -339,6 +339,10 @@ function getGuaranteeStatus($row) {
         .guarantee-eligible{background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
         .guarantee-pending{background:#e0f2fe;color:#0369a1;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
         .guarantee-placed{background:#d1fae5;color:#065f46;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
+        .ng-heading h4{margin:6px 0 2px;font-size:.9rem;font-weight:700;display:flex;align-items:center;gap:6px}
+        .ng-heading p{margin:0;font-size:.78rem;color:#777}
+        .ng-duration p{margin:4px 0 0;font-weight:600;color:#0369a1}
+        [data-ng][hidden]{display:none !important}
         .guarantee-unknown{background:#f3f4f6;color:#4b5563;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
         .refund-select{padding:5px 10px;border-radius:8px;border:1px solid rgba(0,0,0,.12);font-size:.82rem;font-family:inherit;background:#fff;cursor:pointer;max-width:100%}
         .placed-badge{display:inline-block;padding:2px 8px;border-radius:20px;background:#d4edda;color:#1a7f5a;font-size:.72rem;font-weight:700;margin-left:6px;white-space:nowrap}
@@ -813,7 +817,7 @@ function getGuaranteeStatus($row) {
     <div class="glass-modal-content">
         <span class="glass-close-modal" id="closeModalBtn">&times;</span>
         <h3 class="full-width">Add New Contact</h3>
-        <form id="addContactForm" onsubmit="event.preventDefault(); submitContact();">
+        <form id="addContactForm" data-no-guarantee onsubmit="event.preventDefault(); submitContact();">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <div class="form-grid">
                 <div><label>Name</label><input type="text" name="name" required placeholder="First Name"></div>
@@ -857,6 +861,28 @@ function getGuaranteeStatus($row) {
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <!-- No-guarantee details: shown only when Guarantee = No (issues #10, #12) -->
+                <div class="full-width ng-heading" data-ng>
+                    <h4><i class="bi bi-shield-x"></i> No-guarantee details</h4>
+                    <p>Recorded for students without a guarantee. The exam and reason fields can be filled in later from Edit Contact.</p>
+                </div>
+                <div data-ng><label>Enrolled Date</label><input type="date" name="enrolled_date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required></div>
+                <div data-ng><label>Exam Passed Date</label><input type="date" name="exams_passed_date" max="<?= date('Y-m-d') ?>"></div>
+                <div data-ng><label>Payment Missed</label>
+                    <select name="payment_missed">
+                        <option value="0">No</option>
+                        <option value="1">Yes</option>
+                    </select>
+                </div>
+                <div data-ng><label>Failed Exam</label>
+                    <select name="failed_exam">
+                        <option value="0">No</option>
+                        <option value="1">Yes</option>
+                    </select>
+                </div>
+                <div class="full-width" data-ng><label>Other Reason</label><input type="text" name="guarantee_other_reason" maxlength="50" placeholder="Optional, up to 50 characters"></div>
+                <div class="full-width ng-duration" data-ng><label>Time Taken to Complete the Course</label><p data-ng-duration></p></div>
+
                 <div class="full-width"><label>Assigned User</label>
                     <select name="assigned_user" required>
                         <option value="">Select User</option>
@@ -868,7 +894,8 @@ function getGuaranteeStatus($row) {
                 <div><label>LinkedIn</label><input type="url" name="linkedin" placeholder="https://linkedin.com/in/username"></div>
                 <div><label>GitHub</label><input type="url" name="github" placeholder="https://github.com/username"></div>
                 <div><label>Portfolio</label><input type="url" name="portfolio" placeholder="https://yourwebsite.com"></div>
-                <input type="hidden" name="enrolled_date" value="<?= date('Y-m-d') ?>">
+                <!-- Used instead of the Enrolled Date field while it is hidden (Guarantee = Yes) -->
+                <input type="hidden" name="enrolled_date" value="<?= date('Y-m-d') ?>" data-ng-hidden-enrolled>
                 <input type="hidden" name="rr_received" value="0">
                 <input type="hidden" name="placed_transitioned" value="0">
             </div>
@@ -878,6 +905,7 @@ function getGuaranteeStatus($row) {
 </div>
 <?php endif; ?>
 
+<script src="../assets/js/no-guarantee.js?v=<?= filemtime(__DIR__ . '/../assets/js/no-guarantee.js') ?>"></script>
 <script>
 const csrfToken = <?= json_encode($csrfToken) ?>;
 const userProfileData = <?= json_encode($userData) ?>;

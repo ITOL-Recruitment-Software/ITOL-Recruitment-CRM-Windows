@@ -13,6 +13,7 @@ session_start();
 
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/no_guarantee.php';
 
 function sendJsonResponse(int $statusCode, array $data): void
 {
@@ -81,6 +82,7 @@ $portfolio    = trim((string)($_POST['portfolio']    ?? ''));
 
 // Flags – keep as integers 0/1
 $rr_received         = (($_POST['rr_received']         ?? '0') === '1') ? 1 : 0;
+// Guarantee is always stored as 1 (Yes) or 0 (No).
 $guaranteed          = (($_POST['guaranteed']          ?? '0') === '1' || ($_POST['guaranteed'] ?? '') === 'yes') ? 1 : 0;
 $certificate         = (($_POST['certificate']         ?? '0') === '1' || ($_POST['certificate'] ?? '') === 'yes') ? 1 : 0;
 
@@ -116,6 +118,15 @@ if ($end_date !== '' && !$validDate($end_date)) {
     sendJsonResponse(422, ['success' => false, 'message' => 'Invalid deadline date.']);
 }
 
+// No-guarantee details (issues #10–#13): only for guarantee = No.
+// Guaranteed contacts get NULL in these columns.
+$noGuarantee = ng_values_from_input($guaranteed === 1, $enrolled_date, $_POST);
+if ($noGuarantee['error'] !== null) {
+    sendJsonResponse(422, ['success' => false, 'message' => $noGuarantee['error']]);
+}
+// Before the migration has run, contacts are saved exactly as before.
+$saveNoGuarantee = ng_columns_ready($conn);
+
 // Convert empty dates to real SQL NULL
 $start_date = $start_date === '' ? null : $start_date;
 $end_date   = $end_date   === '' ? null : $end_date;
@@ -128,16 +139,21 @@ $sql = "
         rr_received, package, assigned_user,
         placed_transitioned, guaranteed, course, certificate,
         linkedin, github, portfolio,
-        active
+        active%s
     ) VALUES (
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?,
-        1
+        1%s
     )
 ";
+$sql = $saveNoGuarantee
+    ? sprintf($sql,
+        ', ' . implode(', ', [NG_COL_EXAM_PASSED, NG_COL_PAY_MISSED, NG_COL_FAILED_EXAM, NG_COL_OTHER_REASON]),
+        ', ?, ?, ?, ?')
+    : sprintf($sql, '', '');
 
 try {
     $stmt = $conn->prepare($sql);
@@ -161,10 +177,9 @@ try {
     // sss      = linkedin, github, portfolio
     $types = 'sssssssssisssisssss';
 
-    // bind_param does NOT accept null directly for dates in older MySQLi.
-    // We use a reference trick so real NULL is sent.
-    $stmt->bind_param(
-        $types,
+    // mysqli sends a PHP null as SQL NULL, so empty dates and the
+    // no-guarantee columns of guaranteed contacts are stored as NULL.
+    $params = [
         $profile_id,
         $name,
         $surname,
@@ -183,15 +198,15 @@ try {
         $certificate,
         $linkedin,
         $github,
-        $portfolio
-    );
-
-    // Force real NULL for empty dates (critical fix)
-    if ($start_date === null) {
-        $stmt->send_long_data(7, null); // 0-based index of start_date
+        $portfolio,
+    ];
+    if ($saveNoGuarantee) {
+        // s = Exams_Passed_Date, i = Payment_Missed, i = Faild_Exam, s = Guarantee_Other_Reason
+        $types .= 'siis';
+        $ng = $noGuarantee['values'];
+        array_push($params, $ng[NG_COL_EXAM_PASSED], $ng[NG_COL_PAY_MISSED], $ng[NG_COL_FAILED_EXAM], $ng[NG_COL_OTHER_REASON]);
     }
-    // Better reliable way for NULL:
-    // We re-bind with a temporary variable that is truly null.
+    $stmt->bind_param($types, ...$params);
 
     if (!$stmt->execute()) {
         error_log('Save contact execute failed: ' . $stmt->error);
