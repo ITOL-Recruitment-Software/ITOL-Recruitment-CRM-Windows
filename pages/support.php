@@ -96,7 +96,7 @@ $profile_pic = !empty($userData['profile_pic']) ? (string) $userData['profile_pi
 $homeLink    = 'Boss_dashboard.php';
 
 // Tickets
-$ready   = crm_table_exists($conn, 'support_tickets') && crm_table_exists($conn, 'support_ticket_replies');
+$ready   = support_schema_ready($conn);
 $initial = ['tickets' => [], 'counts' => []];
 $loadError = false;
 if ($ready) {
@@ -257,7 +257,7 @@ foreach ($nav as [$href, $icon, $label]):
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
             <div>
                 <strong><?= $e(SUPPORT_NOT_SET_UP) ?></strong>
-                <p>The update is <code>database/migrations/2026_12_22_departments_support_audit.sql</code>. Until then tickets can't be sent or saved.</p>
+                <p>Run <code>database/migrations/2026_12_22_departments_support_audit.sql</code>, then <code>database/migrations/2026_12_23_upgrade_old_support_tickets.sql</code>. Until then tickets can't be sent or saved.</p>
             </div>
         </div>
     <?php elseif ($loadError): ?>

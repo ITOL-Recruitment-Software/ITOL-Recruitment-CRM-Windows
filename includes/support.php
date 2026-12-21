@@ -221,7 +221,26 @@ if (!function_exists('support_categories')) {
         return ['status' => $status, 'category' => $category, 'q' => $q];
     }
 
-    /* ── Database helpers (need the tables; see crm_table_exists) ── */
+    /* ── Database helpers (need the tables; see support_schema_ready) ── */
+
+    /**
+     * True when both tables exist with every column the page uses. An older
+     * Contact Support form created a smaller support_tickets table; until
+     * database/migrations/2026_12_23_upgrade_old_support_tickets.sql runs on
+     * it, the page shows "not set up" instead of failing.
+     */
+    function support_schema_ready(mysqli $conn): bool
+    {
+        if (!crm_table_exists($conn, 'support_tickets') || !crm_table_exists($conn, 'support_ticket_replies')) {
+            return false;
+        }
+        foreach (['id', 'username', 'subject', 'category', 'priority', 'message', 'status', 'page_url', 'created_at', 'updated_at'] as $col) {
+            if (!crm_column_exists($conn, 'support_tickets', $col)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /** One ticket row (with the owner's role), or null. */
     function support_fetch_ticket(mysqli $conn, int $id): ?array
