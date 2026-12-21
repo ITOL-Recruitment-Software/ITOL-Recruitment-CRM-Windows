@@ -82,6 +82,7 @@ This is the end of the rate limiting Hopefully it works :) and does not crash th
 
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/profile_modal.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 
 // AI insights run on the server (actions/ats_ai.php). The API key is never
@@ -148,6 +149,7 @@ $s->close();
         .profile-dropdown a:hover{background:rgba(0,178,169,.08)}
         .profile-menu-container{position:relative}
     </style>
+<?= crm_modal_assets() ?>
 </head>
 <body class="ats-page">
 <header class="top-nav">
@@ -167,17 +169,8 @@ $s->close();
             </div>
         </div>
     </div>
-    <div id="profilePopup" style="display:none;">
-        <h2>Edit Profile</h2>
-        <img id="profilePicPreview" src="" alt="" style="width:80px;height:80px;border-radius:50%;object-fit:cover;">
-        <input type="text" id="profilePicUrl" placeholder="Image URL">
-        <div class="input-row">
-            <input type="text" id="profileName" placeholder="Full Name">
-            <input type="email" id="profileEmail" placeholder="Email">
-        </div>
-        <button type="button" onclick="saveProfile()">Save Changes</button>
-    </div>
 </header>
+<?php render_profile_modal($userData ?? []); ?>
 
 <aside class="sidebar">
     <a href="Boss_dashboard.php" class="sidebar-item"><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
@@ -351,36 +344,6 @@ const CSRF_TOKEN = window.ATS_CONFIG.csrfToken;
 
 function toggleProfileMenu() {
     document.getElementById('profileDropdown').classList.toggle('show');
-}
-function openProfilePopup() {
-    document.getElementById('profileName').value = userProfileData.username || '';
-    document.getElementById('profileEmail').value = userProfileData.email || '';
-    document.getElementById('profilePicUrl').value = userProfileData.profile_pic || '';
-    document.getElementById('profilePicPreview').src = userProfileData.profile_pic || '../assets/img/ProfileLogo.jpg';
-    document.getElementById('profilePopup').style.display = 'block';
-    document.getElementById('profileDropdown').classList.remove('show');
-}
-function saveProfile() {
-    fetch('../actions/update_profile.php', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'X-CSRF-Token': CSRF_TOKEN },
-        body: new URLSearchParams({
-            name: document.getElementById('profileName').value,
-            email: document.getElementById('profileEmail').value,
-            pic: document.getElementById('profilePicUrl').value,
-            csrf_token: CSRF_TOKEN,
-        })
-    })
-    .then(r => r.json())
-    .then(d => {
-        if (d.success) {
-            document.getElementById('profilePopup').style.display = 'none';
-            location.reload();
-        } else {
-            alert('Error: ' + d.message);
-        }
-    });
 }
 window.addEventListener('click', e => {
     if (!e.target.matches('.nav-profile-pic')) {

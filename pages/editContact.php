@@ -7,6 +7,7 @@ error_reporting(E_ALL);
 session_start();
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/profile_modal.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 
@@ -349,6 +350,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
     .contact-chip-info h2 { margin: 0; font-size: 1.25rem; font-weight: 800; color: #222; }
     .contact-chip-info p  { margin: 2px 0 0; font-size: .8rem; color: #999; }
     </style>
+<?= crm_modal_assets() ?>
 </head>
 <body>
 
@@ -367,20 +369,8 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
             </div>
         </div>
     </div>
-    <div id="profilePopup" style="display:none;">
-        <h2>Edit Profile</h2>
-        <div style="text-align:center;margin-bottom:15px;">
-            <img id="profilePicPreview" src="" alt="Profile Picture"
-                 style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--color-vibrant-teal);">
-        </div>
-        <input type="text" id="profilePicUrl" placeholder="Image URL">
-        <div class="input-row">
-            <input type="text"  id="profileName"  placeholder="Full Name">
-            <input type="email" id="profileEmail" placeholder="Email">
-        </div>
-        <button onclick="saveProfile()">Save Changes</button>
-    </div>
 </header>
+<?php render_profile_modal($userData ?? []); ?>
 
 <!-- ════ SIDEBAR ════ -->
 <aside class="sidebar">
@@ -662,29 +652,6 @@ const csrfToken       = <?= json_encode($csrfToken) ?>;
 
 // ── Profile dropdown ──────────────────────────────────────
 function toggleProfileMenu() { document.getElementById('profileDropdown').classList.toggle('show'); }
-function openProfilePopup() {
-    document.getElementById('profileName').value     = userProfileData.username    || '';
-    document.getElementById('profileEmail').value    = userProfileData.email       || '';
-    document.getElementById('profilePicUrl').value   = userProfileData.profile_pic || '';
-    document.getElementById('profilePicPreview').src = userProfileData.profile_pic || '../assets/img/ProfileLogo.jpg';
-    document.getElementById('profilePopup').style.display = 'block';
-    document.getElementById('profileDropdown').classList.remove('show');
-}
-function saveProfile() {
-    fetch('../actions/update_profile.php', {
-        method: 'POST', credentials: 'include',
-        headers: { 'X-CSRF-Token': csrfToken },
-        body: new URLSearchParams({
-            name      : document.getElementById('profileName').value,
-            email     : document.getElementById('profileEmail').value,
-            pic       : document.getElementById('profilePicUrl').value,
-            csrf_token: csrfToken,
-        })
-    }).then(r => r.json()).then(d => {
-        if (d.success) { document.getElementById('profilePopup').style.display = 'none'; location.reload(); }
-        else alert('Error: ' + d.message);
-    });
-}
 window.onclick = e => {
     if (!e.target.matches('.nav-profile-pic'))
         document.getElementById('profileDropdown').classList.remove('show');

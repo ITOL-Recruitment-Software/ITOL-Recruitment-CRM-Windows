@@ -22,6 +22,7 @@ $_SESSION['LAST_ACTIVITY'] = time();
 
 $username = $_SESSION['username'];
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/profile_modal.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/abort.php';
 
@@ -398,6 +399,7 @@ function ios_toggle(string $name, string $label, bool $on): void
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= @filemtime(__DIR__ . '/../assets/css/dashboard.css') ?: time() ?>">
     <link rel="stylesheet" href="../assets/css/settings.css?v=<?= @filemtime(__DIR__ . '/../assets/css/settings.css') ?: time() ?>">
+<?= crm_modal_assets() ?>
 </head>
 <body>
 
@@ -421,6 +423,7 @@ function ios_toggle(string $name, string $label, bool $on): void
         </div>
     </div>
 </header>
+<?php render_profile_modal($userData ?? []); ?>
 
 <aside class="sidebar">
 <?php
@@ -795,7 +798,6 @@ foreach ($nav as [$href, $icon, $label]):
     var d = document.getElementById('profileDropdown');
     if (d) d.classList.toggle('show');
   };
-  window.openProfilePopup = function () {};
   document.addEventListener('click', function (e) {
     if (!e.target.closest('.profile-menu-container')) {
       var d = document.getElementById('profileDropdown');
