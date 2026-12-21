@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/profile_modal.php';
 
 $timeout = 7200; // Based in Seconds 7200 / 2 hours
 
@@ -327,6 +328,7 @@ $pipeline = getWorkflowPipelineTotals($conn, $targetUser);
         }
 
 </style>
+<?= crm_modal_assets() ?>
 </head>
 <body>
 
@@ -354,24 +356,8 @@ $pipeline = getWorkflowPipelineTotals($conn, $targetUser);
         </div>
     </div>
     
-    <div id="profilePopup" style="display:none;">
-        <h2>Edit Profile</h2>
-        
-        <div style="text-align: center; margin-bottom: 15px;">
-            <img id="profilePicPreview" src="" alt="Profile Picture" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-vibrant-teal);">
-        </div>
-        
-        <input type="text" id="profilePicUrl" placeholder="Image URL">
-        
-        <!-- Horizontal container -->
-        <div class="input-row">
-            <input type="text" id="profileName" placeholder="Full Name">
-            <input type="email" id="profileEmail" placeholder="Email">
-        </div>
-        
-        <button onclick="saveProfile()">Save Changes</button>
-    </div>
 </header>
+<?php render_profile_modal($userData ?? []); ?>
 <aside class="sidebar">
     <!-- Dashboard -->
     <a href="Boss_dashboard.php" class="<?php echo basename($_SERVER['PHP_SELF'])=='Boss_dashboard.php'?'active':''; ?> sidebar-item">
@@ -494,62 +480,6 @@ function toggleProfileMenu() {
     document.getElementById('profileDropdown').classList.toggle('show');
 }
 
-// Open the popup and load current values
-function openProfilePopup() {
-
-    document.getElementById('profileName').value =
-        userProfileData.username || "";
-
-    document.getElementById('profileEmail').value =
-        userProfileData.email || "";
-        
-    document.getElementById('profilePassword').value =
-        userProfileData.password || "";
-
-    document.getElementById('profilePicUrl').value =
-        userProfileData.profile_pic || "";
-
-    document.getElementById('profilePicPreview').src =
-        userProfileData.profile_pic || "../assets/img/ProfileLogo.jpg";
-
-    document.getElementById('profilePopup').style.display = "block";
-    document.getElementById('profileDropdown').classList.remove("show");
-}
-function saveProfile() {
-    const formData = new FormData();
-    formData.append('name', document.getElementById('profileName').value);
-    formData.append('email', document.getElementById('profileEmail').value);
-    formData.append('pic', document.getElementById('profilePicUrl').value);
-    
-    fetch('../actions/update_profile.php', {
-        method: 'POST',
-        credentials: 'include',
-        body: new URLSearchParams(formData)
-    })
-    .then(async res => {
-        console.log("Status:", res.status);
-        console.log("Content-Type:", res.headers.get("content-type"));
-    
-        const text = await res.text();
-        console.log("Response:", text);
-    
-        return text;
-    })
-    .then(text => {
-        const data = JSON.parse(text);
-        console.log(data);
-    
-        if (data.success) {
-            // Close popup (optional)
-            document.getElementById('profilePopup').style.display = "none";
-    
-            // Refresh page after saving
-            location.reload();
-        } else {
-            alert("Error: " + data.message);
-        }
-    }); 
-}
 
 // Close dropdowns/popups when clicking outside
 window.onclick = function(event) {

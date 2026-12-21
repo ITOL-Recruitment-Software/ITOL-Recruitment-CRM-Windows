@@ -2,6 +2,7 @@
 declare(strict_types=1);
 session_start();
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/profile_modal.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/uploads.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
@@ -428,6 +429,7 @@ usort($timeline, function ($a, $b) {
             background: linear-gradient(135deg, rgba(26,127,90,0.06), rgba(37,176,125,0.08));
         }
     </style>
+<?= crm_modal_assets() ?>
 </head>
 <body style="scrollbar-width: none; -ms-overflow-style: none;">
 
@@ -452,20 +454,8 @@ usort($timeline, function ($a, $b) {
             </div>
         </div>
     </div>
-    <div id="profilePopup" style="display:none;">
-        <h2>Edit Profile</h2>
-        <div style="text-align:center;margin-bottom:15px;">
-            <img id="profilePicPreview" src="" alt="Profile Picture"
-                 style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid var(--color-vibrant-teal);">
-        </div>
-        <input type="text"  id="profilePicUrl"  placeholder="Image URL">
-        <div class="input-row">
-            <input type="text"  id="profileName"  placeholder="Full Name">
-            <input type="email" id="profileEmail" placeholder="Email">
-        </div>
-        <button onclick="saveProfile()">Save Changes</button>
-    </div>
 </header>
+<?php render_profile_modal($userData ?? []); ?>
 
 <?php if ($isPlaced): ?>
 <div id="placedBanner" style="
@@ -908,7 +898,7 @@ usort($timeline, function ($a, $b) {
                             <li style="color:#888;">No files uploaded.</li>
                         <?php endif; ?>
                     </ul>
-                    <button class="btn glass-btn" onclick="document.getElementById('fileModal').style.display='block'">
+                    <button class="btn glass-btn" onclick="CrmModal.open('fileModal')">
                         <i class="bi bi-upload"></i> Upload File
                     </button>
                 </div>
@@ -1032,51 +1022,91 @@ usort($timeline, function ($a, $b) {
     </div>
 </main>
 
-<!-- Social Modal -->
-<div id="socialModal" class="social-modal-overlay" style="display:none;">
-    <div class="glass-card" style="width:400px;margin:100px auto;padding:25px;border-radius:24px;position:relative;">
-        <h3 style="margin-bottom:20px;">Edit Social Links</h3>
-        <input type="hidden" id="socialContactId" value="<?php echo $id; ?>">
-        <div class="form-group" style="margin-bottom:15px;">
-            <label style="color:#666;font-size:.75rem;">LinkedIn URL</label>
-            <input type="text" id="editLinkedin" class="social-modal-input" value="<?php echo htmlspecialchars($contact['linkedin'] ?? ''); ?>">
+<!-- Popups: shared .crm-modal style (assets/css/crm-modal.css), always centred over a dimmed page -->
+<div id="socialModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="socialModalTitle">
+    <form class="crm-modal__dialog" id="socialForm" novalidate>
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="socialModalTitle">Social links</h2>
+                <p class="crm-modal__subtitle">Links shown on <?php echo htmlspecialchars(trim(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? ''))); ?>'s profile.</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
-        <div class="form-group" style="margin-bottom:15px;">
-            <label style="color:#666;font-size:.75rem;">GitHub URL</label>
-            <input type="text" id="editGithub" class="social-modal-input" value="<?php echo htmlspecialchars($contact['github'] ?? ''); ?>">
+        <div class="crm-modal__body">
+            <input type="hidden" id="socialContactId" value="<?php echo (int) $id; ?>">
+            <p class="crm-modal__error" id="socialError" role="alert" hidden></p>
+            <div class="crm-field">
+                <label for="editLinkedin"><i class="bi bi-linkedin"></i> LinkedIn</label>
+                <input type="url" id="editLinkedin" placeholder="https://www.linkedin.com/in/…" value="<?php echo htmlspecialchars($contact['linkedin'] ?? ''); ?>">
+            </div>
+            <div class="crm-field">
+                <label for="editGithub"><i class="bi bi-github"></i> GitHub</label>
+                <input type="url" id="editGithub" placeholder="https://github.com/…" value="<?php echo htmlspecialchars($contact['github'] ?? ''); ?>">
+            </div>
+            <div class="crm-field">
+                <label for="editPortfolio"><i class="bi bi-globe"></i> Portfolio</label>
+                <input type="url" id="editPortfolio" placeholder="https://…" value="<?php echo htmlspecialchars($contact['portfolio'] ?? ''); ?>">
+            </div>
         </div>
-        <div class="form-group" style="margin-bottom:25px;">
-            <label style="color:#666;font-size:.75rem;">Portfolio URL</label>
-            <input type="text" id="editPortfolio" class="social-modal-input" value="<?php echo htmlspecialchars($contact['portfolio'] ?? ''); ?>">
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="crm-btn crm-btn--primary">Save links</button>
         </div>
-        <div style="display:flex;gap:10px;">
-            <button onclick="saveSocials()" class="btn" style="background:var(--color-vibrant-teal);color:#fff;padding:10px 20px;border-radius:12px;border:none;cursor:pointer;flex:1;">Save Changes</button>
-            <button onclick="document.getElementById('socialModal').style.display='none'" class="btn" style="background:rgba(0,0,0,.05);color:#333;padding:10px 20px;border-radius:12px;border:none;cursor:pointer;">Cancel</button>
-        </div>
-    </div>
+    </form>
 </div>
 
-<!-- Note modal -->
-<div id="noteModal" class="modal" style="display:none;">
-    <div class="glass-card">
-        <span class="close-modal" onclick="document.getElementById('noteModal').style.display='none'">&times;</span>
-        <h3>Add New Note</h3>
-        <input type="hidden" id="currentContactId" value="<?= $contact['id'] ?>">
-        <input type="text" id="noteTitle" placeholder="Title (optional)" style="width:100%;margin-bottom:10px;padding:8px 12px;border-radius:8px;border:1px solid rgba(0,0,0,.15);font-family:inherit;font-size:.95rem;box-sizing:border-box;">
-        <textarea id="newNote" rows="4" placeholder="Write your note here..."></textarea>
-        <button class="edit-btn" onclick="saveNote()">Save Note</button>
-    </div>
+<div id="noteModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="noteModalTitle" style="--crm-modal-width:560px;">
+    <form class="crm-modal__dialog" id="noteForm" novalidate>
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="noteModalTitle">Add a note</h2>
+                <p class="crm-modal__subtitle">Saved to this contact's notes under your name.</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <input type="hidden" id="currentContactId" value="<?= (int) $contact['id'] ?>">
+            <p class="crm-modal__error" id="noteError" role="alert" hidden></p>
+            <div class="crm-field">
+                <label for="noteTitle">Title <span class="crm-field__hint">(optional)</span></label>
+                <input type="text" id="noteTitle" placeholder="e.g. Follow-up call" maxlength="255">
+            </div>
+            <div class="crm-field">
+                <label for="newNote">Note</label>
+                <textarea id="newNote" rows="6" placeholder="Write your note here…"></textarea>
+            </div>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="crm-btn crm-btn--primary">Save note</button>
+        </div>
+    </form>
 </div>
 
-<!-- File upload modal -->
-<div id="fileModal" class="modal" style="display:none;">
-    <div class="glass-card">
-        <span class="close-modal" onclick="document.getElementById('fileModal').style.display='none'">&times;</span>
-        <h3>Upload File</h3>
-        <input type="hidden" id="fileContactId" value="<?= $contact['id'] ?>">
-        <input type="file" id="fileInput">
-        <button class="edit-btn" onclick="uploadFile()">Upload</button>
-    </div>
+<div id="fileModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="fileModalTitle">
+    <form class="crm-modal__dialog" id="fileForm" novalidate>
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="fileModalTitle">Upload a file</h2>
+                <p class="crm-modal__subtitle">Attach a CV, certificate or other document to this contact.</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <input type="hidden" id="fileContactId" value="<?= (int) $contact['id'] ?>">
+            <p class="crm-modal__error" id="fileError" role="alert" hidden></p>
+            <label class="crm-file-drop" for="fileInput">
+                <i class="bi bi-cloud-arrow-up"></i>
+                <strong id="fileChosenName">Choose a file</strong>
+                <span>Click to browse your computer</span>
+                <input type="file" id="fileInput">
+            </label>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="crm-btn crm-btn--primary">Upload</button>
+        </div>
+    </form>
 </div>
 
 <script>
@@ -1136,34 +1166,8 @@ document.getElementById('profilePicTrigger').addEventListener('click', function 
 document.addEventListener('click', function (e) {
     const dropdown = document.getElementById('profileDropdown');
     if (dropdown && !e.target.closest('.profile-menu-container')) dropdown.classList.remove('show');
-    ['profilePopup', 'noteModal', 'fileModal'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el && e.target === el) el.style.display = 'none';
-    });
 });
 
-function openProfilePopup() {
-    document.getElementById('profileName').value     = USER_DATA.username    || '';
-    document.getElementById('profileEmail').value    = USER_DATA.email       || '';
-    document.getElementById('profilePicUrl').value   = USER_DATA.profile_pic || '';
-    document.getElementById('profilePicPreview').src = USER_DATA.profile_pic || '../assets/img/ProfileLogo.jpg';
-    document.getElementById('profilePopup').style.display = 'block';
-    document.getElementById('profileDropdown').classList.remove('show');
-}
-function saveProfile() {
-    const params = new URLSearchParams({
-        name: document.getElementById('profileName').value,
-        email: document.getElementById('profileEmail').value,
-        pic: document.getElementById('profilePicUrl').value,
-        csrf_token: CSRF_TOKEN,
-    });
-    fetch('../actions/update_profile.php', { method: 'POST', body: params })
-        .then(r => r.json())
-        .then(data => {
-            if (data.success) { document.getElementById('profilePopup').style.display = 'none'; location.reload(); }
-            else alert('Error: ' + data.message);
-        });
-}
 
 function toggleNotice(id, noticeColumn, currentStatus) {
     const newStatus = currentStatus ? 0 : 1;
@@ -1185,32 +1189,78 @@ function toggleNotice(id, noticeColumn, currentStatus) {
     });
 }
 
-function openSocialModal() {
-    document.getElementById('socialModal').style.display = 'block';
+function showModalError(id, message) {
+    const el = document.getElementById(id);
+    el.textContent = message;
+    el.hidden = !message;
 }
+function setBusy(form, busy, label) {
+    const btn = form.querySelector('button[type=submit]');
+    if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+    btn.disabled = busy;
+    btn.textContent = busy ? label : btn.dataset.label;
+}
+
+function openSocialModal() {
+    showModalError('socialError', '');
+    CrmModal.open('socialModal');
+}
+document.getElementById('socialForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    saveSocials();
+});
 function saveSocials() {
+    const form = document.getElementById('socialForm');
+    const fields = ['editLinkedin', 'editGithub', 'editPortfolio'].map(id => document.getElementById(id));
+    const bad = fields.find(f => f.value.trim() && !f.checkValidity());
+    if (bad) {
+        showModalError('socialError', 'Links must be full web addresses, starting with https://');
+        bad.focus();
+        return;
+    }
+    const [linkedin, github, portfolio] = fields.map(f => f.value.trim());
     const id = document.getElementById('socialContactId').value;
-    const linkedin = document.getElementById('editLinkedin').value;
-    const github = document.getElementById('editGithub').value;
-    const portfolio = document.getElementById('editPortfolio').value;
+    showModalError('socialError', '');
+    setBusy(form, true, 'Saving…');
     fetch('../actions/update_socials.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
         body: `id=${id}&linkedin=${encodeURIComponent(linkedin)}&github=${encodeURIComponent(github)}&portfolio=${encodeURIComponent(portfolio)}`
     })
     .then(r => r.json())
-    .then(data => { if (data.success) location.reload(); else alert('Error updating social links.'); });
+    .then(data => {
+        if (data.success) { location.reload(); return; }
+        showModalError('socialError', 'The links could not be saved. Please try again.');
+        setBusy(form, false);
+    })
+    .catch(() => {
+        showModalError('socialError', 'Could not reach the server. Please try again.');
+        setBusy(form, false);
+    });
 }
 
 function openForm(type) {
-    if (type === 'note') document.getElementById('noteModal').style.display = 'block';
+    if (type !== 'note') return;
+    showModalError('noteError', '');
+    CrmModal.open('noteModal');
 }
+document.getElementById('noteForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    saveNote();
+});
 
 async function saveNote() {
     const contactId = document.getElementById('currentContactId').value;
     const noteText  = document.getElementById('newNote').value.trim();
     const noteTitle = document.getElementById('noteTitle').value.trim();
-    if (!noteText) { alert('Please enter a note before saving.'); return; }
+    const form = document.getElementById('noteForm');
+    if (!noteText) {
+        showModalError('noteError', 'Please write a note before saving.');
+        document.getElementById('newNote').focus();
+        return;
+    }
+    showModalError('noteError', '');
+    setBusy(form, true, 'Saving…');
     try {
         const response = await fetch('../actions/update_note.php', {
             method: 'POST',
@@ -1219,15 +1269,15 @@ async function saveNote() {
         });
         const data = JSON.parse(await response.text());
         if (data.success) {
-            document.getElementById('noteModal').style.display = 'none';
-            document.getElementById('newNote').value = '';
-            document.getElementById('noteTitle').value = '';
             location.reload();
-        } else alert('Error saving note: ' + (data.error || 'Unknown error'));
+            return;
+        }
+        showModalError('noteError', 'The note could not be saved: ' + (data.error || 'unknown error'));
     } catch (e) {
         console.error(e);
-        alert('Could not save the note.');
+        showModalError('noteError', 'Could not save the note. Please try again.');
     }
+    setBusy(form, false);
 }
 
 async function deleteNote(noteId) {
@@ -1267,7 +1317,13 @@ async function deleteFile(fileId, fileName) {
 async function uploadFile() {
     const contactId = document.getElementById('fileContactId').value;
     const fileInput = document.getElementById('fileInput');
-    if (fileInput.files.length === 0) { alert('Please select a file first.'); return; }
+    const form = document.getElementById('fileForm');
+    if (fileInput.files.length === 0) {
+        showModalError('fileError', 'Please choose a file first.');
+        return;
+    }
+    showModalError('fileError', '');
+    setBusy(form, true, 'Uploading…');
     const formData = new FormData();
     formData.append('contact_id', contactId);
     formData.append('file', fileInput.files[0]);
@@ -1275,13 +1331,22 @@ async function uploadFile() {
     try {
         const response = await fetch('../actions/add_file.php', { method: 'POST', body: formData });
         const data = JSON.parse(await response.text());
-        if (data.success) { alert('File uploaded successfully!'); location.reload(); }
-        else alert('Upload error: ' + (data.error || 'Unknown server error'));
+        if (data.success) { location.reload(); return; }
+        showModalError('fileError', 'The file could not be uploaded: ' + (data.error || 'unknown server error'));
     } catch (err) {
         console.error(err);
-        alert('A system error occurred.');
+        showModalError('fileError', 'The file could not be uploaded. Please try again.');
     }
+    setBusy(form, false);
 }
+document.getElementById('fileForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    uploadFile();
+});
+document.getElementById('fileInput').addEventListener('change', function () {
+    document.getElementById('fileChosenName').textContent = this.files.length ? this.files[0].name : 'Choose a file';
+    showModalError('fileError', '');
+});
 
 async function toggleStep(contactId, stepName, currentStatus) {
     const newStatus = (currentStatus === 'complete') ? 'incomplete' : 'complete';
