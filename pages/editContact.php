@@ -8,6 +8,7 @@ session_start();
 
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/no_guarantee.php';
 
 // ── Auth ─────────────────────────────────────────────────
 if (!isset($_SESSION['username'])) { header("Location: Login.php"); exit(); }
@@ -143,23 +144,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($fields as $f) {
         $params[$f] = trim($_POST[$f] ?? '');
     }
+    // Guarantee is always stored as 1 (Yes) or 0 (No).
+    $params['guaranteed'] = $params['guaranteed'] === '1' ? '1' : '0';
 
+    // No-guarantee details (issues #10, #15). Switching to Guarantee = Yes
+    // clears them, so no stale details stay on the record.
+    $noGuarantee = ng_values_from_input($params['guaranteed'] === '1', $params['enrolled_date'], $_POST);
+    if ($noGuarantee['error'] !== null) {
+        $errorMsg = htmlspecialchars($noGuarantee['error']);
+        // Show what was typed rather than the saved values.
+        $contact = array_merge($contact, $params, [
+            NG_COL_EXAM_PASSED  => $_POST['exams_passed_date'] ?? null,
+            NG_COL_PAY_MISSED   => $_POST['payment_missed'] ?? null,
+            NG_COL_FAILED_EXAM  => $_POST['failed_exam'] ?? null,
+            NG_COL_OTHER_REASON => $_POST['guarantee_other_reason'] ?? null,
+        ]);
+        goto render;
+    }
+    $saveNoGuarantee = ng_columns_ready($conn);
+
+    $ngSet = $saveNoGuarantee
+        ? ', ' . NG_COL_EXAM_PASSED . '=?, ' . NG_COL_PAY_MISSED . '=?, ' . NG_COL_FAILED_EXAM . '=?, ' . NG_COL_OTHER_REASON . '=?'
+        : '';
     $update = $conn->prepare("
         UPDATE contacts SET
             name=?, surname=?, profile_id=?, company=?, phone=?, email=?,
             enrolled_date=?, start_date=?, end_date=?, guaranteed=?,
             certificate=?, course=?, package=?, assigned_user=?,
-            linkedin=?, github=?, portfolio=?, address=?, job_title=?
+            linkedin=?, github=?, portfolio=?, address=?, job_title=?{$ngSet}
         WHERE id=?
     ");
-    $update->bind_param(
-        "sssssssssssssssssssi",
+    $types = "sssssssssssssssssss";
+    $values = [
         $params['name'], $params['surname'], $params['profile_id'], $params['company'],
         $params['phone'], $params['email'], $params['enrolled_date'], $params['start_date'],
         $params['end_date'], $params['guaranteed'], $params['certificate'], $params['course'],
         $params['package'], $params['assigned_user'], $params['linkedin'], $params['github'],
-        $params['portfolio'], $params['address'], $params['job_title'], $id
-    );
+        $params['portfolio'], $params['address'], $params['job_title'],
+    ];
+    if ($saveNoGuarantee) {
+        $ng = $noGuarantee['values'];
+        $types .= 'siis';
+        array_push($values, $ng[NG_COL_EXAM_PASSED], $ng[NG_COL_PAY_MISSED], $ng[NG_COL_FAILED_EXAM], $ng[NG_COL_OTHER_REASON]);
+    }
+    $types .= 'i';
+    $values[] = $id;
+    $update->bind_param($types, ...$values);
 
     if ($update->execute()) {
         header("Location: contact_preview.php?id=" . $id);
@@ -212,6 +242,9 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
         gap: 8px;
     }
     .edit-card h3 i { color: var(--color-vibrant-teal, #00b2a9); font-size: 1rem; }
+    .edit-card[hidden] { display: none; }
+    .ng-duration { margin: 0; padding: 10px 0; font-weight: 600; color: #0369a1; font-size: .88rem; }
+    .ng-note { margin: 14px 0 0; font-size: .78rem; color: #888; }
 
     /* ── Form grid ── */
     .fg { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
@@ -406,7 +439,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
     <div class="alert alert-error"><i class="bi bi-exclamation-triangle-fill"></i> <?= $errorMsg ?></div>
     <?php endif; ?>
 
-    <form method="POST" id="editForm">
+    <form method="POST" id="editForm" data-no-guarantee>
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
         <!-- ── Personal Information ── -->
@@ -541,6 +574,48 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
             </div>
         </div>
 
+        <!-- ── No-guarantee details (Guarantee = No only; issues #10, #15) ── -->
+        <?php
+        $ngExam   = (string) (ng_row_value($contact, NG_COL_EXAM_PASSED) ?? '');
+        $ngPay    = (string) (int) (ng_row_value($contact, NG_COL_PAY_MISSED) ?? 0);
+        $ngFailed = (string) (int) (ng_row_value($contact, NG_COL_FAILED_EXAM) ?? 0);
+        $ngReason = (string) (ng_row_value($contact, NG_COL_OTHER_REASON) ?? '');
+        ?>
+        <div class="edit-card" data-ng>
+            <h3><i class="bi bi-shield-x"></i> No-Guarantee Details</h3>
+            <div class="fg">
+                <div class="form-group">
+                    <label>Exam Passed Date</label>
+                    <input type="date" name="exams_passed_date" max="<?= date('Y-m-d') ?>"
+                           value="<?= htmlspecialchars(substr($ngExam, 0, 10)) ?>">
+                </div>
+                <div class="form-group">
+                    <label>Time Taken to Complete the Course</label>
+                    <p class="ng-duration" data-ng-duration></p>
+                </div>
+                <div class="form-group">
+                    <label>Payment Missed</label>
+                    <select name="payment_missed">
+                        <option value="0" <?= $ngPay === '0' ? 'selected' : '' ?>>No</option>
+                        <option value="1" <?= $ngPay === '1' ? 'selected' : '' ?>>Yes</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Failed Exam</label>
+                    <select name="failed_exam">
+                        <option value="0" <?= $ngFailed === '0' ? 'selected' : '' ?>>No</option>
+                        <option value="1" <?= $ngFailed === '1' ? 'selected' : '' ?>>Yes</option>
+                    </select>
+                </div>
+                <div class="form-group" style="grid-column:span 2;">
+                    <label>Other Reason</label>
+                    <input type="text" name="guarantee_other_reason" maxlength="50" placeholder="Optional, up to 50 characters"
+                           value="<?= htmlspecialchars($ngReason) ?>">
+                </div>
+            </div>
+            <p class="ng-note">Uses the Enrolled Date above. Changing Guarantee to Yes clears these details when you save.</p>
+        </div>
+
         <!-- ── Social Profiles ── -->
         <div class="edit-card">
             <h3><i class="bi bi-share"></i> Social Profiles</h3>
@@ -580,6 +655,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 </div><!-- /content-wrapper -->
 </main>
 
+<script src="../assets/js/no-guarantee.js?v=<?= filemtime(__DIR__ . '/../assets/js/no-guarantee.js') ?>"></script>
 <script>
 const userProfileData = <?= json_encode($userData) ?>;
 const csrfToken       = <?= json_encode($csrfToken) ?>;

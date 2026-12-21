@@ -4,6 +4,7 @@ session_start();
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/uploads.php';
+require_once __DIR__ . '/../includes/no_guarantee.php';
 
 $csrfToken = CsrfToken::generate();
 $timeout   = 7200;
@@ -245,6 +246,23 @@ if ($isGuaranteed) {
         $guaranteeClass = 'badge-info';
     }
 }
+
+// No-guarantee details (issues #10, #14, #15): shown for Guarantee = No.
+$ngExamPassed = ng_row_value($contact, NG_COL_EXAM_PASSED);
+$ngExamPassed = ($ngExamPassed === null || $ngExamPassed === '' || str_starts_with((string) $ngExamPassed, '0000')) ? null : substr((string) $ngExamPassed, 0, 10);
+$ngDuration   = ng_course_duration($contact['enrolled_date'] ?? null, $ngExamPassed);
+$ngFlag = static function ($value): string {
+    if ($value === null || $value === '') return 'Not recorded';
+    return ((int) $value === 1) ? 'Yes' : 'No';
+};
+$ngPaymentMissed = $ngFlag(ng_row_value($contact, NG_COL_PAY_MISSED));
+$ngFailedExam    = $ngFlag(ng_row_value($contact, NG_COL_FAILED_EXAM));
+$ngOtherReason   = trim((string) (ng_row_value($contact, NG_COL_OTHER_REASON) ?? ''));
+$ngFormatDate = static function (?string $date): string {
+    if ($date === null || $date === '' || str_starts_with($date, '0000')) return 'Not recorded';
+    $t = strtotime($date);
+    return $t ? date('d M Y', $t) : $date;
+};
 
 // Build simple activity timeline
 $timeline = [];
@@ -689,6 +707,55 @@ usort($timeline, function ($a, $b) {
                         </div>
                     </div>
                 </div>
+
+                <?php if (!$isGuaranteed): ?>
+                <!-- No-Guarantee Details -->
+                <div class="glass-card">
+                    <div class="section-title">
+                        <h3><i class="bi bi-shield-x"></i> No-Guarantee Details</h3>
+                        <?php if (strtolower($current_role) === 'boss'): ?>
+                            <a href="editContact.php?id=<?= (int) $contact['id'] ?>" class="btn glass-btn" style="padding:5px 10px;font-size:0.8em;text-decoration:none;">
+                                <i class="bi bi-pencil"></i> Edit
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Enrolled Date</label>
+                            <p><?= htmlspecialchars($ngFormatDate($contact['enrolled_date'] ?? null)) ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Exam Passed Date</label>
+                            <p><?= htmlspecialchars($ngFormatDate($ngExamPassed)) ?></p>
+                        </div>
+                        <div class="form-group" style="grid-column:span 2;">
+                            <label>Time Taken to Complete the Course</label>
+                            <p>
+                                <?php if ($ngDuration !== null): ?>
+                                    <span class="info-badge badge-info"><i class="bi bi-hourglass-split"></i> <?= htmlspecialchars($ngDuration['label']) ?></span>
+                                    <span style="color:#888;font-size:.8rem;margin-left:6px;"><?= (int) $ngDuration['days'] ?> day<?= $ngDuration['days'] === 1 ? '' : 's' ?></span>
+                                <?php elseif ($ngExamPassed === null): ?>
+                                    <span class="info-badge badge-neutral">Not completed yet</span>
+                                <?php else: ?>
+                                    <span class="info-badge badge-warning">Check the dates: the exam date is before the enrolled date</span>
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                        <div class="form-group">
+                            <label>Payment Missed</label>
+                            <p><?php if ($ngPaymentMissed === 'Yes'): ?><span class="info-badge badge-danger">Yes</span><?php else: ?><?= $ngPaymentMissed ?><?php endif; ?></p>
+                        </div>
+                        <div class="form-group">
+                            <label>Failed Exam</label>
+                            <p><?php if ($ngFailedExam === 'Yes'): ?><span class="info-badge badge-danger">Yes</span><?php else: ?><?= $ngFailedExam ?><?php endif; ?></p>
+                        </div>
+                        <div class="form-group" style="grid-column:span 2;">
+                            <label>Other Reason</label>
+                            <p><?= $ngOtherReason !== '' ? htmlspecialchars($ngOtherReason) : 'None given' ?></p>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
 
                 <?php if ($isPlaced): ?>
                 <!-- Placement Details -->
