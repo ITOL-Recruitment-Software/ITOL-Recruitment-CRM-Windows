@@ -1,0 +1,370 @@
+/* =====================================================
+   THEME — light/dark switch and dark mode overrides
+   The theme is set on <html data-theme="light|dark"> by includes/ui.php.
+   Page stylesheets are written for light mode; the rules below repaint the
+   shared surfaces (top bar, sidebar, cards, tables, forms) for dark mode.
+===================================================== */
+
+:root {
+    --crm-surface: #ffffff;
+    --crm-surface-2: #f8fafc;
+    --crm-border: rgba(15, 23, 42, 0.08);
+    --crm-text: #0f172a;
+    --crm-text-muted: #64748b;
+}
+
+/* ── The switch ──────────────────────────────────────── */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin: 0 4px 0 0;
+    padding: 0;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.7);
+    color: #334155;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle:hover {
+    background: rgba(0, 178, 169, 0.1);
+    color: #00807a;
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid #00b2a9;
+    outline-offset: 2px;
+}
+
+.theme-toggle--floating {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 4000;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+
+/* ── Icon sizing shared by every page ────────────────── */
+.sidebar-item .bi {
+    font-size: 1.2rem;
+}
+
+.profile-dropdown a .bi {
+    font-size: 1rem;
+    margin-right: 2px;
+}
+
+.dash-tab .bi,
+.settings-tab .bi,
+.contacts-tab .bi {
+    font-size: 1.05em;
+}
+
+/* =====================================================
+   DARK MODE — shared surfaces
+   Every page stylesheet is written for light mode. These rules repaint the
+   pieces the pages share. Page-specific dark rules live in each page's own
+   stylesheet (settings.css, reports.css, support.css, login.css).
+===================================================== */
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --crm-surface: #111827;
+    --crm-surface-2: #1f2937;
+    --crm-border: rgba(255, 255, 255, 0.08);
+    --crm-text: #f1f5f9;
+    --crm-text-muted: #94a3b8;
+    /* Variables the older stylesheets already use */
+    --color-deep-obsidian: #f1f5f9;
+    --color-muted: #94a3b8;
+    --color-border: rgba(255, 255, 255, 0.1);
+    --color-soft-lavender: rgba(17, 24, 39, 0.9);
+}
+
+html[data-theme="dark"] body {
+    background-color: #0b1120;
+    color: #e5e7eb;
+}
+
+/* Dim the photo wallpaper so cards stand out */
+html[data-theme="dark"] body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.6);
+    pointer-events: none;
+    z-index: -1;
+}
+
+/* ── Top bar, sidebar, menus ─────────────────────────── */
+html[data-theme="dark"] .top-nav {
+    background: rgba(17, 24, 39, 0.94);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* The logo is dark text; lighten it without losing the coloured "O" */
+html[data-theme="dark"] .top-nav .logo img,
+html[data-theme="dark"] .top-nav img[alt*="ITOL" i],
+html[data-theme="dark"] .top-nav img[src*="logo" i],
+html[data-theme="dark"] .bottom-left-logo img {
+    filter: invert(1) hue-rotate(180deg) brightness(1.15);
+}
+
+html[data-theme="dark"] .welcome-text,
+html[data-theme="dark"] .welcome-text strong { color: #e5e7eb; }
+
+html[data-theme="dark"] .sidebar {
+    background: rgba(17, 24, 39, 0.96) !important;
+    border-right-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .sidebar-item { color: #cbd5e1; }
+html[data-theme="dark"] .sidebar-item:hover { color: #ffffff; background: rgba(255, 255, 255, 0.06); }
+html[data-theme="dark"] .sidebar-item.active { color: #2dd4bf; background: rgba(0, 178, 169, 0.14); border-color: rgba(0, 178, 169, 0.3); }
+
+html[data-theme="dark"] .sidebar-support {
+    background: #1f2937;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .sidebar-support h6 { color: #f1f5f9; }
+html[data-theme="dark"] .sidebar-support p { color: #94a3b8; }
+html[data-theme="dark"] .support-btn { background: transparent; color: #5eead4; border-color: rgba(94, 234, 212, 0.4); }
+html[data-theme="dark"] .support-btn:hover { background: rgba(94, 234, 212, 0.1); }
+
+html[data-theme="dark"] .profile-dropdown {
+    background: #1f2937 !important;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] .profile-dropdown a { color: #e5e7eb; }
+html[data-theme="dark"] .profile-dropdown a:hover { background: rgba(255, 255, 255, 0.06); }
+html[data-theme="dark"] .nav-profile-pic { border-color: #1f2937; }
+html[data-theme="dark"] .menu-toggle { background: rgba(45, 212, 191, 0.12); color: #5eead4; }
+
+html[data-theme="dark"] .theme-toggle {
+    background: #1f2937;
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #fbbf24;
+}
+html[data-theme="dark"] .theme-toggle:hover { background: #374151; color: #fcd34d; }
+
+/* ── Cards and panels ────────────────────────────────── */
+html[data-theme="dark"] .glass-card,
+html[data-theme="dark"] .dash-panel,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .app-card,
+html[data-theme="dark"] .edit-card,
+html[data-theme="dark"] .filter-panel,
+html[data-theme="dark"] .error-container,
+html[data-theme="dark"] #popupWeekly,
+html[data-theme="dark"] .modal-content,
+html[data-theme="dark"] .glass-modal-content {
+    background: rgba(17, 24, 39, 0.94) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    color: #e5e7eb;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] :is(.glass-card, .dash-panel, .stat-card, .edit-card, .modal-content) :is(h1, h2, h3, h4, h5, h6) {
+    color: #f1f5f9;
+}
+
+/* Dashboard */
+html[data-theme="dark"] .dash-tabs {
+    background: rgba(17, 24, 39, 0.9) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .dash-tab { color: #cbd5e1; }
+html[data-theme="dark"] .dash-tab:hover { color: #ffffff; background: rgba(255, 255, 255, 0.06); }
+
+html[data-theme="dark"] .snap-card {
+    background: #111827 !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .snap-card .s-icon { background: color-mix(in srgb, var(--snap) 22%, transparent) !important; }
+html[data-theme="dark"] .snap-card :is(.s-num, .s-value, strong) { color: color-mix(in srgb, var(--snap) 60%, #fff); }
+html[data-theme="dark"] .snap-card :is(.s-label, span, small) { color: #94a3b8; }
+
+html[data-theme="dark"] .job-icon-card,
+html[data-theme="dark"] .strip-btn,
+html[data-theme="dark"] .resource-link,
+html[data-theme="dark"] .cal-nav-btn {
+    background: #1f2937 !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    color: #e5e7eb !important;
+}
+html[data-theme="dark"] .job-icon-card:hover,
+html[data-theme="dark"] .resource-link:hover { background: #273449 !important; border-color: rgba(45, 212, 191, 0.35) !important; }
+html[data-theme="dark"] .job-icon-card .job-name { color: #e5e7eb; }
+
+html[data-theme="dark"] .cal-day { color: #cbd5e1; }
+html[data-theme="dark"] .cal-day.other-month,
+html[data-theme="dark"] .cal-day.muted { color: #475569; }
+html[data-theme="dark"] .cal-day.holiday { background: rgba(251, 191, 36, 0.16) !important; color: #fde68a; }
+
+html[data-theme="dark"] .days-urgent { background: rgba(239, 68, 68, 0.16) !important; color: #fca5a5 !important; }
+html[data-theme="dark"] .days-warning { background: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; }
+
+html[data-theme="dark"] :is(.deadline-row, .note-item, .placed-item, .lb-row, .activity-list li, .stat-item) {
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #e5e7eb;
+}
+html[data-theme="dark"] .prog-bar-bg { background: rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] :is(.note-meta, .text-muted) { color: #94a3b8 !important; }
+
+/* ── Tables ──────────────────────────────────────────── */
+html[data-theme="dark"] .contacts-table {
+    background: transparent !important;
+    color: #e5e7eb;
+}
+html[data-theme="dark"] .contacts-table thead th,
+html[data-theme="dark"] .contacts-table th {
+    background: #1f2937 !important;
+    color: #94a3b8 !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .contacts-table td {
+    color: #e5e7eb;
+    border-color: rgba(255, 255, 255, 0.06) !important;
+}
+html[data-theme="dark"] .contacts-table tbody tr:hover td { background: rgba(255, 255, 255, 0.03); }
+
+/* Contacts rows are tinted by course; keep the hue, drop the brightness */
+html[data-theme="dark"] .course-ba          { background-color: rgba(239, 68, 68, 0.10) !important; }
+html[data-theme="dark"] .course-cipd        { background-color: rgba(236, 72, 153, 0.10) !important; }
+html[data-theme="dark"] .course-coding      { background-color: rgba(168, 85, 247, 0.10) !important; }
+html[data-theme="dark"] .course-css         { background-color: rgba(139, 92, 246, 0.10) !important; }
+html[data-theme="dark"] .course-cyber       { background-color: rgba(99, 102, 241, 0.10) !important; }
+html[data-theme="dark"] .course-data        { background-color: rgba(59, 130, 246, 0.10) !important; }
+html[data-theme="dark"] .course-dmi         { background-color: rgba(14, 165, 233, 0.10) !important; }
+html[data-theme="dark"] .course-it          { background-color: rgba(6, 182, 212, 0.10) !important; }
+html[data-theme="dark"] .course-ai          { background-color: rgba(20, 184, 166, 0.10) !important; }
+html[data-theme="dark"] .course-nebosh      { background-color: rgba(34, 197, 94, 0.10) !important; }
+html[data-theme="dark"] .course-pfq         { background-color: rgba(132, 204, 22, 0.10) !important; }
+html[data-theme="dark"] .course-pm          { background-color: rgba(190, 242, 100, 0.08) !important; }
+html[data-theme="dark"] .course-pm-workshop { background-color: rgba(250, 204, 21, 0.08) !important; }
+html[data-theme="dark"] .course-prince2     { background-color: rgba(245, 158, 11, 0.10) !important; }
+html[data-theme="dark"] .course-cysa        { background-color: rgba(249, 115, 22, 0.10) !important; }
+html[data-theme="dark"] .course-wsd         { background-color: rgba(244, 63, 94, 0.10) !important; }
+html[data-theme="dark"] .course-default     { background-color: transparent !important; }
+
+/* ── Forms ───────────────────────────────────────────── */
+html[data-theme="dark"] .main-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea),
+html[data-theme="dark"] .glass-input,
+html[data-theme="dark"] .social-modal-input,
+html[data-theme="dark"] .refund-select {
+    background: #0f172a !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .main-content :is(input, textarea)::placeholder { color: #64748b; }
+html[data-theme="dark"] .main-content :is(input, select, textarea):focus {
+    border-color: #2dd4bf !important;
+    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.18) !important;
+}
+html[data-theme="dark"] :is(.form-group, .filter-group) label { color: #94a3b8; }
+
+html[data-theme="dark"] :is(.export-btn, .filter-toggle-btn, .glass-btn, .edit-btn, .clear-filters-link) {
+    background: #1f2937 !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #e5e7eb !important;
+}
+html[data-theme="dark"] :is(.export-btn, .filter-toggle-btn, .glass-btn, .edit-btn):hover { background: #273449 !important; }
+html[data-theme="dark"] .filter-badge { background: rgba(45, 212, 191, 0.18) !important; color: #5eead4 !important; }
+
+/* Contacts tabs */
+html[data-theme="dark"] .contacts-tabs {
+    background: rgba(17, 24, 39, 0.9) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .contacts-tab { color: #cbd5e1; }
+html[data-theme="dark"] .contacts-tab.active { background: #1f2937 !important; color: #5eead4 !important; box-shadow: none; }
+
+/* Badges used across contacts and the preview */
+html[data-theme="dark"] .badge-warning { background: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; }
+html[data-theme="dark"] .badge-danger  { background: rgba(239, 68, 68, 0.16) !important; color: #fca5a5 !important; }
+html[data-theme="dark"] .badge-info    { background: rgba(14, 165, 233, 0.16) !important; color: #7dd3fc !important; }
+html[data-theme="dark"] .badge-neutral { background: rgba(148, 163, 184, 0.16) !important; color: #cbd5e1 !important; }
+html[data-theme="dark"] .badge-purple  { background: rgba(168, 85, 247, 0.16) !important; color: #d8b4fe !important; }
+html[data-theme="dark"] .badge-success { background: rgba(16, 185, 129, 0.16) !important; color: #6ee7b7 !important; }
+html[data-theme="dark"] .guarantee-eligible { background: rgba(16, 185, 129, 0.16) !important; color: #6ee7b7 !important; }
+html[data-theme="dark"] .guarantee-pending  { background: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; }
+html[data-theme="dark"] .guarantee-unknown  { background: rgba(148, 163, 184, 0.16) !important; color: #cbd5e1 !important; }
+html[data-theme="dark"] .ng-flag-yes        { background: rgba(244, 63, 94, 0.16) !important; color: #fda4af !important; }
+
+/* Contact preview timeline and workflow */
+html[data-theme="dark"] .timeline-icon.note  { background: rgba(245, 158, 11, 0.16) !important; }
+html[data-theme="dark"] .timeline-icon.email { background: rgba(59, 130, 246, 0.16) !important; }
+html[data-theme="dark"] .timeline-icon.link  { background: rgba(16, 185, 129, 0.16) !important; }
+html[data-theme="dark"] :is(.timeline-title, .section-title, .timeline-text) { color: #e5e7eb; }
+html[data-theme="dark"] .timeline-meta { color: #94a3b8; }
+html[data-theme="dark"] .progress-line { background: rgba(255, 255, 255, 0.1) !important; }
+html[data-theme="dark"] .status-in-progress { background: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; }
+html[data-theme="dark"] .toggle-wrapper { background: #1f2937 !important; border-color: rgba(255, 255, 255, 0.1) !important; }
+html[data-theme="dark"] .toggle-label { color: #e5e7eb; }
+html[data-theme="dark"] .alert-error { background: rgba(239, 68, 68, 0.12) !important; border-color: rgba(239, 68, 68, 0.3) !important; color: #fecaca !important; }
+
+/* ── ATS checker ─────────────────────────────────────── */
+html[data-theme="dark"] body.ats-page { background-color: #0b1120 !important; }
+html[data-theme="dark"] :is(.ats-card, .ats-hero, .ats-results, .ats-file, .ats-evidence, .ats-req, .ats-disclaimer) {
+    background: rgba(17, 24, 39, 0.94) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    color: #e5e7eb;
+}
+html[data-theme="dark"] :is(.ats-plan li, .ats-checks li, .ats-filter, .ats-stepper button, .ats-ring) {
+    background: #1f2937 !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    color: #e5e7eb;
+}
+html[data-theme="dark"] .ats-stepper button:disabled { background: #111827 !important; color: #64748b; }
+html[data-theme="dark"] .ats :is(input[type="text"], input[type="search"], textarea) {
+    background: #0f172a !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .ats :is(h1, h2, h3, h4, strong) { color: #f1f5f9; }
+
+/* ── Shared popups (crm-modal) ───────────────────────── */
+html[data-theme="dark"] .crm-modal__dialog {
+    background: #111827 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e5e7eb;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="dark"] .crm-modal__title { color: #f8fafc; }
+html[data-theme="dark"] :is(.crm-modal__subtitle, .crm-modal .crm-field label, .crm-field__hint) { color: #94a3b8; }
+html[data-theme="dark"] :is(.crm-modal__header, .crm-modal__footer) { border-color: rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] .crm-modal :is(.crm-field input, .crm-field textarea, .crm-select) {
+    background: #0f172a !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .crm-modal .crm-btn:not(.crm-btn--primary):not(.crm-btn--danger) {
+    background: #1f2937;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #e5e7eb;
+}
+html[data-theme="dark"] .crm-modal__close { color: #94a3b8; }
+html[data-theme="dark"] .crm-modal__close:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
+html[data-theme="dark"] .crm-file-drop { background: #0f172a !important; border-color: rgba(255, 255, 255, 0.15) !important; color: #cbd5e1; }
+html[data-theme="dark"] .crm-modal__error { background: rgba(239, 68, 68, 0.12); color: #fecaca; border-color: rgba(239, 68, 68, 0.3); }
+
+/* Error pages */
+html[data-theme="dark"] .error-card {
+    background: #111827;
+    color: #e5e7eb;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Read-only values on the contact preview and the Edit Contact header */
+html[data-theme="dark"] .glass-card .form-group p { color: #e5e7eb !important; }
+html[data-theme="dark"] .contact-chip-info h2,
+html[data-theme="dark"] .main-content > h1,
+html[data-theme="dark"] .page-header h1 { color: #f8fafc; }
+html[data-theme="dark"] .contact-chip-info p { color: #94a3b8; }

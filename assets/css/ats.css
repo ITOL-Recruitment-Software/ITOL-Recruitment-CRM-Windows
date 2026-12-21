@@ -68,7 +68,8 @@
 .ats-field { margin-bottom: 12px; }
 .ats-input-icon { position: relative; }
 .ats-input-icon .bi { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--ats-muted); }
-.ats-input-icon input { padding-left: 38px; }
+.ats-input-icon input,
+.ats-search .ats-input-icon input[type="search"] { padding-left: 38px; }
 
 /* Buttons */
 .ats-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border: 1px solid var(--ats-teal); border-radius: 999px; background: var(--ats-teal); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; transition: var(--transition); }
