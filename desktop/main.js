@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, Menu, Notification, dialog, ipcMain, shell, screen, session } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, Notification, dialog, ipcMain, shell, screen, session, protocol } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { DiagnosticLogger, sanitizeUrl } = require("./debug/logger.js");
@@ -8,6 +8,13 @@ const { APP_KEY_HEADER, PROTOCOL, loadAppKey, findProtocolLink, crmUrlFromProtoc
 const { createUpdater } = require("./updater.js");
 const { sanitizeNotification, createRateLimiter } = require("./notify.js");
 const { THEMES, getTheme, isThemeId, loadThemeId, saveThemeId, publicTheme } = require("./themes.js");
+const { loadSettings, saveSettings, withRecent } = require("./app-settings.js");
+const { registerScheme, ORIGIN: TOOLS_ORIGIN } = require("./tools/protocol.js");
+const { createTools } = require("./tools/tools.js");
+
+// The app's own tools (PDF / Word reader, Paint) load from itol-tools://; it
+// must be registered before the app is ready.
+registerScheme(protocol);
 
 const DEFAULT_CRM_URL = "https://crm.itonlinelearning.com";
 const APP_TITLE = "ITOL Recruitment CRM";
@@ -51,6 +58,9 @@ const CRM_URL = crmConfig.url;
 const crmOrigin = crmConfig.origin;
 const WINDOW_STATE_PATH = path.join(app.getPath("userData"), "window-state.json");
 const THEME_PATH = path.join(app.getPath("userData"), "window-theme.json");
+const SETTINGS_PATH = path.join(app.getPath("userData"), "app-settings.json");
+let appSettings = loadSettings(SETTINGS_PATH);
+let tools = null; // desktop/tools/tools.js
 
 // The window has its own title bar (desktop/titlebar.html, in the window's own
 // web contents) with the CRM shown underneath it in a separate view (crmView).
@@ -199,6 +209,133 @@ function saveWindowState() {
   }
 }
 
+/** Change the app settings (Settings menu) and save them. `fn` gets and returns a settings object. */
+function updateSettings(fn) {
+  const next = fn({ ...appSettings, recent: [...appSettings.recent] }) || appSettings;
+  const added = next.recentAdd;
+  delete next.recentAdd;
+  appSettings = saveSettings(SETTINGS_PATH, added ? withRecent(next, added) : next);
+  buildApplicationMenu();
+  return appSettings;
+}
+
+/** "Start with Windows" only means something in the installed Windows app. */
+function canStartWithWindows() {
+  return process.platform === "win32" && app.isPackaged;
+}
+
+function setStartWithWindows(on) {
+  updateSettings((s) => ({ ...s, startWithWindows: on }));
+  if (canStartWithWindows()) {
+    try {
+      app.setLoginItemSettings({ openAtLogin: on });
+    } catch (error) {
+      logger.event("warning", "app", `Couldn't change Start with Windows: ${error.message}`);
+    }
+  }
+  logger.event("info", "app", `Start with Windows: ${on ? "on" : "off"}`);
+}
+
+function zoomCrm(step) {
+  const wc = crmContents();
+  if (!wc) return;
+  if (step === 0) wc.setZoomLevel(0);
+  else wc.setZoomLevel(Math.max(-3, Math.min(4, wc.getZoomLevel() + step)));
+  buildApplicationMenu();
+}
+
+function zoomLabel() {
+  const wc = crmContents();
+  const pct = wc ? Math.round(Math.pow(1.2, wc.getZoomLevel()) * 100) : 100;
+  return `Page zoom: ${pct}%`;
+}
+
+/** Title bar "Documents" menu. */
+function documentsMenuItems() {
+  const recent = appSettings.recent.map((p) => ({ label: path.basename(p), sublabel: path.dirname(p), click: () => tools?.openDocument(p) }));
+  return [
+    { label: "Open PDF or Word document…", accelerator: "CmdOrCtrl+O", click: () => tools?.pickDocument() },
+    { type: "separator" },
+    { label: "Recent documents", enabled: recent.length > 0, submenu: recent.length ? recent : [{ label: "None yet", enabled: false }] },
+    { label: "Clear recent documents", enabled: recent.length > 0, click: () => updateSettings((s) => ({ ...s, recent: [] })) },
+  ];
+}
+
+/** Title bar "Paint" menu. */
+function paintMenuItems() {
+  return [
+    { label: "New drawing", accelerator: "CmdOrCtrl+Shift+N", click: () => tools?.openPaint() },
+    { label: "Draw on this page", accelerator: "CmdOrCtrl+Shift+D", click: () => tools?.paintCurrentPage() },
+    { label: "Open a picture to draw on…", click: () => tools?.pickImageForPaint() },
+  ];
+}
+
+/** Title bar "Settings" menu. */
+function settingsMenuItems() {
+  return [
+    { label: "Window theme", submenu: themeMenuItems() },
+    {
+      label: zoomLabel(),
+      submenu: [
+        { label: "Zoom in", click: () => zoomCrm(0.5) },
+        { label: "Zoom out", click: () => zoomCrm(-0.5) },
+        { label: "Actual size", click: () => zoomCrm(0) },
+      ],
+    },
+    { type: "separator" },
+    {
+      label: "Start with Windows",
+      type: "checkbox",
+      checked: appSettings.startWithWindows,
+      enabled: canStartWithWindows(),
+      sublabel: canStartWithWindows() ? undefined : "In the installed app only",
+      click: (item) => setStartWithWindows(item.checked),
+    },
+    {
+      label: "Desktop notifications",
+      type: "checkbox",
+      checked: appSettings.notifications,
+      click: (item) => updateSettings((s) => ({ ...s, notifications: item.checked })),
+    },
+    {
+      label: "Open PDF and Word files from the CRM in the app",
+      type: "checkbox",
+      checked: appSettings.openFilesInApp,
+      click: (item) => updateSettings((s) => ({ ...s, openFilesInApp: item.checked })),
+    },
+    { type: "separator" },
+    { label: "Check for updates…", click: () => updater?.check({ manual: true }) },
+    {
+      label: "About ITOL Recruitment CRM",
+      click: () => showMessage({
+        type: "info",
+        title: "About ITOL Recruitment CRM",
+        message: APP_TITLE,
+        icon: APP_ICON,
+        detail: `Windows desktop application\nVersion ${app.getVersion()}\n\nThe CRM runs securely on the ITOL server.`
+      })
+    },
+  ];
+}
+
+/** PDF / Word reader and Paint (desktop/tools/). */
+function setupTools() {
+  tools = createTools({
+    logger,
+    getTheme: () => publicTheme(getTheme(themeId)),
+    getSettings: () => appSettings,
+    updateSettings,
+    openExternalSafely,
+    appIcon: APP_ICON,
+    getCrmContents: crmContents,
+    getMainWindow: () => mainWindow,
+    isCrmUrl,
+  });
+  tools.registerProtocol();
+  tools.setupIpc();
+  session.defaultSession.on("will-download", (_event, item) => tools.onDownload(item));
+}
+
 function buildApplicationMenu() {
   const viewMenu = [
     {
@@ -241,6 +378,10 @@ function buildApplicationMenu() {
       ]
     },
     { label: "View", submenu: viewMenu },
+    // Shown as buttons in the title bar, next to Reload.
+    { label: "Documents", submenu: documentsMenuItems() },
+    { label: "Paint", submenu: paintMenuItems() },
+    { label: "Settings", submenu: settingsMenuItems() },
     {
       label: "Window",
       submenu: [
@@ -408,6 +549,8 @@ async function askToRetry(error) {
  */
 function hardenWebContents(contents) {
   contents.setWindowOpenHandler(({ url }) => {
+    // PDF and Word files from the CRM open in the app's reader (Settings menu).
+    if (tools?.openCrmFile(contents, url)) return { action: "deny" };
     if (isCrmUrl(url) && !isViewableInApp(url)) {
       // Download with the CRM login session instead of opening an empty window.
       contents.downloadURL(url);
@@ -441,6 +584,7 @@ function hardenWebContents(contents) {
 
   const guardNavigation = (event, url) => {
     if (url.startsWith("file:") && contents.getURL().startsWith("file:")) return; // splash / debug window
+    if (contents.getURL().startsWith(TOOLS_ORIGIN + "/")) return; // tool windows guard themselves (tools.js)
     if (isCrmUrl(url)) return;
     event.preventDefault();
     logger.event("warning", "navigation", `Blocked navigation away from the CRM to ${sanitizeUrl(url)}`);
@@ -635,6 +779,7 @@ function setTheme(id) {
   }
   buildApplicationMenu();
   sendTitleBarState();
+  tools?.broadcastTheme();
 }
 
 function themeMenuItems() {
@@ -656,6 +801,7 @@ function isTitleBarSender(event) {
 function setupTitleBarBridge() {
   ipcMain.handle("itol-tb:menu", (event, name, x, y) => {
     if (!isTitleBarSender(event)) return;
+    buildApplicationMenu(); // fresh labels (page zoom, recent documents)
     const item = Menu.getApplicationMenu()?.items.find((i) => i.label === name);
     if (!item?.submenu) return;
     return new Promise((resolve) => item.submenu.popup({ window: mainWindow, x, y, callback: resolve }));
@@ -872,7 +1018,7 @@ function setupDesktopBridge() {
   const allowNotification = createRateLimiter(5, 60 * 1000);
 
   ipcMain.handle("itol:notify", (event, payload) => {
-    if (!isTrustedSender(event) || !Notification.isSupported()) return false;
+    if (!isTrustedSender(event) || !Notification.isSupported() || !appSettings.notifications) return false;
     const note = sanitizeNotification(payload, CRM_URL);
     if (!note || !allowNotification()) return false;
     const toast = new Notification({ title: note.title, body: note.body, icon: APP_ICON, silent: false });
@@ -909,6 +1055,7 @@ async function startApp() {
 
   configureSessionSecurity();
   configureDiagnostics();
+  setupTools();
   await setupDebugWindow();
   setupUpdater();
   setupDesktopBridge();
@@ -948,6 +1095,8 @@ app.on("before-quit", () => {
   isQuitting = true;
   saveWindowState();
 });
+
+app.on("will-quit", () => tools?.cleanUp());
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin" || isQuitting) app.quit();

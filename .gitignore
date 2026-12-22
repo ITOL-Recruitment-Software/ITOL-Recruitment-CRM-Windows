@@ -37,3 +37,6 @@ desktop/debug/pin.json
 
 # Desktop app key: generated at build time from the ITOL_APP_KEY secret, never committed
 desktop/app-key.json
+
+# Downloaded by tools/fetch-pdfjs.js (npm install)
+desktop/vendor/

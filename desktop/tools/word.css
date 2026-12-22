@@ -1,0 +1,28 @@
+.doc {
+  flex: 1;
+  overflow: auto;
+  outline: none;
+}
+.pages {
+  padding: 24px 0 40px;
+  transform-origin: top center;
+}
+/* docx-preview wraps pages in .docx-wrapper; keep its page look, our background */
+.pages .docx-wrapper {
+  background: transparent !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pages .docx-wrapper > section.docx {
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18) !important;
+  margin-bottom: 22px !important;
+}
+
+@media print {
+  .bar { display: none !important; }
+  body, .doc { background: #ffffff !important; overflow: visible !important; height: auto !important; display: block !important; }
+  .pages { padding: 0 !important; transform: none !important; zoom: 1 !important; }
+  .pages .docx-wrapper > section.docx { box-shadow: none !important; margin: 0 !important; break-after: page; }
+}

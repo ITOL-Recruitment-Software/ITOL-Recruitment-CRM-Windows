@@ -1,0 +1,96 @@
+/* Shared look for the app's tool windows (Word reader, Paint). Words, not icons. */
+:root {
+  --bg: #e9edf2;
+  --bar: #ffffff;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: rgba(15, 23, 42, 0.1);
+  --hover: rgba(15, 23, 42, 0.06);
+  --accent: #00a39b;
+  --accent-text: #ffffff;
+  --page: #ffffff;
+  color-scheme: light;
+}
+:root.dark {
+  --bg: #161a22;
+  --bar: #1f2430;
+  --text: #e5e7eb;
+  --muted: #94a3b8;
+  --border: rgba(255, 255, 255, 0.1);
+  --hover: rgba(255, 255, 255, 0.07);
+  --page: #ffffff;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 "Segoe UI", Inter, system-ui, sans-serif;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--border);
+}
+.bar__title {
+  font-weight: 600;
+  margin-right: 6px;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar__sep { width: 1px; height: 22px; background: var(--border); margin: 0 6px; }
+.bar__spacer { flex: 1; }
+
+.btn {
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:hover { background: var(--hover); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn:disabled { opacity: 0.45; cursor: default; background: transparent; }
+.btn--line { border-color: var(--border); }
+.btn--primary { background: var(--accent); color: var(--accent-text); }
+.btn--primary:hover { background: var(--accent); filter: brightness(1.08); }
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+
+.field {
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.field:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.muted { color: var(--muted); }
+
+.state {
+  margin: 60px auto;
+  max-width: 460px;
+  padding: 24px 26px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bar);
+  text-align: center;
+}
+.state h1 { font-size: 16px; margin: 0 0 8px; }
+.state p { margin: 0 0 14px; color: var(--muted); }

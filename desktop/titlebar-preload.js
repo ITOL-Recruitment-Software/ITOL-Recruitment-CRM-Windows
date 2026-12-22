@@ -6,7 +6,7 @@
  */
 const { contextBridge, ipcRenderer } = require("electron");
 
-const MENUS = new Set(["File", "View", "Window", "Help"]);
+const MENUS = new Set(["File", "View", "Window", "Help", "Documents", "Paint", "Settings"]);
 const NAV = new Set(["back", "forward", "reload"]);
 const clamp = (n) => (Number.isFinite(n) ? Math.max(0, Math.min(10000, Math.round(n))) : 0);
 
