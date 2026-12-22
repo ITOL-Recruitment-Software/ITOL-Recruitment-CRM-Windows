@@ -182,6 +182,7 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
         </a>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?= $e($username) ?></strong></span>
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?= $e($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">

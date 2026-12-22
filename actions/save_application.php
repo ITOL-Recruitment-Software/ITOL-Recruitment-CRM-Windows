@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 session_start();
 header('Content-Type: application/json');
-require_once __DIR__ . '../config/config.php';
-require_once __DIR__ . '../middleware/CsrfToken.php';
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../middleware/CsrfToken.php';
 
 // 1. Auth
 if (!isset($_SESSION['username'])) {

@@ -32,6 +32,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/departments.php';
 require_once __DIR__ . '/../includes/support.php';
+require_once __DIR__ . '/../includes/notifications.php';
 
 function support_respond(int $code, array $body): never
 {
@@ -43,6 +44,28 @@ function support_respond(int $code, array $body): never
 function support_fail(int $code, string $message, array $extra = []): never
 {
     support_respond($code, ['success' => false, 'message' => $message] + $extra);
+}
+
+/**
+ * Tell the other side about a reply or status change (does nothing if
+ * notifications aren't set up). A reply from the ticket's owner goes to the
+ * bosses; anyone else's reply, and a status change, goes to the owner.
+ */
+function support_notify(mysqli $conn, string $event, array $ticket, string $actor, string $text): void
+{
+    if (!function_exists('notify')) {
+        return;
+    }
+    $id = (int) $ticket['id'];
+    $owner = (string) $ticket['username'];
+    $subject = (string) $ticket['subject'];
+    $url = 'support.php?ticket=' . $id;
+    if ($event === 'reply') {
+        $recipients = hash_equals($owner, $actor) ? notify_bosses($conn) : [$owner];
+        notify_many($conn, $recipients, 'support_reply', $actor . ' replied to ticket #' . $id . ': ' . $subject, $text, $url, null, $actor);
+    } else {
+        notify($conn, $owner, 'support_status', 'Ticket #' . $id . ' is now ' . $text, $subject, $url, null, $actor);
+    }
 }
 
 // 1. Signed in
@@ -172,6 +195,7 @@ try {
                 }
                 $conn->commit();
 
+                support_notify($conn, 'reply', $ticket, $username, $message);
                 $out = support_detail($conn, support_fetch_ticket($conn, $id) ?? $ticket);
                 $out['message'] = $newStatus !== $ticket['status']
                     ? 'Reply sent. The ticket has been reopened.'
@@ -196,6 +220,9 @@ try {
                 throw new RuntimeException('status update failed');
             }
             $stmt->close();
+            if ($status !== (string) $ticket['status']) {
+                support_notify($conn, 'status', $ticket, $username, strtolower(support_label(support_statuses(), $status)));
+            }
             $out = support_detail($conn, support_fetch_ticket($conn, $id) ?? $ticket);
             $out['message'] = 'Status changed to ' . support_label(support_statuses(), $status) . '.';
             support_respond(200, $out);

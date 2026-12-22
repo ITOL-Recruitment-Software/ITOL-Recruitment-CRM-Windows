@@ -198,6 +198,7 @@ function support_form_fields(string $prefix): void
         </a>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?= $e($username) ?></strong></span>
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?= $e($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
@@ -939,6 +940,14 @@ function support_form_fields(string $prefix): void
   modal.addEventListener('crm-modal:close', function () {
     if (changed) { changed = false; loadList(); }
   });
+
+  // support.php?ticket=N (a link from a notification) opens that ticket.
+  var linked = /[?&]ticket=([1-9][0-9]{0,9})(?:&|$)/.exec(window.location.search);
+  if (linked) {
+    var openLinked = function () { openTicket(+linked[1]); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', openLinked);
+    else openLinked();
+  }
 })();
 </script>
 <?php endif; ?>

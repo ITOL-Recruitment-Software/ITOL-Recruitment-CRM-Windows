@@ -160,10 +160,11 @@ $userData = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 $current_role = $userData['role'] ?? 'staff';
-$profile_pic  = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
+$profile_pic  = !empty($userData['profile_pic']) ? (string) $userData['profile_pic'] : '../assets/img/ProfileLogo.jpg';
 $user_id      = $userData['id'] ?? null;
 
-$allowedRoles = ['boss', 'staff'];
+// Login sends every role here (users.role is staff, manager, boss or developer).
+$allowedRoles = ['boss', 'manager', 'developer', 'staff'];
 if (!in_array(strtolower($current_role), $allowedRoles, true)) {
     die('Access denied.');
 }
@@ -222,7 +223,7 @@ if (!$conn->query($updateContactIfZero)) {
 //  WEEKLY NOTICE
 // ════════════════════════════════════════════════════════
 $message = "";
-if (isset($_POST['update_quote'])) {
+if ($isBoss && isset($_POST['update_quote'])) {
     CsrfToken::verify($_POST['csrf_token'] ?? null);
     $qt = $_POST['quote']  ?? '';
     $au = $_POST['author'] ?? 'Unknown';
@@ -849,6 +850,7 @@ $job_sites = [
         <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ABS Logo"></a>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username) ?></strong></span>
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?= htmlspecialchars($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
@@ -1166,7 +1168,7 @@ $job_sites = [
                     $col = $pct >= 75 ? '#1a7f5a' : ($pct >= 40 ? '#fd7e14' : '#dc3545');
                 ?>
                 <div class="heatmap-row">
-                    <span style="font-size:.78rem;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= htmlspecialchars($step['step_name']) ?></span>
+                    <span style="font-size:.78rem;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= htmlspecialchars($step['step_name'] ?? '') ?></span>
                     <div class="heatmap-bar-bg">
                         <div class="heatmap-bar-fill" style="width:<?= $pct ?>%;background:<?= $col ?>;"></div>
                     </div>
@@ -1197,7 +1199,7 @@ $job_sites = [
                             <?= htmlspecialchars($d['name'] . ' ' . $d['surname']) ?>
                         </a>
                         <?php if ($isBoss): ?>
-                            <div style="font-size:.7rem;color:#999;"><?= htmlspecialchars($d['assigned_user']) ?></div>
+                            <div style="font-size:.7rem;color:#999;"><?= htmlspecialchars($d['assigned_user'] ?? '') ?></div>
                         <?php endif; ?>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;">
@@ -1215,14 +1217,14 @@ $job_sites = [
                 <p style="color:#888;font-size:.84rem;">No placements recorded yet.</p>
             <?php else: foreach ($recentPlaced as $p): ?>
             <div class="placed-item">
-                <div class="placed-avatar"><?= strtoupper(substr($p['name'], 0, 1) . substr($p['surname'], 0, 1)) ?></div>
+                <div class="placed-avatar"><?= strtoupper(substr($p['name'] ?? '', 0, 1) . substr($p['surname'] ?? '', 0, 1)) ?></div>
                 <div style="flex:1;">
                     <a href="contact_preview.php?id=<?= $p['id'] ?>" style="text-decoration:none;color:#333;font-weight:600;">
                         <?= htmlspecialchars($p['name'] . ' ' . $p['surname']) ?>
                     </a>
                     <span style="font-size:.7rem;color:#999;margin-left:6px;"><?= htmlspecialchars($p['course'] ?? '') ?></span>
                     <?php if ($isBoss): ?>
-                        <div style="font-size:.7rem;color:#999;"><?= htmlspecialchars($p['assigned_user']) ?></div>
+                        <div style="font-size:.7rem;color:#999;"><?= htmlspecialchars($p['assigned_user'] ?? '') ?></div>
                     <?php endif; ?>
                     <div style="font-size:.7rem;color:#aaa;margin-top:2px;">
                         <?= !empty($p['placement_date']) ? date('d M Y', strtotime($p['placement_date'])) : 'Date unknown' ?>
@@ -1253,7 +1255,7 @@ $job_sites = [
                         &nbsp;·&nbsp; <?= htmlspecialchars($n['created_by'] ?? '') ?>
                         &nbsp;·&nbsp; <?= !empty($n['date']) ? date('d M, H:i', strtotime($n['date'])) : '' ?>
                     </div>
-                    <div style="color:#444;"><?= htmlspecialchars(mb_substr($n['content'], 0, 130)) ?><?= mb_strlen($n['content']) > 130 ? '…' : '' ?></div>
+                    <div style="color:#444;"><?= htmlspecialchars(mb_substr($n['content'] ?? '', 0, 130)) ?><?= mb_strlen($n['content'] ?? '') > 130 ? '…' : '' ?></div>
                 </div>
                 <?php endforeach; endif; ?>
             </div>
@@ -1271,10 +1273,10 @@ $job_sites = [
                         </a>
                         <span style="font-size:.7rem;color:#999;margin-left:6px;"><?= htmlspecialchars($rc['course'] ?? '') ?></span>
                         <?php if ($isBoss): ?>
-                            <span style="font-size:.7rem;color:#aaa;margin-left:6px;">→ <?= htmlspecialchars($rc['assigned_user']) ?></span>
+                            <span style="font-size:.7rem;color:#aaa;margin-left:6px;">→ <?= htmlspecialchars($rc['assigned_user'] ?? '') ?></span>
                         <?php endif; ?>
                     </div>
-                    <span style="font-size:.72rem;color:#aaa;white-space:nowrap;"><?= date('d M Y', strtotime($rc['start_date'])) ?></span>
+                    <span style="font-size:.72rem;color:#aaa;white-space:nowrap;"><?= !empty($rc['start_date']) ? date('d M Y', strtotime($rc['start_date'])) : '' ?></span>
                 </div>
                 <?php endforeach; endif; ?>
             </div>
@@ -1319,10 +1321,10 @@ $job_sites = [
             <div class="lb-row">
                 <span style="color:#aaa;font-weight:600;"><?= $i + 1 ?></span>
                 <div>
-                    <a href="contacts.php?assigned_user=<?= urlencode($lb['assigned_user']) ?>"
+                    <a href="contacts.php?assigned_user=<?= urlencode($lb['assigned_user'] ?? '') ?>"
                        style="text-decoration:none;color:#333;font-weight:700;">
                         <?= ($i === 0) ? '🥇' : (($i === 1) ? '🥈' : (($i === 2) ? '🥉' : '')) ?>
-                        <?= htmlspecialchars($lb['assigned_user']) ?>
+                        <?= htmlspecialchars($lb['assigned_user'] ?? 'Unassigned') ?>
                     </a>
                     <div class="lb-bar-bg">
                         <div class="lb-bar-fill" style="width:<?= round(($lb['placed'] / $maxPlaced) * 100) ?>%"></div>

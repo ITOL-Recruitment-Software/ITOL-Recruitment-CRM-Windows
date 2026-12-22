@@ -44,7 +44,24 @@ if (!$contact_id || !$step_name || !in_array($status, $allowed_statuses, true)) 
     exit();
 }
 
-// 5. Update
+// 5. Role-based access: staff can only update contacts assigned to them
+$current_role = $_SESSION['role'] ?? 'staff';
+$username     = $_SESSION['username'];
+
+if ($current_role === 'staff') {
+    $check = $conn->prepare("SELECT id FROM contacts WHERE id = ? AND assigned_user = ?");
+    $check->bind_param("is", $contact_id, $username);
+    $check->execute();
+    $check->store_result();
+    if ($check->num_rows === 0) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Access denied']);
+        exit();
+    }
+    $check->close();
+}
+
+// 6. Update
 $stmt = $conn->prepare("UPDATE workflow SET status = ? WHERE contact_id = ? AND step_name = ?");
 $stmt->bind_param("sis", $status, $contact_id, $step_name);
 $success = $stmt->execute();

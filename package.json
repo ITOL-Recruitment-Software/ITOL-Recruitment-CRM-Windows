@@ -6,7 +6,7 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
-    "check": "node --check desktop/main.js && node --check desktop/app-access.js && node --check desktop/debug/logger.js && node --check desktop/debug/pin.js && node --check desktop/debug/diagnostics.js && node --check desktop/debug/debug-window.js && node --check desktop/debug/preload.js && node --check desktop/debug/debug.js",
+    "check": "node --check desktop/main.js && node --check desktop/app-access.js && node --check desktop/debug/logger.js && node --check desktop/debug/pin.js && node --check desktop/debug/diagnostics.js && node --check desktop/debug/debug-window.js && node --check desktop/debug/preload.js && node --check desktop/debug/debug.js && node --check desktop/updater.js && node --check desktop/notify.js && node --check desktop/crm-preload.js",
     "build:win": "electron-builder --win nsis",
     "build:dir": "electron-builder --dir",
     "test": "node --test \"tests/**/*.test.js\""
@@ -26,6 +26,9 @@
       "desktop/main.js",
       "desktop/app-access.js",
       "desktop/app-key.json",
+      "desktop/updater.js",
+      "desktop/notify.js",
+      "desktop/crm-preload.js",
       "desktop/splash.html",
       "desktop/assets/**",
       "desktop/debug/**",
@@ -61,9 +64,20 @@
       "installerIcon": "desktop/assets/icon.ico",
       "uninstallerIcon": "desktop/assets/icon.ico",
       "installerHeaderIcon": "desktop/assets/icon.ico"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ITOL-Recruitment-Software",
+        "repo": "ITOL-Recruitment-CRM-Windows",
+        "releaseType": "release"
+      }
+    ]
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

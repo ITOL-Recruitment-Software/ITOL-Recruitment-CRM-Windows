@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../middleware/CsrfToken.php';
 
 // 1. Authentication Check
 if (!isset($_SESSION['username']) || !isset($_SESSION['role']) || $_SESSION['role'] !== 'boss') {
@@ -75,6 +76,7 @@ This is the end of the rate limiting Hopefully it works :) and does not crash th
 
 // 2. Process Form Submission
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    CsrfToken::verify($_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null);
     
     // Collect and sanitize inputs
     $name = $_POST['name'];
