@@ -53,6 +53,59 @@ Pick one from the **Theme** button in the title bar, or **View → Theme**. The 
 - Title bar height: `TITLEBAR_HEIGHT` (36px) in `desktop/main.js`.
 - The menus in the title bar open the normal application menu, so keyboard shortcuts still work. Zoom and developer tools act on the CRM page.
 
+## Documents, Paint and Settings
+
+Three buttons in the title bar, next to Reload. Each opens a menu.
+
+### Documents: PDF and Word reader
+
+- **Open PDF or Word document…** (Ctrl+O). You can pick several files at once.
+- **Recent documents** lists the last 8 files opened this way. **Clear recent documents** empties the list.
+- **From the CRM:** clicking a PDF or Word file in the CRM, such as a CV, opens it in the reader instead of downloading it. Settings → **Open PDF and Word files from the CRM in the app** turns this off. These files are kept in a temporary folder that is emptied when the app closes, and they're never added to Recent documents.
+
+| | PDF reader | Word reader |
+|---|---|---|
+| Built on | Mozilla PDF.js (the reader in Firefox) | docx-preview |
+| Reading | Pages, thumbnails, outline, zoom, rotate, presentation mode | Pages as in Word, zoom (Ctrl+= / Ctrl+- / Ctrl+0 fits the width) |
+| Find | Ctrl+F, with highlight all and match case | Ctrl+F, Enter / Shift+Enter for the next or previous match |
+| Notes | Highlight, text, freehand drawing and pictures, saved into the PDF with Save | — |
+| Other | Print, Save | Print, Save a copy, Open in Word |
+
+- The Word reader shows `.docx` files. For an older `.doc` file it offers **Open in Word**.
+- Very unusual Word layouts can look slightly different from Word. **Open in Word** is always there.
+
+### Paint
+
+- **New drawing** (Ctrl+Shift+N), **Draw on this page** (Ctrl+Shift+D: a picture of the CRM page that's open now, to mark up and send), and **Open a picture to draw on…**.
+- **Tools:** pen, highlighter, eraser, line, arrow, rectangle, circle (filled or outline; hold Shift for a square or circle), text, fill and pick colour.
+  - Keys: P, H, E, L, A, R, C, T, F, I.
+- **Colours and size:** 12 colours plus a custom colour, and a size slider.
+- **Editing:** undo / redo (Ctrl+Z / Ctrl+Y, last 25 steps), clear, zoom.
+- **Pictures in and out:** paste a picture (Ctrl+V), copy the drawing (Ctrl+C) to paste into Outlook, Teams or Word, and save it as PNG or JPEG (Ctrl+S).
+
+### Settings
+
+| Item | What it does |
+|---|---|
+| Window theme | The five themes (see above) |
+| Page zoom | Zoom the CRM page in or out, or back to actual size |
+| Start with Windows | Opens the app when you sign in to Windows (installed app only) |
+| Desktop notifications | Windows pop-ups for new alerts. Off: alerts still show in the CRM. |
+| Open PDF and Word files from the CRM in the app | See Documents |
+| Check for updates…, About | As in the Help menu |
+
+Saved per computer in `%APPDATA%\ITOL Recruitment CRM\app-settings.json` (`desktop/app-settings.js`).
+
+### How it works (developers)
+
+- **Where the tools load from:** the tool windows load from the app's own `itol-tools://app/` address (`desktop/tools/protocol.js`). CRM pages can't read it, and the tool windows can't open any other address; links inside a document open in the browser.
+- **How documents reach the readers:** the readers never see file paths. The main process gives each opened document a random token (`/doc/<token>`), which is forgotten when its window closes.
+- **The bridge:** tool pages get Node through nothing but `window.itolTools` (`desktop/tools/tools-preload.js`): document info, find, save/copy/paste picture, open in Word, save a copy.
+- **Where the libraries come from:**
+  - **PDF.js** is downloaded by `npm install` / `npm ci` (`postinstall` → `tools/fetch-pdfjs.js`) into the git-ignored `desktop/vendor/pdfjs/`. It's pinned to one version and checked against its SHA-256. To update it, change `VERSION` and `SHA256` in that script.
+  - **docx-preview** and **jszip** are normal npm dependencies, served from `node_modules`.
+- **Licences:** PDF.js and docx-preview are Apache-2.0, and jszip is MIT. Their licence files ship with the app.
+
 ## Automatic updates
 
 From version 1.0.1 the installed app keeps itself up to date.
@@ -103,6 +156,9 @@ The main process accepts these calls only from the main window while it shows a 
 | `desktop/notify.js` | Notification checks |
 | `desktop/crm-preload.js` | `window.itolDesktop` |
 | `desktop/splash.html` | Splash screen (coloured by the window theme) |
+| `desktop/app-settings.js` | The Settings menu's saved choices and recent documents |
+| `desktop/tools/` | PDF / Word reader and Paint: `tools.js` (windows, menus' actions, CRM file hand-off), `protocol.js` (the `itol-tools://` address), `tools-preload.js`, `word.*`, `paint.*`, `tools.css` |
+| `tools/fetch-pdfjs.js` | Downloads PDF.js into `desktop/vendor/pdfjs/` (runs on `npm install`) |
 | `desktop/themes.js` | The five window themes; load and save the chosen one |
 | `desktop/titlebar.html`, `titlebar.css`, `titlebar.js`, `titlebar-preload.js` | The custom title bar and its locked-down bridge |
 | `desktop/assets/` | Icons and logo |

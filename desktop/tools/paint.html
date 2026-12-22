@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Paint</title>
+  <link rel="stylesheet" href="tools.css">
+  <link rel="stylesheet" href="paint.css">
+</head>
+<body>
+  <header class="bar" role="toolbar" aria-label="Paint">
+    <span class="bar__title">Paint</span>
+    <button type="button" class="btn" id="newBtn" title="New drawing (Ctrl+N)">New</button>
+    <button type="button" class="btn" id="openBtn" title="Open a picture (Ctrl+O)">Open…</button>
+    <button type="button" class="btn" id="pasteBtn" title="Paste a picture (Ctrl+V)">Paste</button>
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp" hidden>
+    <span class="bar__sep" aria-hidden="true"></span>
+    <button type="button" class="btn" id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+    <button type="button" class="btn" id="redoBtn" title="Redo (Ctrl+Y)" disabled>Redo</button>
+    <button type="button" class="btn" id="clearBtn" title="Clear the drawing">Clear</button>
+    <span class="bar__spacer"></span>
+    <button type="button" class="btn" id="zoomOut" aria-label="Zoom out">−</button>
+    <button type="button" class="btn btn--line" id="zoomFit" title="Fit to window">100%</button>
+    <button type="button" class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+    <span class="bar__sep" aria-hidden="true"></span>
+    <button type="button" class="btn" id="copyBtn" title="Copy the picture (Ctrl+C)">Copy</button>
+    <button type="button" class="btn btn--primary" id="saveBtn" title="Save as a picture (Ctrl+S)">Save…</button>
+  </header>
+
+  <div class="paint">
+    <aside class="tools" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
+      <p class="tools__label">Tool</p>
+      <div class="tools__grid" id="toolButtons">
+        <button type="button" class="btn" data-tool="pen" title="Pen (P)">Pen</button>
+        <button type="button" class="btn" data-tool="marker" title="Highlighter (H)">Highlighter</button>
+        <button type="button" class="btn" data-tool="eraser" title="Eraser (E)">Eraser</button>
+        <button type="button" class="btn" data-tool="line" title="Line (L)">Line</button>
+        <button type="button" class="btn" data-tool="arrow" title="Arrow (A)">Arrow</button>
+        <button type="button" class="btn" data-tool="rect" title="Rectangle (R)">Rectangle</button>
+        <button type="button" class="btn" data-tool="ellipse" title="Circle (C)">Circle</button>
+        <button type="button" class="btn" data-tool="text" title="Text (T)">Text</button>
+        <button type="button" class="btn" data-tool="fill" title="Fill (F)">Fill</button>
+        <button type="button" class="btn" data-tool="picker" title="Pick a colour from the picture (I)">Pick colour</button>
+      </div>
+
+      <p class="tools__label">Colour</p>
+      <div class="swatches" id="swatches"></div>
+      <label class="tools__row">Custom <input type="color" id="colorInput" value="#e11d48" aria-label="Custom colour"></label>
+
+      <p class="tools__label"><label for="sizeInput">Size</label> <span class="muted" id="sizeValue">6</span></p>
+      <input type="range" id="sizeInput" min="1" max="60" value="6">
+
+      <label class="tools__row"><input type="checkbox" id="fillShapes"> Filled shapes</label>
+    </aside>
+
+    <main class="stage" id="stage">
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="canvas" width="1600" height="1000"></canvas>
+        <canvas id="overlay" width="1600" height="1000"></canvas>
+      </div>
+    </main>
+  </div>
+  <p class="status muted" id="status" aria-live="polite"></p>
+  <script src="paint.js"></script>
+</body>
+</html>
