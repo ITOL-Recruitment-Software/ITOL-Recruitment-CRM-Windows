@@ -854,8 +854,8 @@ $job_sites = [
             <div class="profile-menu-container">
                 <img src="<?= htmlspecialchars($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -870,12 +870,12 @@ $job_sites = [
 
     <!-- TAB BAR -->
     <div class="dash-tabs" role="tablist">
-        <button type="button" class="dash-tab active" data-tab="dashboard"><i class="bi bi-house-door"></i> Dashboard</button>
-        <button type="button" class="dash-tab" data-tab="overview"><i class="bi bi-bar-chart"></i> Overview</button>
-        <button type="button" class="dash-tab" data-tab="pipeline"><i class="bi bi-diagram-3"></i> Pipeline</button>
-        <button type="button" class="dash-tab" data-tab="activity"><i class="bi bi-activity"></i> Activity</button>
+        <button type="button" class="dash-tab active" data-tab="dashboard">Dashboard</button>
+        <button type="button" class="dash-tab" data-tab="overview">Overview</button>
+        <button type="button" class="dash-tab" data-tab="pipeline">Pipeline</button>
+        <button type="button" class="dash-tab" data-tab="activity">Activity</button>
         <?php if ($isBoss): ?>
-        <button type="button" class="dash-tab" data-tab="team"><i class="bi bi-people"></i> Team</button>
+        <button type="button" class="dash-tab" data-tab="team">Team</button>
         <?php endif; ?>
     </div>
     
@@ -906,9 +906,9 @@ $job_sites = [
             </div>
             <div class="home-actions">
                 <a href="tasks.php?new=1" class="home-action home-action--primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New task</a>
-                <a href="contacts.php?new=1" class="home-action"><i class="bi bi-person-plus" aria-hidden="true"></i> New contact</a>
-                <a href="ATS_dashboard.php" class="home-action"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> ATS check</a>
-                <a href="calendar.php" class="home-action"><i class="bi bi-calendar3" aria-hidden="true"></i> Calendar</a>
+                <a href="contacts.php?new=1" class="home-action">New contact</a>
+                <a href="ATS_dashboard.php" class="home-action">ATS check</a>
+                <a href="calendar.php" class="home-action">Calendar</a>
             </div>
         </section>
 
@@ -948,7 +948,7 @@ $job_sites = [
             <!-- My tasks -->
             <section class="dash-panel home-card">
                 <header class="home-card__head">
-                    <h3><i class="bi bi-check2-square" style="color:#6f42c1"></i> My tasks</h3>
+                    <h3>My tasks</h3>
                     <a href="tasks.php" class="home-card__link">All tasks <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 </header>
                 <?php if (!$tasksReady): ?>
@@ -984,7 +984,7 @@ $job_sites = [
             <!-- The week ahead -->
             <section class="dash-panel home-card">
                 <header class="home-card__head">
-                    <h3><i class="bi bi-calendar-week" style="color:#0d9488"></i> Coming up this week</h3>
+                    <h3>Coming up this week</h3>
                     <a href="calendar.php" class="home-card__link">Calendar <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 </header>
                 <?php if (!$weekAhead): ?>
@@ -1026,7 +1026,7 @@ $job_sites = [
         <!-- Job boards -->
         <div class="dash-panel home-card">
             <header class="home-card__head">
-                <h3><i class="bi bi-briefcase" style="color:#0d6efd"></i> UK job boards</h3>
+                <h3>UK job boards</h3>
                 <span class="home-card__hint">Opens in a new tab</span>
             </header>
             <div class="job-strip-outer">
@@ -1047,7 +1047,7 @@ $job_sites = [
         <!-- Headlines -->
         <section class="dash-panel home-card">
             <header class="home-card__head">
-                <h3><i class="bi bi-newspaper" style="color:#d97706"></i> Job market headlines</h3>
+                <h3>Job market headlines</h3>
                 <a href="news.php" class="home-card__link">All news <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
             </header>
             <?php if (!$headlines): ?>
@@ -1125,26 +1125,26 @@ $job_sites = [
 
         <div class="dash-grid-3">
             <div class="dash-panel" style="margin-bottom:0;">
-                <h3><i class="bi bi-graph-up-arrow" style="color:#1a7f5a"></i> Placements — Last 6 Months</h3>
+                <h3>Placements — Last 6 Months</h3>
                 <div class="chart-wrap"><canvas id="placementsChart"></canvas></div>
             </div>
             <div class="dash-panel" style="margin-bottom:0;">
-                <h3><i class="bi bi-person-plus" style="color:#0d6efd"></i> New Contacts — Last 6 Months</h3>
+                <h3>New Contacts — Last 6 Months</h3>
                 <div class="chart-wrap"><canvas id="intakeChart"></canvas></div>
             </div>
             <div class="dash-panel" style="margin-bottom:0;">
-                <h3><i class="bi bi-pie-chart" style="color:#fd7e14"></i> Contact Status</h3>
+                <h3>Contact Status</h3>
                 <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
             </div>
         </div>
 
         <div class="dash-grid" style="margin-top:20px;">
             <div class="dash-panel" style="margin-bottom:0;">
-                <h3><i class="bi bi-mortarboard" style="color:#6f42c1"></i> Contacts by Course</h3>
+                <h3>Contacts by Course</h3>
                 <div class="chart-wrap"><canvas id="courseChart"></canvas></div>
             </div>
             <div class="dash-panel" style="margin-bottom:0;">
-                <h3><i class="bi bi-box-seam" style="color:#0d6efd"></i> Contacts by Package</h3>
+                <h3>Contacts by Package</h3>
                 <div class="chart-wrap"><canvas id="packageChart"></canvas></div>
             </div>
         </div>
@@ -1155,7 +1155,7 @@ $job_sites = [
 
         <div class="dash-grid" style="margin-bottom:20px;">
             <div class="dash-panel" style="margin-bottom:0;">
-                <h3><i class="bi bi-diagram-3" style="color:#1a7f5a"></i> Workflow Completion</h3>
+                <h3>Workflow Completion</h3>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
                     <span style="font-size:.82rem;color:#555;">Overall across all contacts</span>
                     <span style="font-weight:800;font-size:1.15rem;color:#1a7f5a;"><?= $wfPct ?>%</span>
@@ -1184,7 +1184,7 @@ $job_sites = [
 
             <div class="dash-panel" style="margin-bottom:0;">
                 <h3>
-                    <i class="bi bi-alarm" style="color:#dc3545"></i> Deadlines: Next 14 Days
+                    Deadlines: Next 14 Days
                     <span style="margin-left:auto;font-size:.73rem;font-weight:400;color:#888;"><?= count($deadlineSoon) ?> contact<?= count($deadlineSoon) !== 1 ? 's' : '' ?></span>
                 </h3>
                 <?php if (empty($deadlineSoon)): ?>
@@ -1212,7 +1212,7 @@ $job_sites = [
         </div>
 
         <div class="dash-panel">
-            <h3><i class="bi bi-patch-check" style="color:#1a7f5a"></i> Recently Placed</h3>
+            <h3>Recently Placed</h3>
             <?php if (empty($recentPlaced)): ?>
                 <p style="color:#888;font-size:.84rem;">No placements recorded yet.</p>
             <?php else: foreach ($recentPlaced as $p): ?>
@@ -1240,7 +1240,7 @@ $job_sites = [
 
         <div class="dash-grid">
             <div class="dash-panel">
-                <h3><i class="bi bi-journal-text" style="color:#6f42c1"></i> Recent Notes</h3>
+                <h3>Recent Notes</h3>
                 <?php if (empty($recentNotes)): ?>
                     <p style="color:#888;font-size:.84rem;">No notes yet.</p>
                 <?php else: foreach ($recentNotes as $n): ?>
@@ -1261,7 +1261,7 @@ $job_sites = [
             </div>
 
             <div class="dash-panel">
-                <h3><i class="bi bi-person-plus" style="color:#0d6efd"></i> Recently Added Contacts</h3>
+                <h3>Recently Added Contacts</h3>
                 <?php if (empty($recentContacts)): ?>
                     <p style="color:#888;font-size:.84rem;">No contacts yet.</p>
                 <?php else: foreach ($recentContacts as $rc): ?>
@@ -1310,7 +1310,7 @@ $job_sites = [
             $maxPlaced = max($maxPlaced, 1);
         ?>
         <div class="dash-panel">
-            <h3><i class="bi bi-trophy" style="color:#fd7e14"></i> Staff Leaderboard</h3>
+            <h3>Staff Leaderboard</h3>
             <div class="lb-row" style="font-size:.7rem;padding-bottom:5px;border-bottom:2px solid rgba(0,0,0,.1);font-weight:700;color:#888;text-transform:uppercase;">
                 <span>#</span><span>User</span>
                 <span style="text-align:right;">Total</span>

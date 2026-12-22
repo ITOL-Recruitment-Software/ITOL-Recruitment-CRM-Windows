@@ -587,8 +587,8 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             <div class="profile-menu-container">
                 <img src="<?= $h($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -646,7 +646,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <p class="set-muted"><?= count($users) ?> shown of <?= $roleCounts['all'] ?></p>
                 </div>
                 <button type="button" class="set-btn set-btn--primary" id="openCreateUser">
-                    <i class="bi bi-person-plus"></i> Add user
+                    Add user
                 </button>
             </div>
 
@@ -775,7 +775,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 
         <aside class="set-side">
             <section class="set-card">
-                <h3><i class="bi bi-bar-chart"></i> Overview</h3>
+                <h3>Overview</h3>
                 <div class="set-stats">
                     <div><strong><?= $roleCounts['all'] ?></strong><span>Total</span></div>
                     <div class="ok"><strong><?= $activeUsers ?></strong><span>Active</span></div>
@@ -790,7 +790,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 
             <?php if ($hasDept): ?>
             <section class="set-card">
-                <h3><i class="bi bi-diagram-3"></i> Departments</h3>
+                <h3>Departments</h3>
                 <ul class="set-dept-list">
                     <?php $maxDept = max(1, ...array_values($deptCounts)); ?>
                     <?php foreach ($deptCounts as $d => $n): if ($d === 'Not set' && $n === 0) continue; ?>
@@ -823,7 +823,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             <?php endif; ?>
 
             <section class="set-card">
-                <h3><i class="bi bi-clock-history"></i> Recently added</h3>
+                <h3>Recently added</h3>
                 <?php if ($recentUsers): ?>
                     <ul class="set-list">
                         <?php foreach ($recentUsers as $ru): ?>
@@ -981,18 +981,18 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     'Shows staff who were active in the last 15 minutes on the dashboard and in Settings.',
                     $settings['show_online_status'], 'bi-activity'); ?>
                 <div class="set-actions">
-                    <button type="submit" class="set-btn set-btn--primary"><i class="bi bi-check2-circle"></i> Save settings</button>
+                    <button type="submit" class="set-btn set-btn--primary">Save settings</button>
                 </div>
             </form>
         </section>
 
         <aside class="set-side">
             <section class="set-card">
-                <h3><i class="bi bi-moon"></i> Light and dark mode</h3>
+                <h3>Light and dark mode</h3>
                 <p class="set-muted">Each person picks their own with the <i class="bi bi-moon"></i> / <i class="bi bi-sun"></i> button in the top bar. It's remembered on their computer and starts out matching their Windows setting.</p>
             </section>
             <section class="set-card">
-                <h3><i class="bi bi-hdd-stack"></i> Environment</h3>
+                <h3>Environment</h3>
                 <ul class="set-env">
                     <li><span>PHP</span><strong><?= $h($phpVersion) ?></strong></li>
                     <li><span>Database</span><strong class="<?= $dbOk ? 'ok' : 'bad' ?>"><?= $dbOk ? 'Connected' : 'Error' ?></strong></li>
@@ -1018,7 +1018,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                         'Records who added, changed, deactivated or deleted users, and who changed these settings.',
                         $settings['audit_log_enabled'], 'bi-journal-text'); ?>
                     <div class="set-actions">
-                        <button type="submit" class="set-btn set-btn--primary"><i class="bi bi-shield-check"></i> Save</button>
+                        <button type="submit" class="set-btn set-btn--primary">Save</button>
                     </div>
                 </form>
             </section>
@@ -1083,7 +1083,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 
         <aside class="set-side">
             <section class="set-card">
-                <h3><i class="bi bi-key"></i> Sign-in protection</h3>
+                <h3>Sign-in protection</h3>
                 <ul class="set-env">
                     <li><span>Session timeout</span><strong>2 hours idle</strong></li>
                     <li><span>Wrong passwords</span><strong>Locked 15 min after 5</strong></li>
@@ -1092,7 +1092,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                 </ul>
             </section>
             <section class="set-card">
-                <h3><i class="bi bi-lightbulb"></i> Good practice</h3>
+                <h3>Good practice</h3>
                 <ul class="set-tips">
                     <li>Deactivate accounts as soon as someone leaves.</li>
                     <li>Use the edit button to reset a forgotten password.</li>

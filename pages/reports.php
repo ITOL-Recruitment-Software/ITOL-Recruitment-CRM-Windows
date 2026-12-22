@@ -247,8 +247,8 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
 
                 <!-- The Popup Menu -->
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i>My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -281,7 +281,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
     <section class="rp-card rp-filters" aria-labelledby="rpFiltersTitle">
         <form method="get" action="reports.php" id="rpFilterForm">
             <div class="rp-filters__head">
-                <h2 id="rpFiltersTitle" class="rp-card__title"><i class="bi bi-funnel" aria-hidden="true"></i> Filters</h2>
+                <h2 id="rpFiltersTitle" class="rp-card__title">Filters</h2>
                 <div class="rp-quick" role="group" aria-label="Quick date ranges">
                     <button type="button" class="rp-chip-btn" data-range="30d">Last 30 days</button>
                     <button type="button" class="rp-chip-btn" data-range="90d">Last 90 days</button>
@@ -388,7 +388,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
         <article class="rp-card rp-card--fill">
             <div class="rp-card__head">
                 <div>
-                    <h2 class="rp-card__title"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Enrolments vs placements</h2>
+                    <h2 class="rp-card__title">Enrolments vs placements</h2>
                     <p class="rp-card__sub">Per month · <?= $e($monthly['labels'][0] ?? '') ?> – <?= $e(end($monthly['labels']) ?: '') ?>
                         · <?= $num(array_sum($monthly['enrolled'])) ?> enrolled, <?= $num(array_sum($monthly['placed'])) ?> placed</p>
                 </div>
@@ -399,7 +399,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
         <article class="rp-card">
             <div class="rp-card__head">
                 <div>
-                    <h2 class="rp-card__title"><i class="bi bi-mortarboard" aria-hidden="true"></i> Courses</h2>
+                    <h2 class="rp-card__title">Courses</h2>
                     <p class="rp-card__sub">Contacts and placements by course</p>
                 </div>
                 <?= $exportBtn('courses') ?>
@@ -431,7 +431,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
     <section class="rp-card">
         <div class="rp-card__head">
             <div>
-                <h2 class="rp-card__title"><i class="bi bi-funnel" aria-hidden="true"></i> Workflow pipeline</h2>
+                <h2 class="rp-card__title">Workflow pipeline</h2>
                 <p class="rp-card__sub"><?= $num($pipeline['total']) ?> contacts still in the programme (active, not opted out) · completed per stage and conversion from the previous stage</p>
             </div>
         </div>
@@ -466,7 +466,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
     <section class="rp-card" id="staff">
         <div class="rp-card__head">
             <div>
-                <h2 class="rp-card__title"><i class="bi bi-person-badge" aria-hidden="true"></i> <?= $isBoss ? 'Staff performance' : 'Your performance' ?></h2>
+                <h2 class="rp-card__title"><?= $isBoss ? 'Staff performance' : 'Your performance' ?></h2>
                 <p class="rp-card__sub">Contacts assigned to each person · click a column heading to sort</p>
             </div>
             <?= $exportBtn('staff') ?>
@@ -524,7 +524,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
     <section class="rp-card" id="attention">
         <div class="rp-card__head">
             <div>
-                <h2 class="rp-card__title"><i class="bi bi-bell" aria-hidden="true"></i> Needs attention</h2>
+                <h2 class="rp-card__title">Needs attention</h2>
                 <p class="rp-card__sub">Follow these contacts up first. Click a row to open the contact.</p>
             </div>
         </div>
