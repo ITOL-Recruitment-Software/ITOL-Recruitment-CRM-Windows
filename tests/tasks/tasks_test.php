@@ -14,6 +14,14 @@ $check = static function (bool $ok, string $what) use (&$failures, &$checks): vo
 };
 
 // Whitelists and labels
+
+// Usernames: spaces inside a name are allowed (e.g. "Darren van der velde")
+$check(tasks_clean_username('Darren van der velde') === 'Darren van der velde', 'username with spaces accepted');
+$check(tasks_clean_username('  advisor1 ') === 'advisor1', 'username trimmed');
+$check(tasks_clean_username("a\tb") === '' && tasks_clean_username("a\nb") === '' && tasks_clean_username('<x>') === '' && tasks_clean_username(str_repeat('a', 51)) === '', 'bad usernames rejected');
+$v = tasks_validate(['title' => 'Test', 'assigned_to' => 'Darren van der velde', 'priority' => 'normal'], 'Darren van der velde');
+$check(!isset($v['errors']['assigned_to']) && $v['values']['assigned_to'] === 'Darren van der velde', 'task can be assigned to a username with spaces');
+
 $check(array_keys(tasks_priorities()) === ['low', 'normal', 'high', 'urgent'], 'priorities');
 $check(tasks_statuses() === ['todo' => 'To do', 'in_progress' => 'In progress', 'done' => 'Done'], 'statuses and labels');
 $check(array_keys(tasks_buckets()) === ['overdue', 'today', 'week', 'later', 'none'], 'bucket order');
@@ -71,7 +79,7 @@ foreach (['-1', 'abc', '4 OR 1=1', '99999999999'] as $bad) {
 }
 
 // Assignee
-$check(isset(tasks_validate(['title' => 't', 'assigned_to' => 'bad name'], 'a')['errors']['assigned_to']), 'assignee with space rejected');
+$check(isset(tasks_validate(['title' => 't', 'assigned_to' => "bad\nname"], 'a')['errors']['assigned_to']), 'assignee with a line break rejected');
 $check(isset(tasks_validate(['title' => 't', 'assigned_to' => '<script>'], 'a')['errors']['assigned_to']), 'assignee with markup rejected');
 $check(isset(tasks_validate(['title' => 't', 'assigned_to' => str_repeat('a', 51)], 'a')['errors']['assigned_to']), 'assignee too long rejected');
 $check(isset(tasks_validate(['title' => 't', 'assigned_to' => ['x']], 'a')['errors']['assigned_to']), 'array assignee rejected');

@@ -71,7 +71,8 @@ $check(count(notify_ids(range(1, 500))) === 100, 'id list capped');
 
 // Usernames
 $check(notify_clean_username(' advisor1 ') === 'advisor1', 'username trimmed');
-$check(notify_clean_username('a b') === '' && notify_clean_username('<x>') === '' && notify_clean_username(str_repeat('a', 51)) === '', 'bad usernames rejected');
+$check(notify_clean_username("a\tb") === '' && notify_clean_username("a\nb") === '' && notify_clean_username('<x>') === '' && notify_clean_username(str_repeat('a', 51)) === '', 'bad usernames rejected');
+$check(notify_clean_username('Darren van der velde') === 'Darren van der velde', 'usernames with spaces accepted');
 
 // Preparing a notification
 $p = notify_prepare('advisor1', 'task_assigned', ' New task ', ' Do it ', 'tasks.php', 4, 'boss', 'k:1');
