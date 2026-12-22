@@ -74,4 +74,33 @@ if (!function_exists('crm_departments')) {
         }
         return $cache[$key];
     }
+
+    /** Columns the Tasks feature needs (database/migrations/2026_12_24_tasks.sql). */
+    function crm_tasks_columns(): array
+    {
+        return ['id', 'title', 'notes', 'assigned_to', 'created_by', 'contact_id', 'due_date',
+                'priority', 'status', 'completed_at', 'created_at', 'updated_at'];
+    }
+
+    /** Required tasks columns missing from this database (all of them if the table is missing). */
+    function crm_tasks_missing_columns(mysqli $conn): array
+    {
+        if (!crm_table_exists($conn, 'tasks')) {
+            return crm_tasks_columns();
+        }
+        return array_values(array_filter(
+            crm_tasks_columns(),
+            static fn(string $c): bool => !crm_column_exists($conn, 'tasks', $c)
+        ));
+    }
+
+    /**
+     * True when the tasks table exists AND has the layout the code expects.
+     * An older tasks table with different columns counts as not ready, so
+     * pages show a clear message instead of failing.
+     */
+    function crm_tasks_ready(mysqli $conn): bool
+    {
+        return crm_table_exists($conn, 'tasks') && crm_tasks_missing_columns($conn) === [];
+    }
 }

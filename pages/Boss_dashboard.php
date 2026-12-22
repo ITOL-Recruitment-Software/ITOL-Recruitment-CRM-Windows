@@ -460,7 +460,7 @@ $headlines    = [];
 
 try {
 // My open tasks (the Tasks page needs database/migrations/2026_12_24_tasks.sql)
-$tasksReady   = function_exists('crm_table_exists') && crm_table_exists($conn, 'tasks');
+$tasksReady   = function_exists('crm_tasks_ready') && crm_tasks_ready($conn);
 if ($tasksReady) {
     $st = $conn->prepare("
         SELECT t.id, t.title, t.due_date, t.priority, t.status, t.contact_id,

@@ -152,6 +152,7 @@ On cPanel you can also paste the file into phpMyAdmin's SQL tab with the CRM dat
 | 4 | `2026_12_23_upgrade_old_support_tickets.sql` | Upgrades an older `support_tickets` table: adds missing columns, turns ENUMs into VARCHAR, widens columns, maps unknown statuses to `open`, creates `support_ticket_replies` if missing | Yes. Changes nothing on an up-to-date table. | None needed |
 | 5 | `2026_12_24_tasks.sql` | Creates `tasks` | Yes | `DROP TABLE tasks;` |
 | 6 | `2026_12_25_notifications.sql` | Creates `notifications` and `notification_prefs` | Yes | `DROP TABLE notification_prefs; DROP TABLE notifications;` |
+| 7 | `2026_12_27_tasks_repair.sql` | Only for a database that already had an **older `tasks` table** (e.g. `task_title`, `task_description`), which migration 5 skips. Renames that table to `tasks_legacy_YYYYMMDDHHMMSS` (data kept) and creates the new `tasks`. | Yes. Changes nothing when `tasks` already has the new layout. | `DROP TABLE tasks; RENAME TABLE tasks_legacy_<date> TO tasks;` |
 
 Writing a new migration: name it `YYYY_MM_DD_short_name.sql`, start with a comment saying what it does, how to run it and how to roll it back, and make it idempotent. For new columns copy the `information_schema` pattern from migration 2; for new tables use `CREATE TABLE IF NOT EXISTS`. Then make the code check for the column or table (`crm_column_exists()` / `crm_table_exists()` in `includes/departments.php`) so the CRM keeps working before the migration runs. Add the table to this page.
 
