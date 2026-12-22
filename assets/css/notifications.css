@@ -41,7 +41,11 @@
 }
 
 .nt-page {
-    max-width: 980px;
+    /* Full width of the content area, and tall enough to reach the bottom
+       of the window so the list doesn't float in a small box. */
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - var(--top-nav-height, 72px) - 56px);
 }
 
 .nt-visually-hidden {
@@ -232,6 +236,9 @@
 }
 
 .nt-board {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
     padding: 18px 20px 14px;
 }
 
@@ -376,6 +383,7 @@
 
 /* ── List ────────────────────────────────────────────── */
 .nt-list {
+    flex: 1 1 auto;
     min-height: 120px;
 }
 
@@ -927,4 +935,11 @@ html[data-theme="dark"] .nt-toast > i {
 
 html[data-theme="dark"] .nt-toast.is-error > i {
     color: #b91c1c;
+}
+
+/* The list panel stretches to the bottom of the card; its footer sits at the bottom. */
+#ntPanel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
 }
