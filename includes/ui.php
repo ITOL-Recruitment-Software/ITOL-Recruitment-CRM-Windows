@@ -18,6 +18,7 @@ require_once __DIR__ . '/profile_modal.php';
 require_once __DIR__ . '/app_settings.php';
 require_once __DIR__ . '/nav.php';
 require_once __DIR__ . '/notifications.php';
+require_once __DIR__ . '/topnav.php';
 if (is_file(__DIR__ . '/seasonal.php')) {
     require_once __DIR__ . '/seasonal.php'; // Christmas / New Year themes
 }
@@ -63,6 +64,8 @@ if (!function_exists('crm_head_assets')) {
             . '<link rel="stylesheet" href="' . crm_asset_url('css/theme.css') . '">' . "\n"
             . '<script src="' . crm_asset_url('js/theme.js') . '" defer></script>' . "\n"
             . '<link rel="stylesheet" href="' . crm_asset_url('css/notify-bell.css') . '">' . "\n"
+            . '<link rel="stylesheet" href="' . crm_asset_url('css/topnav.css') . '">' . "\n"
+            . '<script src="' . crm_asset_url('js/topnav.js') . '" defer></script>' . "\n"
             . '<script src="' . crm_asset_url('js/notifications.js') . '" defer></script>' . "\n"
             . $festive
             . crm_modal_assets();

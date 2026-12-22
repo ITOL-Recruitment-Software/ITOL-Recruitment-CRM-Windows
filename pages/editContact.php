@@ -354,22 +354,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 <body>
 
 <!-- ════ HEADER ════ -->
-<header class="top-nav">
-    <div class="nav-content">
-        <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ABS Logo"></a>
-        <div class="user-actions">
-            <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username) ?></strong></span>
-            <?= crm_notification_bell() ?>
-            <div class="profile-menu-container">
-                <img src="<?= htmlspecialchars($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
-                <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
-                    <a href="logout.php">Logout</a>
-                </div>
-            </div>
-        </div>
-    </div>
-</header>
+<?= crm_top_nav(['username' => $username ?? '', 'profile_pic' => $profile_pic ?? '', 'menu' => false]) ?>
 <?php render_profile_modal($userData ?? []); ?>
 
 <!-- ════ SIDEBAR ════ -->
@@ -631,7 +616,7 @@ const csrfToken       = <?= json_encode($csrfToken) ?>;
 // ── Profile dropdown ──────────────────────────────────────
 function toggleProfileMenu() { document.getElementById('profileDropdown').classList.toggle('show'); }
 window.onclick = e => {
-    if (!e.target.matches('.nav-profile-pic'))
+    if (!e.target.closest('.profile-menu-container'))
         document.getElementById('profileDropdown').classList.remove('show');
 };
 

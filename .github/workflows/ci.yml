@@ -71,6 +71,9 @@ jobs:
       - name: Run festive theme unit tests
         run: php tests/seasonal/seasonal_test.php
 
+      - name: Run top bar unit tests
+        run: php tests/topnav/topnav_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest
@@ -95,6 +98,7 @@ jobs:
           node --check assets/js/notifications.js
           node --check assets/js/seasonal.js
           node --check assets/js/github.js
+          node --check assets/js/topnav.js
 
       - name: Run ATS engine tests
         run: npm test

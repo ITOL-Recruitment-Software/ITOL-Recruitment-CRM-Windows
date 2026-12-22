@@ -1,6 +1,6 @@
 /* =====================================================
    DASHBOARD HOME TAB
-   Greeting, quick actions, my tasks, the week ahead and
+   Greeting, my tasks, the week ahead and
    headlines. Dark mode rules are at the end.
 ===================================================== */
 
@@ -513,7 +513,7 @@ html[data-theme="dark"] .home-news__item:hover { background: rgba(255, 255, 255,
 html[data-theme="dark"] .home-news__meta { color: #fbbf24; }
 html[data-theme="dark"] a.snap-card:hover { box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); }
 
-/* ── Tab bar with greeting, and quick actions in the top bar ─────────── */
+/* ── Tab bar with greeting ─────────── */
 .dash-bar {
     display: flex;
     align-items: center;
@@ -558,50 +558,6 @@ html[data-theme="dark"] a.snap-card:hover { box-shadow: 0 10px 24px rgba(0, 0, 0
     margin-top: 2px;
 }
 
-.top-quick {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
-    margin-right: 22px;
-}
-.top-quick__btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 36px;
-    padding: 0 14px;
-    border-radius: 10px;
-    border: 1px solid rgba(15, 23, 42, .1);
-    background: #ffffff;
-    color: #1f2937;
-    font-size: .8rem;
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background .15s, border-color .15s, transform .15s;
-}
-.top-quick__btn:hover { background: #f1f5f9; border-color: rgba(15, 23, 42, .18); }
-.top-quick__btn:focus-visible { outline: 2px solid #00b2a9; outline-offset: 2px; }
-.top-quick__btn--primary {
-    background: linear-gradient(135deg, #00b2a9, #009a92);
-    border-color: transparent;
-    color: #ffffff;
-}
-.top-quick__btn--primary:hover { background: linear-gradient(135deg, #00a39b, #008a83); }
-.top-quick__btn .bi { width: 14px; height: 14px; }
-
-/* Narrower screens: the quick actions sit under the tab bar instead */
-.dash-quick { display: none; }
-@media (max-width: 1279px) {
-    .top-quick { display: none; }
-    .dash-quick {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin: -6px 0 18px;
-    }
-}
 @media (max-width: 900px) {
     .dash-bar { padding-right: 6px; }
     .dash-greet { margin-left: 0; text-align: left; width: 100%; padding: 0 8px 6px; }
@@ -618,14 +574,3 @@ html[data-theme="dark"] .dash-bar .dash-tabs {
 html[data-theme="dark"] .dash-greet__line { color: #f8fafc; }
 html[data-theme="dark"] .dash-greet__date { color: #5eead4; }
 html[data-theme="dark"] .dash-greet__summary { color: #94a3b8; }
-html[data-theme="dark"] .top-quick__btn {
-    background: rgba(255, 255, 255, .06);
-    border-color: rgba(255, 255, 255, .12);
-    color: #e5e7eb;
-}
-html[data-theme="dark"] .top-quick__btn:hover { background: rgba(255, 255, 255, .12); }
-html[data-theme="dark"] .top-quick__btn--primary {
-    background: linear-gradient(135deg, #00b2a9, #009a92);
-    border-color: transparent;
-    color: #ffffff;
-}

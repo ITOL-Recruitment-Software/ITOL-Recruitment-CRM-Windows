@@ -1,12 +1,12 @@
 # Notifications
 
-The bell at the top of every page, the **Notifications** page (`pages/notifications.php`) and Windows pop-ups in the desktop app.
+**Alerts** at the top of every page (it used to be a bell), the **Notifications** page (`pages/notifications.php`) and Windows pop-ups in the desktop app.
 
 **Deploying:** run `database/migrations/2026_12_25_notifications.sql` on staging, then live. It creates the `notifications` and `notification_prefs` tables and is safe to run more than once. Until it runs, the bell says notifications aren't set up yet and everything else works as before.
 
 ## What users see
 
-- **The bell** is at the top of every page and shows the number of unread notifications. It opens the latest 8: click one to open it, or choose **Mark all read** or **View all**. It checks for new ones every minute while the page is open.
+- **Alerts** is at the top of every page and shows the number of unread notifications. It opens the latest 8: click one to open it, or choose **Mark all read** or **View all**. It checks for new ones every minute while the page is open.
 - **Notifications** in the sidebar opens the full list:
   - tabs: All, Unread, Students, Tasks, Support and Messages;
   - grouped into Today, Yesterday and Earlier;

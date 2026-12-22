@@ -151,25 +151,7 @@ $s->close();
 <?= crm_head_assets() ?>
 </head>
 <body class="ats-page">
-<header class="top-nav">
-    <div class="nav-content">
-        <button type="button" class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false"><i class="bi bi-list"></i></button>
-        <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ITOL" onerror="this.style.display='none'"></a>
-        <div class="user-actions">
-            <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username ?? '') ?></strong></span>
-            <?= crm_notification_bell() ?>
-            <div class="profile-menu-container">
-                <img src="<?= htmlspecialchars($profile_pic ?? '../assets/img/ProfileLogo.jpg') ?>" alt="Profile" class="nav-profile-pic"
-                     onclick="toggleProfileMenu()"
-                     onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=User&background=00B2A9&color=fff'">
-                <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
-                    <a href="logout.php">Logout</a>
-                </div>
-            </div>
-        </div>
-    </div>
-</header>
+<?= crm_top_nav(['username' => $username ?? '', 'profile_pic' => $profile_pic ?? '']) ?>
 <?php render_profile_modal($userData ?? []); ?>
 
 <?php crm_sidebar(); ?>
@@ -333,7 +315,7 @@ function toggleProfileMenu() {
     document.getElementById('profileDropdown').classList.toggle('show');
 }
 window.addEventListener('click', e => {
-    if (!e.target.matches('.nav-profile-pic')) {
+    if (!e.target.closest('.profile-menu-container')) {
         const dd = document.getElementById('profileDropdown');
         if (dd) dd.classList.remove('show');
     }
