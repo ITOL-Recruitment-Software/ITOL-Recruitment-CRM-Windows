@@ -310,13 +310,6 @@
     align-items: center;
 }
 
-.set-search .bi {
-    position: absolute;
-    left: 11px;
-    color: var(--set-muted);
-    pointer-events: none;
-}
-
 .set-search input,
 .set-select {
     height: 38px;
@@ -331,7 +324,7 @@
 
 .set-search input {
     width: 210px;
-    padding: 0 12px 0 34px;
+    padding: 0 12px;
 }
 
 .set-select {

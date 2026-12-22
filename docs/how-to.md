@@ -81,7 +81,7 @@ The column `type` is `VARCHAR(30)`, so keep type names short. No migration is ne
 
 ## Add or change an icon
 
-Icons are written as `<i class="bi bi-NAME" aria-hidden="true"></i>` and drawn from local Lucide SVGs.
+Icons are written as `<i class="bi bi-NAME" aria-hidden="true"></i>` and drawn from local Lucide SVGs. Only use them in the navigation and on icon-only buttons (with an `aria-label`); see [architecture.md → Icons](architecture.md#icons).
 
 1. Find a Lucide icon at lucide.dev.
 2. Add `"NAME": "lucide-name"` to `tools/icons/map.json` (`NAME` is what you'll use after `bi-`; add `:fill` after the Lucide name for a solid shape). To use your own SVG, put it in `tools/icons/extra/NAME.svg`.

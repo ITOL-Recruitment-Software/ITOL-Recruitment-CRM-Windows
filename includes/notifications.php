@@ -964,16 +964,11 @@ if (!function_exists('notify_types')) {
         $printed = true;
         $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $token = session_status() === PHP_SESSION_ACTIVE ? CsrfToken::generate() : (string) ($_SESSION['_csrf_token'] ?? '');
-        $icons = [];
-        foreach (notify_types() as $type => $meta) {
-            $icons[$type] = $meta['icon'];
-        }
         return '<div class="nb" data-notify-bell'
             . ' data-endpoint="../actions/process_notifications.php"'
             . ' data-page="notifications.php"'
             . ' data-csrf="' . $e($token) . '"'
-            . ' data-user="' . $e($_SESSION['username']) . '"'
-            . ' data-icons="' . $e(json_encode($icons)) . '">'
+            . ' data-user="' . $e($_SESSION['username']) . '">'
             . '<button type="button" class="nb-btn" id="nbButton" aria-haspopup="true" aria-expanded="false"'
             . ' aria-controls="nbPanel" aria-label="Notifications" title="Notifications">'
             . '<i class="bi bi-bell" aria-hidden="true"></i>'
@@ -982,10 +977,10 @@ if (!function_exists('notify_types')) {
             . '<div class="nb-panel" id="nbPanel" role="dialog" aria-modal="false" aria-labelledby="nbTitle" tabindex="-1" hidden>'
             . '<div class="nb-panel__head">'
             . '<h2 class="nb-panel__title" id="nbTitle">Notifications</h2>'
-            . '<button type="button" class="nb-link" id="nbMarkAll" disabled><i class="bi bi-check2-all" aria-hidden="true"></i> Mark all read</button>'
+            . '<button type="button" class="nb-link" id="nbMarkAll" disabled>Mark all read</button>'
             . '</div>'
             . '<div class="nb-panel__body" id="nbList" aria-live="polite"><p class="nb-state">Loading…</p></div>'
-            . '<div class="nb-panel__foot"><a class="nb-viewall" href="notifications.php">View all notifications <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>'
+            . '<div class="nb-panel__foot"><a class="nb-viewall" href="notifications.php">View all notifications</a></div>'
             . '</div>'
             . '</div>';
     }

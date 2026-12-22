@@ -5,7 +5,7 @@
  *   $errorCode (int)      — HTTP status code
  *   $errorTitle (string)  — short title
  *   $errorMessage (string)— user-facing explanation
- *   $errorIcon (string)   — bootstrap icon class e.g. bi-search
+ *   $errorIcon (string)   — icon class (accepted for older callers; no longer shown)
  *   $errorTone (string)   — '', 'warn', 'danger', 'info'
  * Optional:
  *   $homeUrl, $loginUrl, $supportUrl
@@ -59,10 +59,6 @@ $cssVersion = @filemtime(__DIR__ . '/../assets/css/errors.css') ?: time();
             <span style="display:none;">ABS Recruitment CRM</span>
         </div>
 
-        <div class="error-icon <?= htmlspecialchars($errorTone) ?>">
-            <i class="bi <?= htmlspecialchars($errorIcon) ?>" aria-hidden="true"></i>
-        </div>
-
         <div class="error-code"><?= (int) $errorCode ?></div>
         <h1 class="error-title"><?= htmlspecialchars($errorTitle) ?></h1>
         <p class="error-message"><?= htmlspecialchars($errorMessage) ?></p>
@@ -70,18 +66,18 @@ $cssVersion = @filemtime(__DIR__ . '/../assets/css/errors.css') ?: time();
         <div class="error-actions">
             <?php if ($loggedIn): ?>
                 <a class="btn btn-primary" href="<?= htmlspecialchars($homeUrl) ?>">
-                    <i class="bi bi-speedometer2"></i> Go to Dashboard
+                    Go to Dashboard
                 </a>
             <?php else: ?>
                 <a class="btn btn-primary" href="<?= htmlspecialchars($loginUrl) ?>">
-                    <i class="bi bi-box-arrow-in-right"></i> Sign In
+                    Sign In
                 </a>
             <?php endif; ?>
             <a class="btn btn-secondary" href="javascript:history.back()">
-                <i class="bi bi-arrow-left"></i> Go Back
+                Go Back
             </a>
             <a class="btn btn-secondary" href="<?= htmlspecialchars($supportUrl) ?>">
-                <i class="bi bi-life-preserver"></i> Support
+                Support
             </a>
         </div>
 

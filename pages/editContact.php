@@ -388,7 +388,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
             <p style="color:#999;font-size:.84rem;margin:3px 0 0;">Changes are saved immediately and reflected in the contact preview.</p>
         </div>
         <a href="contact_preview.php?id=<?= $id ?>" class="edit-btn" style="display:flex;align-items:center;gap:6px;text-decoration:none;">
-            <i class="bi bi-arrow-left"></i> Back to Contact
+            Back to Contact
         </a>
     </div>
 
@@ -404,7 +404,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
     </div>
 
     <?php if ($errorMsg): ?>
-    <div class="alert alert-error"><i class="bi bi-exclamation-triangle-fill"></i> <?= $errorMsg ?></div>
+    <div class="alert alert-error"><?= $errorMsg ?></div>
     <?php endif; ?>
 
     <form method="POST" id="editForm" data-no-guarantee>
@@ -609,7 +609,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
         <!-- ── Actions ── -->
         <div class="btn-row">
             <a href="contact_preview.php?id=<?= $id ?>" class="btn-cancel">
-                <i class="bi bi-x-circle"></i> Cancel
+                Cancel
             </a>
             <button type="submit" class="btn-save">
                 Save Changes

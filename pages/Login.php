@@ -144,7 +144,6 @@ function logAttempt($conn, $username, $status) {
 
             <?php if (!empty($message)): ?>
                 <div class="error-message" role="alert">
-                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
                     <span><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
             <?php endif; ?>
@@ -185,7 +184,7 @@ function logAttempt($conn, $username, $status) {
     </div>
 
     <footer class="login-footer">
-        <span><i class="bi bi-lock" aria-hidden="true"></i> Trouble signing in? Ask your CRM administrator to reset your password.</span>
+        <span>Trouble signing in? Ask your CRM administrator to reset your password.</span>
         <span class="login-footer__sep" aria-hidden="true">•</span>
         <span>&copy; <?= date('Y') ?> IT Online Learning</span>
     </footer>

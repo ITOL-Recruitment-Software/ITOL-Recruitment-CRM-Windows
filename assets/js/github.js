@@ -263,7 +263,7 @@
                     (r.description ? '<p class="gh-repo__desc">' + esc(r.description) + '</p>' : '') +
                     '<div class="gh-repo__meta">' +
                         (r.language ? '<span><i class="gh-dot" style="background:' + esc(r.color) + '"></i>' + esc(r.language) + '</span>' : '') +
-                        (r.stars ? '<span><i class="bi bi-star" aria-hidden="true"></i> ' + num(r.stars) + '<span class="gh-sr"> stars</span></span>' : '') +
+                        (r.stars ? '<span>' + num(r.stars) + (r.stars === 1 ? ' star' : ' stars') + '</span>' : '') +
                         (r.pushed_at ? '<span>Updated ' + esc(daysAgoText(r.pushed_at)) + '</span>' : '') +
                     '</div></li>';
             }).join('');
@@ -275,7 +275,7 @@
                         (p.bio ? '<p class="gh-profile__bio">' + esc(p.bio) + '</p>' : '') +
                         (p.created_at ? '<p class="gh-profile__joined">On GitHub since ' + esc(monthYear(p.created_at)) + '</p>' : '') +
                     '</div>' +
-                    '<a class="gh-btn" href="' + esc(p.html_url || ('https://github.com/' + d.username)) + '" target="_blank" rel="noopener noreferrer">View profile <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>' +
+                    '<a class="gh-btn" href="' + esc(p.html_url || ('https://github.com/' + d.username)) + '" target="_blank" rel="noopener noreferrer">View profile</a>' +
                 '</div>' +
                 (notes.length ? '<p class="gh-note" role="status">' + esc(notes.join(' ')) + '</p>' : '') +
                 '<div class="gh-tiles">' + tiles + '</div>' +

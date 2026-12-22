@@ -421,15 +421,6 @@
     min-width: 0;
 }
 
-.tk-search > i {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--tk-muted);
-    pointer-events: none;
-}
-
 .tk-search input,
 .tk-filters select,
 .tk-field input:not([type="radio"]),
@@ -448,10 +439,6 @@
     font-size: 0.93rem;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-}
-
-.tk-search input {
-    padding-left: 40px;
 }
 
 .tk-filters select {
@@ -1053,17 +1040,8 @@
     display: none;
 }
 
-.tk-student__search > i {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--tk-muted);
-    pointer-events: none;
-}
-
 .crm-modal.tk-modal .tk-student__search input {
-    padding-left: 40px;
+    padding-left: 14px;
 }
 
 .tk-student__picked {

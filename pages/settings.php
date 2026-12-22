@@ -546,7 +546,7 @@ function settings_switch(string $name, string $label, string $help, bool $on, st
 {
     $id = 'sw_' . $name;
     echo '<label class="set-switch" for="' . $id . '">';
-    echo '<span class="set-switch__icon"><i class="bi ' . htmlspecialchars($icon) . '" aria-hidden="true"></i></span>';
+    // $icon is kept for callers but no longer shown: settings rows are text only.
     echo '<span class="set-switch__text"><strong>' . htmlspecialchars($label) . '</strong><span>' . htmlspecialchars($help) . '</span></span>';
     echo '<input type="checkbox" class="switch" id="' . $id . '" name="' . htmlspecialchars($name) . '" value="1"' . ($on ? ' checked' : '') . '>';
     echo '</label>';
@@ -603,7 +603,6 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 
     <section class="set-card set-head">
         <div class="set-head__title">
-            <span class="set-head__icon"><i class="bi bi-gear"></i></span>
             <div>
                 <h1>Settings</h1>
                 <p>Manage your team, how the CRM behaves and who has signed in.</p>
@@ -611,27 +610,25 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         </div>
         <nav class="set-tabs" aria-label="Settings sections">
             <a href="<?= $h(settings_url('users')) ?>" class="set-tab <?= $activeTab === 'users' ? 'active' : '' ?>" <?= $activeTab === 'users' ? 'aria-current="page"' : '' ?>>
-                <i class="bi bi-people"></i> Users
+                Users
             </a>
             <a href="settings.php?tab=system" class="set-tab <?= $activeTab === 'system' ? 'active' : '' ?>" <?= $activeTab === 'system' ? 'aria-current="page"' : '' ?>>
-                <i class="bi bi-sliders"></i> System
+                System
             </a>
             <a href="settings.php?tab=security" class="set-tab <?= $activeTab === 'security' ? 'active' : '' ?>" <?= $activeTab === 'security' ? 'aria-current="page"' : '' ?>>
-                <i class="bi bi-shield-lock"></i> Security
+                Security
             </a>
         </nav>
     </section>
 
     <?php if ($settings['maintenance_mode']): ?>
         <div class="set-alert set-alert--warn" role="status">
-            <i class="bi bi-exclamation-triangle"></i>
             <span><strong>Maintenance mode is on.</strong> Only bosses can use the CRM. Turn it off in <a href="settings.php?tab=system">System</a>.</span>
         </div>
     <?php endif; ?>
 
     <?php if ($flash && empty($flash['reopen'])): ?>
         <div class="set-alert <?= $flash['type'] === 'success' ? 'set-alert--ok' : 'set-alert--error' ?>" role="status">
-            <i class="bi <?= $flash['type'] === 'success' ? 'bi-check-circle' : 'bi-exclamation-circle' ?>"></i>
             <span><?= $h($flash['message']) ?></span>
         </div>
     <?php endif; ?>
@@ -652,7 +649,6 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 
             <?php if (!$hasDept): ?>
                 <div class="set-alert set-alert--info">
-                    <i class="bi bi-info-circle"></i>
                     <span>Departments need a one-off database update. Run <code>database/migrations/2026_12_22_departments_support_audit.sql</code>, then refresh this page.</span>
                 </div>
             <?php endif; ?>
@@ -669,7 +665,6 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                 <input type="hidden" name="role" value="<?= $h($roleFilter) ?>" id="roleKeep">
                 <div class="set-filters__right">
                     <label class="set-search">
-                        <i class="bi bi-search" aria-hidden="true"></i>
                         <input type="search" name="q" value="<?= $h($search) ?>" placeholder="Search name or email" aria-label="Search users">
                     </label>
                     <?php if ($hasDept): ?>
@@ -992,7 +987,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         <aside class="set-side">
             <section class="set-card">
                 <h3>Light and dark mode</h3>
-                <p class="set-muted">Each person picks their own with the <i class="bi bi-moon"></i> / <i class="bi bi-sun"></i> button in the top bar. It's remembered on their computer and starts out matching their Windows setting.</p>
+                <p class="set-muted">Each person picks their own with the light/dark button in the top bar. It's remembered on their computer and starts out matching their Windows setting.</p>
             </section>
             <section class="set-card">
                 <h3>Environment</h3>

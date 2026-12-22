@@ -219,14 +219,13 @@ $pageConfig = [
         </div>
         <?php if ($ready): ?>
             <button type="button" class="tk-btn tk-btn--primary" id="newTaskBtn">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i> New task
+                New task
             </button>
         <?php endif; ?>
     </div>
 
     <?php if (!$ready): ?>
         <section class="tk-card tk-setup" role="status">
-            <span class="tk-setup__icon"><i class="bi bi-list-check" aria-hidden="true"></i></span>
             <div>
                 <?php if ($oldTable): ?>
                 <h2 class="tk-setup__title">The tasks table needs updating</h2>
@@ -247,7 +246,6 @@ $pageConfig = [
     <?php else: ?>
         <?php if ($loadError): ?>
             <div class="tk-notice tk-notice--error" role="alert">
-                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
                 <div><strong>Tasks couldn't be loaded.</strong> Refresh the page to try again.
                     <?php if ($isBoss && $loadErrorDetail !== ''): ?>
                         <br><small>Details for an admin: <code><?= htmlspecialchars($loadErrorDetail, ENT_QUOTES, 'UTF-8') ?></code></small>
@@ -258,14 +256,13 @@ $pageConfig = [
         <section class="tk-stats" aria-label="Summary">
             <?php
             $cards = [
-                'overdue'   => ['Overdue', 'bi-exclamation-triangle', 'Past their due date'],
-                'today'     => ['Due today', 'bi-alarm', 'Due by the end of today'],
-                'week'      => ['This week', 'bi-calendar3', 'Due later this week'],
-                'done_week' => ['Done this week', 'bi-check-circle', 'Completed since Monday'],
+                'overdue'   => ['Overdue', 'Past their due date'],
+                'today'     => ['Due today', 'Due by the end of today'],
+                'week'      => ['This week', 'Due later this week'],
+                'done_week' => ['Done this week', 'Completed since Monday'],
             ];
-            foreach ($cards as $k => [$label, $icon, $hint]): ?>
+            foreach ($cards as $k => [$label, $hint]): ?>
                 <div class="tk-stat tk-stat--<?= $e($k) ?>" title="<?= $e($hint) ?>">
-                    <span class="tk-stat__icon"><i class="bi <?= $e($icon) ?>" aria-hidden="true"></i></span>
                     <span class="tk-stat__body">
                         <span class="tk-stat__value" data-summary="<?= $e($k) ?>"><?= (int) $summary[$k] ?></span>
                         <span class="tk-stat__label"><?= $e($label) ?></span>
@@ -293,7 +290,6 @@ $pageConfig = [
 
             <form class="tk-filters" id="taskFilters" role="search" onsubmit="return false">
                 <div class="tk-search">
-                    <i class="bi bi-search" aria-hidden="true"></i>
                     <input type="search" id="filterQ" maxlength="<?= TASKS_SEARCH_MAX ?>"
                            placeholder="<?= $isBoss ? 'Search tasks, students or people' : 'Search tasks or students' ?>"
                            aria-label="<?= $isBoss ? 'Search tasks, students or people' : 'Search tasks or students' ?>">
@@ -384,12 +380,10 @@ $pageConfig = [
                 <label for="tfStudentSearch">Student <span class="tk-optional">optional</span></label>
                 <input type="hidden" name="contact_id" id="tfContactId" value="">
                 <div class="tk-student__picked" id="tfStudentPicked" hidden>
-                    <span class="tk-student__avatar" aria-hidden="true"><i class="bi bi-person"></i></span>
                     <span class="tk-student__name" id="tfStudentName"></span>
                     <button type="button" class="tk-student__remove" id="tfStudentRemove" aria-label="Remove student"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                 </div>
                 <div class="tk-student__search" id="tfStudentSearchWrap">
-                    <i class="bi bi-search" aria-hidden="true"></i>
                     <input type="text" id="tfStudentSearch" autocomplete="off" role="combobox" aria-expanded="false"
                            aria-controls="tfStudentResults" aria-autocomplete="list" aria-describedby="tfStudentHint tfContactError"
                            placeholder="<?= $isBoss ? 'Search by name or profile ID' : 'Search your students by name or profile ID' ?>">
@@ -405,7 +399,7 @@ $pageConfig = [
                     <?php foreach (tasks_priorities() as $k => $label): ?>
                         <label class="tk-prio-pick__opt tk-prio-pick__opt--<?= $e($k) ?>">
                             <input type="radio" name="priority" value="<?= $e($k) ?>"<?= $k === 'normal' ? ' checked' : '' ?>>
-                            <span><i class="bi bi-flag-fill" aria-hidden="true"></i> <?= $e($label) ?></span>
+                            <span><?= $e($label) ?></span>
                         </label>
                     <?php endforeach; ?>
                 </div>
@@ -423,7 +417,7 @@ $pageConfig = [
         </div>
         <div class="crm-modal__footer">
             <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
-            <button type="submit" class="crm-btn crm-btn--primary" id="tfSubmit"><i class="bi bi-check2" aria-hidden="true"></i> <span>Add task</span></button>
+            <button type="submit" class="crm-btn crm-btn--primary" id="tfSubmit"><span>Add task</span></button>
         </div>
     </form>
 </div>
@@ -580,7 +574,7 @@ $pageConfig = [
     var t = document.getElementById('tkToast');
     if (!t) { t = h('div', { id: 'tkToast', class: 'tk-toast', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(t); }
     t.textContent = '';
-    t.append(icon('bi-check-circle'), h('span', { text: msg }));
+    t.append(h('span', { text: msg }));
     if (undo) {
       var b = h('button', { type: 'button', class: 'tk-toast__undo', text: 'Undo' });
       b.addEventListener('click', function () { t.classList.remove('show'); undo(); });
@@ -598,26 +592,21 @@ $pageConfig = [
 
   function emptyState() {
     var filtered = state.q || state.priority || state.assignee;
-    var title, sub, ic = 'bi-check2-circle';
+    var title, sub;
     if (filtered) {
       title = 'No tasks match these filters.';
       sub = 'Try a different search or clear the filters.';
-      ic = 'bi-search';
     } else if (state.view === 'done') {
       title = 'Nothing completed yet.';
       sub = 'Tick a task off and it moves here.';
-      ic = 'bi-check-circle';
     } else if (state.view === 'all') {
       title = 'The team is all caught up.';
       sub = 'No open tasks for anyone. Add one with New task.';
-      ic = 'bi-people';
     } else {
       title = 'You’re all caught up.';
       sub = 'Nothing on your list. Add a task to plan your day.';
-      ic = 'bi-check2-square';
     }
     var box = h('div', { class: 'tk-empty' }, [
-      h('span', { class: 'tk-empty__icon' }, [icon(ic)]),
       h('p', { class: 'tk-empty__title', text: title }),
       h('p', { class: 'tk-empty__sub', text: sub })
     ]);
@@ -626,7 +615,7 @@ $pageConfig = [
       clear.addEventListener('click', clearFilters);
       box.appendChild(clear);
     } else if (state.view !== 'done') {
-      var add = h('button', { type: 'button', class: 'tk-btn tk-btn--primary' }, [icon('bi-plus-lg'), ' New task']);
+      var add = h('button', { type: 'button', class: 'tk-btn tk-btn--primary' }, ['New task']);
       add.addEventListener('click', function () { openTaskModal(null); });
       box.appendChild(add);
     }
@@ -650,10 +639,10 @@ $pageConfig = [
       meta.push(h('a', {
         class: 'tk-chip tk-chip--student', href: 'contact_preview.php?id=' + encodeURIComponent(t.contact.id),
         title: 'Open ' + t.contact.name + (t.contact.profile_id ? ' (' + t.contact.profile_id + ')' : '')
-      }, [icon('bi-person'), h('span', { text: t.contact.name })]));
+      }, [h('span', { text: t.contact.name })]));
     }
     if (t.status === 'in_progress') {
-      meta.push(h('span', { class: 'tk-chip tk-chip--progress' }, [icon('bi-clock'), 'In progress']));
+      meta.push(h('span', { class: 'tk-chip tk-chip--progress' }, ['In progress']));
     }
     if (t.created_by && t.created_by !== t.assigned_to) {
       meta.push(h('span', { class: 'tk-meta', text: (t.created_by === CFG.username ? 'Given by you' : 'From ' + t.created_by) }));
@@ -669,10 +658,9 @@ $pageConfig = [
     var due = h('span', {
       class: 'tk-due' + (overdue ? ' is-overdue' : '') + (t.bucket === 'today' && !done ? ' is-today' : '') + (!t.due_date ? ' is-none' : ''),
       title: t.due_date ? 'Due ' + fmtDay(t.due_date) : 'No due date'
-    }, [icon(overdue ? 'bi-exclamation-circle' : 'bi-calendar-event'), h('span', { text: t.due_label })]);
+    }, [h('span', { text: t.due_label })]);
 
     var prio = h('span', { class: 'tk-prio tk-prio--' + t.priority, title: t.priority_label + ' priority' }, [
-      icon(t.priority === 'low' || t.priority === 'normal' ? 'bi-flag' : 'bi-flag-fill'),
       h('span', { class: 'tk-prio__text', text: t.priority_label })
     ]);
 
@@ -737,7 +725,7 @@ $pageConfig = [
       listEl.removeAttribute('aria-busy');
       if (!res.success) {
         listEl.textContent = '';
-        listEl.appendChild(h('p', { class: 'tk-inline-error', role: 'alert' }, [icon('bi-exclamation-circle'), ' ' + (res.message || 'Tasks could not be loaded.')]));
+        listEl.appendChild(h('p', { class: 'tk-inline-error', role: 'alert' }, [res.message || 'Tasks could not be loaded.']));
         return;
       }
       state.tasks = res.tasks;
@@ -1036,7 +1024,6 @@ $pageConfig = [
       }
       spItems.forEach(function (c, i) {
         var li = h('li', { id: 'tfStudentOpt' + i, role: 'option', class: 'tk-student__opt', 'aria-selected': 'false' }, [
-          h('span', { class: 'tk-student__avatar', 'aria-hidden': 'true' }, [icon('bi-person')]),
           h('span', { class: 'tk-student__optname', text: c.name }),
           c.profile_id ? h('span', { class: 'tk-student__pid', text: 'ID ' + c.profile_id }) : null
         ]);

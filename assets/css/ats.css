@@ -67,9 +67,6 @@
 .ats input:focus, .ats textarea:focus { outline: none; border-color: var(--ats-teal); box-shadow: 0 0 0 3px rgba(0,178,169,.15); }
 .ats-field { margin-bottom: 12px; }
 .ats-input-icon { position: relative; }
-.ats-input-icon .bi { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--ats-muted); }
-.ats-input-icon input,
-.ats-search .ats-input-icon input[type="search"] { padding-left: 38px; }
 
 /* Buttons */
 .ats-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border: 1px solid var(--ats-teal); border-radius: 999px; background: var(--ats-teal); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; transition: var(--transition); }
@@ -96,9 +93,8 @@
 
 /* Files */
 .ats-files { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.ats-file { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--ats-line); border-radius: var(--radius-sm, 12px); background: #fff; font: inherit; cursor: pointer; text-align: left; }
+.ats-file { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--ats-line); border-radius: var(--radius-sm, 12px); background: #fff; font: inherit; cursor: pointer; text-align: left; }
 .ats-file:hover { border-color: var(--ats-teal); }
-.ats-file .bi { color: var(--ats-teal); font-size: 1.1rem; }
 .ats-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ats-file-date { color: var(--ats-muted); font-size: .78rem; }
 .ats-file-action { color: var(--ats-teal-dark); font-weight: 600; font-size: .8rem; }
@@ -212,9 +208,7 @@
 
 /* CV quality */
 .ats-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.ats-checks li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ats-line); background: #fff; }
-.ats-checks li.pass .bi { color: var(--ats-good); }
-.ats-checks li.fail .bi { color: var(--ats-bad); }
+.ats-checks li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ats-line); background: #fff; }
 .ats-fix { margin-top: 4px; font-size: .84rem; color: var(--ats-teal-dark); }
 
 /* AI */

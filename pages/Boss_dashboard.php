@@ -854,7 +854,7 @@ $job_sites = [
         </button>
         <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ABS Logo"></a>
         <nav class="top-quick" aria-label="Quick actions">
-            <a href="tasks.php?new=1" class="top-quick__btn top-quick__btn--primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New task</a>
+            <a href="tasks.php?new=1" class="top-quick__btn top-quick__btn--primary">New task</a>
             <a href="contacts.php?new=1" class="top-quick__btn">New contact</a>
             <a href="ATS_dashboard.php" class="top-quick__btn">ATS check</a>
             <a href="calendar.php" class="top-quick__btn">Calendar</a>
@@ -913,7 +913,7 @@ $job_sites = [
     </div>
     </div>
     <nav class="dash-quick" aria-label="Quick actions">
-        <a href="tasks.php?new=1" class="top-quick__btn top-quick__btn--primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New task</a>
+        <a href="tasks.php?new=1" class="top-quick__btn top-quick__btn--primary">New task</a>
         <a href="contacts.php?new=1" class="top-quick__btn">New contact</a>
         <a href="ATS_dashboard.php" class="top-quick__btn">ATS check</a>
         <a href="calendar.php" class="top-quick__btn">Calendar</a>
@@ -926,28 +926,24 @@ $job_sites = [
         <!-- Key numbers -->
         <div class="snap-grid">
             <a href="contacts.php?status_filter=active" class="snap-card" style="--snap:#1a7f5a">
-                <span class="s-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
                 <div>
                     <div class="s-val"><?= (int)($stats['active'] ?? 0) ?></div>
                     <div class="s-lbl">Active students</div>
                 </div>
             </a>
             <a href="reports.php" class="snap-card" style="--snap:#0d6efd">
-                <span class="s-icon"><i class="bi bi-trophy" aria-hidden="true"></i></span>
                 <div>
                     <div class="s-val"><?= (int)($stats['placed'] ?? 0) ?></div>
                     <div class="s-lbl">Placed</div>
                 </div>
             </a>
             <a href="calendar.php" class="snap-card" style="--snap:#dc3545">
-                <span class="s-icon"><i class="bi bi-alarm" aria-hidden="true"></i></span>
                 <div>
                     <div class="s-val"><?= count($deadlineSoon) ?></div>
                     <div class="s-lbl">Deadlines in 14 days</div>
                 </div>
             </a>
             <a href="tasks.php" class="snap-card" style="--snap:#6f42c1">
-                <span class="s-icon"><i class="bi bi-check2-square" aria-hidden="true"></i></span>
                 <div>
                     <div class="s-val"><?= $tasksReady ? $myOpenTasks : (int)$thisMonth ?></div>
                     <div class="s-lbl"><?= $tasksReady ? 'My open tasks' : 'Added this month' ?></div>
@@ -960,18 +956,16 @@ $job_sites = [
             <section class="dash-panel home-card">
                 <header class="home-card__head">
                     <h3>My tasks</h3>
-                    <a href="tasks.php" class="home-card__link">All tasks <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    <a href="tasks.php" class="home-card__link">All tasks</a>
                 </header>
                 <?php if (!$tasksReady): ?>
                     <div class="home-empty">
-                        <i class="bi bi-database" aria-hidden="true"></i>
                         <p>Tasks need a quick database update before they can be used.</p>
                     </div>
                 <?php elseif (!$myTasks): ?>
                     <div class="home-empty">
-                        <i class="bi bi-check-circle" aria-hidden="true"></i>
                         <p>You're all caught up. Nothing on your list.</p>
-                        <a href="tasks.php?new=1" class="home-action home-action--small"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a task</a>
+                        <a href="tasks.php?new=1" class="home-action home-action--small">Add a task</a>
                     </div>
                 <?php else: ?>
                     <ul class="home-tasks">
@@ -983,7 +977,7 @@ $job_sites = [
                             <span class="home-task__prio prio-<?= $prio ?>" title="<?= ucfirst($prio) ?> priority"></span>
                             <a href="tasks.php" class="home-task__title"><?= htmlspecialchars($t['title']) ?></a>
                             <?php if ($t['contact_id'] && $t['c_name']): ?>
-                                <a href="contact_preview.php?id=<?= (int)$t['contact_id'] ?>" class="home-chip" title="Open student"><i class="bi bi-person" aria-hidden="true"></i> <?= htmlspecialchars(trim($t['c_name'] . ' ' . $t['c_surname'])) ?></a>
+                                <a href="contact_preview.php?id=<?= (int)$t['contact_id'] ?>" class="home-chip" title="Open student"><?= htmlspecialchars(trim($t['c_name'] . ' ' . $t['c_surname'])) ?></a>
                             <?php endif; ?>
                             <span class="home-due due-<?= $dueTone ?>"><?= htmlspecialchars($dueLbl) ?></span>
                         </li>
@@ -996,11 +990,10 @@ $job_sites = [
             <section class="dash-panel home-card">
                 <header class="home-card__head">
                     <h3>Coming up this week</h3>
-                    <a href="calendar.php" class="home-card__link">Calendar <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    <a href="calendar.php" class="home-card__link">Calendar</a>
                 </header>
                 <?php if (!$weekAhead): ?>
                     <div class="home-empty">
-                        <i class="bi bi-sunrise" aria-hidden="true"></i>
                         <p>Nothing due in the next 7 days.</p>
                     </div>
                 <?php else: ?>
@@ -1047,7 +1040,6 @@ $job_sites = [
                     <a href="<?= htmlspecialchars($url) ?>" target="_blank" rel="noopener" class="job-icon-card" title="Open <?= htmlspecialchars($title) ?> in a new tab">
                         <span class="job-mono" style="background:<?= $col ?>" aria-hidden="true"><?= htmlspecialchars($mono) ?></span>
                         <span class="job-name"><?= htmlspecialchars($lbl) ?></span>
-                        <i class="bi bi-arrow-up-right job-ext" aria-hidden="true"></i>
                     </a>
                     <?php endforeach; ?>
                 </div>
@@ -1059,11 +1051,10 @@ $job_sites = [
         <section class="dash-panel home-card">
             <header class="home-card__head">
                 <h3>Job market headlines</h3>
-                <a href="news.php" class="home-card__link">All news <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                <a href="news.php" class="home-card__link">All news</a>
             </header>
             <?php if (!$headlines): ?>
                 <div class="home-empty home-empty--row">
-                    <i class="bi bi-newspaper" aria-hidden="true"></i>
                     <p>Open <a href="news.php">News</a> to load this week's UK job-market stories.</p>
                 </div>
             <?php else: ?>
@@ -1088,47 +1079,38 @@ $job_sites = [
 
         <div class="stat-grid">
             <a href="contacts.php" class="stat-card" style="--accent:#6c757d">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#333"><?= $stats['total'] ?></div>
                 <div class="stat-lbl">Total Contacts</div>
             </a>
             <a href="contacts.php?status_filter=active" class="stat-card" style="--accent:#1a7f5a">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#1a7f5a"><?= $stats['active'] ?></div>
                 <div class="stat-lbl">Active</div>
             </a>
             <a href="contacts.php?status_filter=inactive" class="stat-card" style="--accent:#dc3545">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#dc3545"><?= $stats['inactive'] ?></div>
                 <div class="stat-lbl">Inactive</div>
             </a>
             <a href="contacts.php?status_filter=opted_out" class="stat-card" style="--accent:#fd7e14">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#fd7e14"><?= $stats['opted_out'] ?></div>
                 <div class="stat-lbl">Opted Out</div>
             </a>
             <a href="contacts.php?status_filter=defaulter" class="stat-card" style="--accent:#dc3545">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#dc3545"><?= $stats['defaulters'] ?></div>
                 <div class="stat-lbl">Defaulters</div>
             </a>
             <a href="contacts.php?status_filter=no_contact" class="stat-card" style="--accent:#6c757d">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#6c757d"><?= $stats['no_contact'] ?></div>
                 <div class="stat-lbl">No Contact</div>
             </a>
             <div class="stat-card" style="--accent:#6f42c1">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#6f42c1"><?= $thisMonth ?></div>
                 <div class="stat-lbl">Added This Month</div>
             </div>
             <div class="stat-card" style="--accent:#dc3545">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#dc3545"><?= $stats['deadline_reached'] ?></div>
                 <div class="stat-lbl">Deadlines Hit</div>
             </div>
             <a href="contacts.php?placed_filter=placed" class="stat-card" style="--accent:#0d6efd">
-                <span class="stat-icon"></span>
                 <div class="stat-num" style="color:#0d6efd"><?= $stats['placed'] ?></div>
                 <div class="stat-lbl">Placed</div>
             </a>
