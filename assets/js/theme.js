@@ -2,8 +2,9 @@
  * Light / dark mode switch (see includes/ui.php).
  *
  * The theme is already set on <html data-theme> before the page draws; this
- * adds the sun/moon button to the top bar (or a floating one on pages without
- * it, like Login) and saves the choice on this device.
+ * adds the "Light mode" / "Dark mode" switch to the top bar (or a floating
+ * sun/moon button on pages without one, like Login) and saves the choice on
+ * this device.
  *
  * Pages can react to a change (for example to redraw charts):
  *   document.addEventListener('crm-theme-change', e => e.detail.theme)
@@ -20,9 +21,16 @@
 
     function paint(btn) {
         var dark = current() === 'dark';
-        btn.innerHTML = '<i class="bi ' + (dark ? 'bi-sun' : 'bi-moon') + '" aria-hidden="true"></i>';
-        btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
-        btn.title = dark ? 'Light mode' : 'Dark mode';
+        if (btn.classList.contains('theme-toggle--text')) {
+            // Top bar: words, not an icon. It names the mode you switch to.
+            btn.textContent = dark ? 'Light mode' : 'Dark mode';
+            btn.removeAttribute('aria-label');
+            btn.removeAttribute('title');
+        } else {
+            btn.innerHTML = '<i class="bi ' + (dark ? 'bi-sun' : 'bi-moon') + '" aria-hidden="true"></i>';
+            btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+            btn.title = dark ? 'Light mode' : 'Dark mode';
+        }
         btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
     }
 
@@ -45,9 +53,10 @@
         btn.type = 'button';
         btn.className = 'theme-toggle';
         btn.addEventListener('click', window.CrmTheme.toggle);
-        paint(btn);
 
         var actions = document.querySelector('.top-nav .user-actions');
+        if (actions) btn.classList.add('theme-toggle--text');
+        paint(btn);
         if (actions) {
             var profile = actions.querySelector('.profile-menu-container');
             actions.insertBefore(btn, profile || null);

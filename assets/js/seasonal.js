@@ -192,6 +192,14 @@
     function paint(btn) {
         var on = isOn();
         var name = season === 'christmas' ? 'Christmas theme' : 'New Year theme';
+        if (btn.classList.contains('festive-toggle--menu')) {
+            // Account menu item: "Christmas theme: On"
+            btn.textContent = name + ': ' + (on ? 'On' : 'Off');
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.removeAttribute('aria-label');
+            btn.removeAttribute('title');
+            return;
+        }
         btn.innerHTML = '<i class="bi ' + (season === 'christmas' ? 'bi-snowflake' : 'bi-stars') + '" aria-hidden="true"></i>';
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         btn.setAttribute('aria-label', (on ? 'Turn off the ' : 'Turn on the ') + name);
@@ -226,6 +234,14 @@
         btn.type = 'button';
         btn.className = 'festive-toggle';
         btn.addEventListener('click', toggle);
+        // Shared top bar: an item in the account menu, above "Log out".
+        var menu = document.querySelector('.crm-topnav .profile-dropdown');
+        if (menu) {
+            btn.classList.add('festive-toggle--menu');
+            paint(btn);
+            menu.insertBefore(btn, menu.querySelector('.tn-menu-logout'));
+            return;
+        }
         paint(btn);
         var actions = document.querySelector('.top-nav .user-actions');
         if (actions) {

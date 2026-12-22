@@ -90,7 +90,7 @@ Most pages follow the same pattern. Using `pages/tasks.php` as the example:
 6. **Role.** The page reads the user's row from `users` (`SELECT username, email, profile_pic, role …`). The role used for decisions comes from the database, not from the session, on all the newer pages. Some older actions still use `$_SESSION['role']`; see [security.md](security.md#roles-and-where-they-are-checked).
 7. **Activity.** Most pages update `users.last_login_time`, `last_ip_address` and `last_page_visited`. "Staff Online Now" on the dashboard is anyone with `last_login_time` in the last 15 minutes.
 8. **CSRF token.** `$csrfToken = CsrfToken::generate();` The token is printed into forms (`CsrfToken::field()` or a hidden `csrf_token` input) and into the page's JavaScript for `fetch()` calls.
-9. **HTML.** In `<head>`: the Inter font, the page's own CSS (with `?v=<filemtime>` so browsers pick up changes) and `<?= crm_head_assets() ?>`. In the body: the top bar with `crm_notification_bell()` and the profile menu, `render_profile_modal($userData)` (outside the header), `crm_sidebar()`, then the page content.
+9. **HTML.** In `<head>`: the Inter font, the page's own CSS (with `?v=<filemtime>` so browsers pick up changes) and `<?= crm_head_assets() ?>`. In the body: the shared top bar `<?= crm_top_nav(['username' => $username, 'profile_pic' => $profile_pic]) ?>` (includes/topnav.php), `render_profile_modal($userData)` (outside the header), `crm_sidebar()`, then the page content.
 
 Pages that are not full screens skip parts of this: `ExportContacts.php` and `ReportsExport.php` output a file; `Login.php` loads `ui.php` for the theme but has no sidebar.
 
@@ -117,6 +117,7 @@ The newer endpoints (`process_tasks.php`, `process_support.php`, `process_notifi
 | File | Public functions and constants | Used by |
 |---|---|---|
 | `ui.php` | `crm_asset_url($path)`, `crm_head_assets()`. Runs `crm_enforce_maintenance()` when loaded. | Every page |
+| `topnav.php` | `crm_top_nav($options)` (the top bar: logo, text shortcuts, Alerts, Light/Dark mode, account menu; options `username`, `profile_pic`, `home`, `menu`), `crm_top_nav_links($home)` (the shortcuts), `crm_initials($name)`, `crm_has_own_photo($pic)` | Every signed-in page |
 | `nav.php` | `crm_nav_items()` (the menu: file, icon, label, boss-only), `crm_nav_active($page)`, `crm_sidebar($role = null)` | Every page |
 | `app_settings.php` | `crm_settings_defaults()`, `crm_settings_file()`, `crm_settings($reload)`, `crm_setting($key)`, `crm_save_settings($values)`, `crm_can_export($role)`, `crm_enforce_maintenance()` | Settings, exports, dashboard, maintenance |
 | `profile_modal.php` | `crm_modal_assets()`, `render_profile_modal($userData)` | Every page with a profile menu |
@@ -147,7 +148,8 @@ Most modules wrap their functions in `if (!function_exists(...))` so they can be
 | inline script | Sets `<html data-theme="light|dark">` before the page draws, from `localStorage['crm-theme']`, or the Windows/OS setting on first visit. |
 | `assets/css/icons.css` | The icon set (generated, see below). |
 | `assets/css/theme.css` | Shared dark-mode overrides. |
-| `assets/js/theme.js` | Adds the sun/moon switch to the top bar (a floating one on pages without it, such as Login) and saves the choice. Fires a `crm-theme-change` event so charts can redraw. |
+| `assets/css/topnav.css`, `assets/js/topnav.js` | The shared top bar's look, and opening/closing its account menu (click, click outside, Esc). |
+| `assets/js/theme.js` | Adds the "Light mode" / "Dark mode" switch to the top bar (a floating sun/moon button on pages without it, such as Login) and saves the choice. Fires a `crm-theme-change` event so charts can redraw. |
 | `assets/css/notify-bell.css`, `assets/js/notifications.js` | The notifications bell. |
 | `assets/css/crm-modal.css`, `assets/js/crm-modal.js` | Shared popups: `CrmModal.open('id')`, `CrmModal.close('id')`, Esc and backdrop to close, focus handling. Also the My Profile popup (`openProfilePopup()`, `saveProfile()`). |
 

@@ -85,8 +85,8 @@
       badge.textContent = text;
       badge.hidden = n === 0;
     }
-    btn.setAttribute('aria-label', n ? 'Notifications, ' + n + ' unread' : 'Notifications');
-    btn.title = n ? n + ' unread notification' + (n === 1 ? '' : 's') : 'Notifications';
+    btn.setAttribute('aria-label', n ? 'Alerts, ' + n + ' unread' : 'Alerts');
+    btn.title = n ? n + ' unread alert' + (n === 1 ? '' : 's') : 'Alerts';
     btn.classList.toggle('has-unread', n > 0);
     document.querySelectorAll('[data-notify-count]').forEach(function (el) {
       el.textContent = text;

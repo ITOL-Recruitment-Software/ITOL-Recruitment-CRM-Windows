@@ -1,0 +1,301 @@
+/* =====================================================
+   TOP BAR — shared by every signed-in page
+   (crm_top_nav() in includes/topnav.php)
+
+   Logo | text shortcuts (teal underline on the current page)
+   ...  Alerts · Light/Dark mode · account button (initials or photo)
+
+   Words, not icons. Page stylesheets still set the bar's height
+   (--top-nav-height) and position; this file sets what is in it.
+   Light mode first; dark mode at the bottom.
+===================================================== */
+
+.top-nav.crm-topnav {
+    align-items: stretch;
+    background: rgba(255, 255, 255, 0.92);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: none;
+}
+
+.crm-topnav .nav-content {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0;
+}
+
+.crm-topnav .menu-toggle {
+    margin-right: 14px;
+}
+
+.crm-topnav .brand-logo {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+}
+
+.crm-topnav .tn-divider {
+    flex: none;
+    width: 1px;
+    height: 26px;
+    margin: 0 22px;
+    background: rgba(15, 23, 42, 0.12);
+}
+
+/* ── Shortcuts ─────────────────────────────────────── */
+.crm-topnav .tn-links {
+    display: flex;
+    align-items: stretch;
+    align-self: stretch;
+    gap: 28px;
+    min-width: 0;
+}
+
+.crm-topnav .tn-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 2px;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px; /* sit on the bar's bottom line */
+    color: #475569;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.crm-topnav .tn-link:hover {
+    color: #0f172a;
+    border-bottom-color: rgba(0, 178, 169, 0.35);
+}
+
+.crm-topnav .tn-link.is-current {
+    color: #0f172a;
+    font-weight: 600;
+    border-bottom-color: #00b2a9;
+}
+
+.crm-topnav .tn-link:focus-visible,
+.crm-topnav .nb-btn:focus-visible,
+.crm-topnav .theme-toggle:focus-visible,
+.crm-topnav .tn-avatar:focus-visible {
+    outline: 2px solid #00b2a9;
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+
+/* ── Right-hand side ───────────────────────────────── */
+.crm-topnav .user-actions {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    margin-left: auto;
+    padding-left: 24px;
+}
+
+/* Alerts: text with the unread count beside it */
+.crm-topnav .nb-btn {
+    width: auto;
+    height: 36px;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    gap: 7px;
+}
+
+.crm-topnav .nb-btn:hover,
+.crm-topnav .nb.is-open .nb-btn {
+    background: transparent;
+    color: #0f172a;
+}
+
+.crm-topnav .nb-badge {
+    position: static;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border: 0;
+    font-size: 0.7rem;
+}
+
+/* Light mode / Dark mode */
+.crm-topnav .theme-toggle.theme-toggle--text {
+    width: auto;
+    height: 36px;
+    margin: 0;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.crm-topnav .theme-toggle.theme-toggle--text:hover {
+    background: transparent;
+    color: #0f172a;
+}
+
+/* Account button: initials, or the photo on top when there is one */
+.crm-topnav .tn-avatar {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #00b2a9;
+    color: #ffffff;
+    box-shadow: none;
+    cursor: pointer;
+    transition: box-shadow 0.15s ease;
+}
+
+.crm-topnav .tn-avatar:hover {
+    transform: none;
+    box-shadow: 0 0 0 3px rgba(0, 178, 169, 0.25);
+}
+
+.crm-topnav .tn-avatar > * {
+    pointer-events: none; /* clicks land on the button */
+}
+
+.crm-topnav .tn-initials {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.crm-topnav .tn-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* ── Account menu ──────────────────────────────────── */
+.crm-topnav .profile-dropdown {
+    top: calc(100% + 12px);
+    min-width: 220px;
+}
+
+.crm-topnav .tn-menu-name {
+    margin: 0;
+    padding: 8px 16px 10px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+    margin-bottom: 6px;
+    color: #0f172a;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.crm-topnav .profile-dropdown .festive-toggle--menu {
+    display: flex;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #333333;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    justify-content: flex-start;
+    text-align: left;
+    cursor: pointer;
+}
+
+.crm-topnav .profile-dropdown .festive-toggle--menu:hover {
+    background: rgba(0, 178, 169, 0.07);
+}
+
+.crm-topnav .profile-dropdown .festive-toggle--menu:focus-visible {
+    outline: 2px solid #00b2a9;
+    outline-offset: -2px;
+}
+
+.crm-topnav .tn-menu-logout {
+    border-top: 1px solid rgba(15, 23, 42, 0.07);
+    margin-top: 6px;
+}
+
+/* ── Smaller screens ───────────────────────────────── */
+@media (max-width: 1180px) {
+    .crm-topnav .tn-links { gap: 20px; }
+    .crm-topnav .tn-divider { margin: 0 16px; }
+}
+
+/* The shortcuts are all in the sidebar too, so they go first */
+@media (max-width: 960px) {
+    .crm-topnav .tn-links,
+    .crm-topnav .tn-divider { display: none; }
+    .crm-topnav .user-actions { gap: 16px; }
+}
+
+@media (max-width: 560px) {
+    .crm-topnav .theme-toggle.theme-toggle--text { font-size: 0.82rem; }
+    .crm-topnav .nb-btn { font-size: 0.82rem; }
+    .crm-topnav .user-actions { gap: 12px; padding-left: 8px; }
+}
+
+/* ── Dark mode ─────────────────────────────────────── */
+html[data-theme="dark"] .top-nav.crm-topnav {
+    background: rgba(17, 24, 39, 0.96);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+}
+
+html[data-theme="dark"] .crm-topnav .tn-divider { background: rgba(255, 255, 255, 0.12); }
+
+html[data-theme="dark"] .crm-topnav .tn-link,
+html[data-theme="dark"] .crm-topnav .nb-btn,
+html[data-theme="dark"] .crm-topnav .theme-toggle.theme-toggle--text {
+    color: #cbd5e1;
+    background: transparent;
+    border-color: transparent;
+}
+
+html[data-theme="dark"] .crm-topnav .tn-link:hover,
+html[data-theme="dark"] .crm-topnav .tn-link.is-current,
+html[data-theme="dark"] .crm-topnav .nb-btn:hover,
+html[data-theme="dark"] .crm-topnav .nb.is-open .nb-btn,
+html[data-theme="dark"] .crm-topnav .theme-toggle.theme-toggle--text:hover {
+    color: #ffffff;
+    background: transparent;
+}
+
+html[data-theme="dark"] .crm-topnav .tn-link:hover { border-bottom-color: rgba(45, 212, 191, 0.4); }
+html[data-theme="dark"] .crm-topnav .tn-link.is-current { border-bottom-color: #2dd4bf; }
+
+html[data-theme="dark"] .crm-topnav .tn-avatar { background: #0d9488; }
+
+html[data-theme="dark"] .crm-topnav .tn-menu-name {
+    color: #f1f5f9;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .crm-topnav .tn-menu-logout { border-top-color: rgba(255, 255, 255, 0.08); }
+
+html[data-theme="dark"] .crm-topnav .profile-dropdown .festive-toggle--menu { color: #e5e7eb; }
+html[data-theme="dark"] .crm-topnav .profile-dropdown .festive-toggle--menu:hover { background: rgba(255, 255, 255, 0.06); }

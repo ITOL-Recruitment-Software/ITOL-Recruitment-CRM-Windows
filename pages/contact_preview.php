@@ -460,27 +460,7 @@ usort($timeline, function ($a, $b) {
 <body style="scrollbar-width: none; -ms-overflow-style: none;">
 
 <!-- HEADER -->
-<header class="top-nav">
-    <div class="nav-content">
-        <a href="Boss_dashboard.php" class="brand-logo">
-            <img src="../assets/img/ITOL_logo.png" alt="ABS Logo">
-        </a>
-        <div class="user-actions">
-            <span class="welcome-text">Welcome back, <strong><?php echo htmlspecialchars($username); ?></strong></span>
-            <?= crm_notification_bell() ?>
-            <div class="profile-menu-container">
-                <img src="<?php echo htmlspecialchars($profile_pic); ?>"
-                     alt="Profile"
-                     class="nav-profile-pic"
-                     id="profilePicTrigger">
-                <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
-                    <a href="logout.php">Logout</a>
-                </div>
-            </div>
-        </div>
-    </div>
-</header>
+<?= crm_top_nav(['username' => $username ?? '', 'profile_pic' => $profile_pic ?? '', 'menu' => false]) ?>
 <?php render_profile_modal($userData ?? []); ?>
 
 <?php if ($isPlaced): ?>
@@ -1223,14 +1203,7 @@ document.addEventListener('click', async function (event) {
     else alert('Update failed. Check the browser console for details.');
 });
 
-document.getElementById('profilePicTrigger').addEventListener('click', function (e) {
-    e.stopPropagation();
-    document.getElementById('profileDropdown').classList.toggle('show');
-});
-document.addEventListener('click', function (e) {
-    const dropdown = document.getElementById('profileDropdown');
-    if (dropdown && !e.target.closest('.profile-menu-container')) dropdown.classList.remove('show');
-});
+// The account menu is opened and closed by assets/js/topnav.js.
 
 
 function toggleNotice(id, noticeColumn, currentStatus) {

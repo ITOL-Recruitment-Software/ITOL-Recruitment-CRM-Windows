@@ -20,7 +20,7 @@ The themes work on every page that uses the shared page head, including Login, a
 
 ## Turning it off
 
-- **For yourself:** the snowflake (Christmas) or sparkle (New Year) button in the top bar, next to the light/dark button. It's saved on that device (`localStorage` key `crm-festive` = `off`). Click again to turn it back on.
+- **For yourself:** open the account menu (your initials or photo, top right) and click **Christmas theme: On** (or **New Year theme: On**) to turn it off. It's saved on that device (`localStorage` key `crm-festive` = `off`). Click again to turn it back on.
 - **For everyone:** Settings → System → **Festive themes** (bosses), setting key `festive_theme` in `config/data/settings.json`. It's on by default. When it's off, the festive files aren't loaded at all and the greeting stays normal.
 - **Preview** at any time of year by adding `?season=christmas` or `?season=newyear` to any page address. This works even when the setting is off.
 

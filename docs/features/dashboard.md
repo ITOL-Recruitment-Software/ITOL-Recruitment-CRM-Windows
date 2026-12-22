@@ -9,7 +9,7 @@ From top to bottom:
 | Section | What it shows | Who |
 |---|---|---|
 | **Greeting (tab bar, right)** | Today's date, a greeting and a one-line summary (tasks due, deadlines this week, next bank holiday; in December also "N days until Christmas"). On Christmas Eve/Day, Boxing Day, New Year's Eve and 1–2 Jan the greeting is festive (see [festive-themes.md](festive-themes.md)). Under 900px wide it moves under the tabs. | Everyone |
-| **Quick buttons (top bar)** | New task (`tasks.php?new=1`), New contact (`contacts.php?new=1`, opens the Add form for bosses), ATS check, Calendar. Dashboard only. Under 1280px wide they sit under the tab bar instead (`.dash-quick`). Styles: `.top-quick` in `assets/css/home.css`. | Everyone |
+| **Top bar** | The shared bar on every page (`crm_top_nav()`, see [architecture.md](../architecture.md#shared-modules-in-includes)): Dashboard, ATS check, Calendar and New contact as text links, the current page underlined; then Alerts, Light/Dark mode and the account menu. Under 960px wide the links hide (they're in the sidebar too). | Everyone |
 | **Summary cards** | Active students (→ Contacts), Placed (→ Reports), Deadlines in 14 days (→ Calendar), My open tasks (→ Tasks; shows "Added this month" instead if the `tasks` table is missing) | Everyone |
 | **My tasks** | The user's next six open tasks with priority and due label ("Today", "3 days late") | Everyone (empty with a hint if the `tasks` table is missing) |
 | **Coming up this week** | Deadlines, tasks and bank holidays in the next 7 days (up to 8) | Everyone |

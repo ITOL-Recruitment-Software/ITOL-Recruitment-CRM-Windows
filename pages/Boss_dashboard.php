@@ -847,31 +847,7 @@ $job_sites = [
 </head>
 <body>
 
-<header class="top-nav">
-    <div class="nav-content">
-        <button type="button" class="menu-toggle" id="menuToggle" aria-label="Open navigation menu" aria-expanded="false">
-            <i class="bi bi-list"></i>
-        </button>
-        <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ABS Logo"></a>
-        <nav class="top-quick" aria-label="Quick actions">
-            <a href="tasks.php?new=1" class="top-quick__btn top-quick__btn--primary">New task</a>
-            <a href="contacts.php?new=1" class="top-quick__btn">New contact</a>
-            <a href="ATS_dashboard.php" class="top-quick__btn">ATS check</a>
-            <a href="calendar.php" class="top-quick__btn">Calendar</a>
-        </nav>
-        <div class="user-actions">
-            <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username) ?></strong></span>
-            <?= crm_notification_bell() ?>
-            <div class="profile-menu-container">
-                <img src="<?= htmlspecialchars($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
-                <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
-                    <a href="logout.php">Logout</a>
-                </div>
-            </div>
-        </div>
-    </div>
-</header>
+<?= crm_top_nav(['username' => $username ?? '', 'profile_pic' => $profile_pic ?? '']) ?>
 <?php render_profile_modal($userData ?? []); ?>
 
 <?php crm_sidebar(); ?>
@@ -912,12 +888,6 @@ $job_sites = [
         <p class="dash-greet__summary"><?= htmlspecialchars($dashSummary) ?></p>
     </div>
     </div>
-    <nav class="dash-quick" aria-label="Quick actions">
-        <a href="tasks.php?new=1" class="top-quick__btn top-quick__btn--primary">New task</a>
-        <a href="contacts.php?new=1" class="top-quick__btn">New contact</a>
-        <a href="ATS_dashboard.php" class="top-quick__btn">ATS check</a>
-        <a href="calendar.php" class="top-quick__btn">Calendar</a>
-    </nav>
     
     <!-- ══════════ TAB: DASHBOARD ══════════ -->
     <div class="tab-panel active" id="tab-dashboard">
@@ -1364,7 +1334,7 @@ document.querySelectorAll('.dash-tab').forEach(btn => {
 // ── Profile ──────────────────────────────────────────────
 function toggleProfileMenu() { document.getElementById('profileDropdown').classList.toggle('show'); }
 window.onclick = e => {
-    if(!e.target.matches('.nav-profile-pic'))
+    if(!e.target.closest('.profile-menu-container'))
         document.getElementById('profileDropdown').classList.remove('show');
 };
 

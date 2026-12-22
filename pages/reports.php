@@ -231,30 +231,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
 </head>
 <body>
 
-<header class="top-nav">
-    <div class="nav-content">
-        <button type="button" class="menu-toggle" id="menuToggle" aria-label="Open navigation menu" aria-expanded="false">
-            <i class="bi bi-list"></i>
-        </button>
-        <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ABS Logo"></a>
-        <div class="user-actions">
-            <span class="welcome-text">Welcome back, <strong><?php echo htmlspecialchars($username); ?></strong></span>
-
-            <!-- Profile Container -->
-            <?= crm_notification_bell() ?>
-            <div class="profile-menu-container">
-                <img src="<?php echo htmlspecialchars($profile_pic); ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
-
-                <!-- The Popup Menu -->
-                <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
-                    <a href="logout.php">Logout</a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-</header>
+<?= crm_top_nav(['username' => $username ?? '', 'profile_pic' => $profile_pic ?? '']) ?>
 <?php render_profile_modal($userData ?? []); ?>
 <?php crm_sidebar(); ?>
 
