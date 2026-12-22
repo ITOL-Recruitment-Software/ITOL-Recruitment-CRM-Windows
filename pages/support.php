@@ -202,8 +202,8 @@ function support_form_fields(string $prefix): void
             <div class="profile-menu-container">
                 <img src="<?= $e($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -218,7 +218,7 @@ function support_form_fields(string $prefix): void
 
     <div class="sp-header">
         <div>
-            <h1 class="sp-header__title"><i class="bi bi-headset" aria-hidden="true"></i> Support</h1>
+            <h1 class="sp-header__title">Support</h1>
             <p class="sp-header__sub">
                 <?= $isBoss
                     ? 'Every ticket from the team in one place. Reply, and mark tickets In progress or Resolved.'
@@ -253,7 +253,7 @@ function support_form_fields(string $prefix): void
             <section class="sp-card" aria-labelledby="newTicketTitle">
                 <div class="sp-card__head">
                     <div>
-                        <h2 class="sp-card__title" id="newTicketTitle"><i class="bi bi-pencil-square" aria-hidden="true"></i> New ticket</h2>
+                        <h2 class="sp-card__title" id="newTicketTitle">New ticket</h2>
                         <p class="sp-card__sub">The more detail you give, the quicker it can be sorted.</p>
                     </div>
                 </div>
@@ -261,7 +261,7 @@ function support_form_fields(string $prefix): void
                     <?php support_form_fields('tf'); ?>
                     <div class="sp-form__actions">
                         <button type="submit" class="sp-btn sp-btn--primary" id="ticketSubmit">
-                            <i class="bi bi-send" aria-hidden="true"></i> Send ticket
+                            Send ticket
                         </button>
                         <p class="sp-form__status" id="ticketStatus" role="status" aria-live="polite" hidden></p>
                     </div>
@@ -317,7 +317,7 @@ function support_form_fields(string $prefix): void
 
         <aside class="sp-side">
             <section class="sp-card sp-card--help" aria-labelledby="quickHelpTitle">
-                <h2 class="sp-card__title" id="quickHelpTitle"><i class="bi bi-lightbulb" aria-hidden="true"></i> Quick help</h2>
+                <h2 class="sp-card__title" id="quickHelpTitle">Quick help</h2>
                 <ul class="sp-help">
                     <li>
                         <span class="sp-help__icon"><i class="bi bi-windows" aria-hidden="true"></i></span>
@@ -352,7 +352,7 @@ function support_form_fields(string $prefix): void
 
             <?php if ($ready): ?>
             <section class="sp-card sp-card--status" aria-labelledby="statusGuideTitle">
-                <h2 class="sp-card__title" id="statusGuideTitle"><i class="bi bi-info-circle" aria-hidden="true"></i> What the statuses mean</h2>
+                <h2 class="sp-card__title" id="statusGuideTitle">What the statuses mean</h2>
                 <dl class="sp-status-guide">
                     <div><dt><span class="sp-badge sp-badge--open">Open</span></dt><dd>Received, waiting to be picked up.</dd></div>
                     <div><dt><span class="sp-badge sp-badge--in_progress">In progress</span></dt><dd>Someone is working on it.</dd></div>
@@ -408,7 +408,7 @@ function support_form_fields(string $prefix): void
             </div>
             <div class="sp-reply__actions">
                 <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Close</button>
-                <button type="submit" class="crm-btn crm-btn--primary" id="tmReplyBtn"><i class="bi bi-send" aria-hidden="true"></i> Send reply</button>
+                <button type="submit" class="crm-btn crm-btn--primary" id="tmReplyBtn">Send reply</button>
             </div>
         </form>
     </div>
@@ -431,7 +431,7 @@ function support_form_fields(string $prefix): void
         </div>
         <div class="crm-modal__footer">
             <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
-            <button type="submit" class="crm-btn crm-btn--primary" id="ticketSubmit"><i class="bi bi-send" aria-hidden="true"></i> Send ticket</button>
+            <button type="submit" class="crm-btn crm-btn--primary" id="ticketSubmit">Send ticket</button>
         </div>
     </form>
 </div>

@@ -180,8 +180,8 @@ $pageConfig = [
             <div class="profile-menu-container">
                 <img src="<?= $e($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -196,7 +196,7 @@ $pageConfig = [
 
     <div class="tk-header">
         <div class="tk-header__text">
-            <h1 class="tk-header__title"><i class="bi bi-check2-square" aria-hidden="true"></i> Tasks</h1>
+            <h1 class="tk-header__title">Tasks</h1>
             <p class="tk-header__sub">
                 <?= $isBoss
                     ? 'Your to-do list and the whole team’s. Give tasks to anyone, link them to a student and keep an eye on what’s overdue.'
@@ -416,7 +416,7 @@ $pageConfig = [
         </div>
         <div class="crm-modal__footer">
             <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Keep it</button>
-            <button type="button" class="crm-btn tk-btn-danger" id="dmConfirm"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+            <button type="button" class="crm-btn tk-btn-danger" id="dmConfirm">Delete</button>
         </div>
     </div>
 </div>

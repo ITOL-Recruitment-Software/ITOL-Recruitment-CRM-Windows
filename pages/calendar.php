@@ -186,8 +186,8 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
             <div class="profile-menu-container">
                 <img src="<?= $e($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -204,7 +204,7 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
     <section class="cal-header" aria-labelledby="calTitle">
         <div class="cal-header__top">
             <div>
-                <h1 class="cal-header__title" id="calTitle"><i class="bi bi-calendar3" aria-hidden="true"></i> Calendar</h1>
+                <h1 class="cal-header__title" id="calTitle">Calendar</h1>
                 <p class="cal-header__sub">Deadlines, starts, placements, task due dates and bank holidays in one place.</p>
             </div>
             <div class="cal-header__actions">
@@ -308,7 +308,7 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
             <section class="cal-card cal-agenda" id="agendaView" aria-labelledby="agendaTitle"<?= $view === 'agenda' ? '' : ' hidden' ?>>
                 <div class="cal-card__head">
                     <div>
-                        <h2 class="cal-card__title" id="agendaTitle"><i class="bi bi-calendar-week" aria-hidden="true"></i> Next 60 days</h2>
+                        <h2 class="cal-card__title" id="agendaTitle">Next 60 days</h2>
                         <p class="cal-card__sub"><?= $e($fmt($agendaFrom, 'j M Y')) ?> to <?= $e($fmt($agendaTo, 'j M Y')) ?></p>
                     </div>
                     <a class="cal-btn cal-btn--primary" href="tasks.php?new=1"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add task</a>
@@ -361,7 +361,7 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
 
         <aside class="cal-side">
             <section class="cal-card" aria-labelledby="soonTitle">
-                <h2 class="cal-card__title" id="soonTitle"><i class="bi bi-alarm" aria-hidden="true"></i> Coming up</h2>
+                <h2 class="cal-card__title" id="soonTitle">Coming up</h2>
                 <p class="cal-card__sub">The next 14 days<?= $isBoss && $staff === '' ? ', whole team' : '' ?></p>
                 <ul class="cal-soon">
                     <?php foreach ($types as $t => $info): ?>
@@ -376,7 +376,7 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
             </section>
 
             <section class="cal-card" aria-labelledby="holTitle">
-                <h2 class="cal-card__title" id="holTitle"><i class="bi bi-flag" aria-hidden="true"></i> Upcoming bank holidays</h2>
+                <h2 class="cal-card__title" id="holTitle">Upcoming bank holidays</h2>
                 <p class="cal-card__sub">England &amp; Wales</p>
                 <?php if (!$upcomingHolidays): ?>
                     <p class="cal-muted">No upcoming bank holidays listed.</p>

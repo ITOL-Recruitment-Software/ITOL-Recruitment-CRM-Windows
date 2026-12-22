@@ -363,8 +363,8 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
             <div class="profile-menu-container">
                 <img src="<?= htmlspecialchars($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -412,7 +412,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 
         <!-- ── Personal Information ── -->
         <div class="edit-card">
-            <h3><i class="bi bi-person-badge"></i> Personal Information</h3>
+            <h3>Personal Information</h3>
             <div class="fg">
                 <div class="form-group">
                     <label>First Name</label>
@@ -439,7 +439,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 
         <!-- ── Professional Details ── -->
         <div class="edit-card">
-            <h3><i class="bi bi-briefcase"></i> Professional Details</h3>
+            <h3>Professional Details</h3>
             <div class="fg">
                 <div class="form-group">
                     <label>Profile ID</label>
@@ -476,7 +476,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 
         <!-- ── Course & Package ── -->
         <div class="edit-card">
-            <h3><i class="bi bi-mortarboard"></i> Course & Package</h3>
+            <h3>Course & Package</h3>
             <div class="fg three">
                 <div class="form-group">
                     <label>Course</label>
@@ -522,7 +522,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 
         <!-- ── Dates ── -->
         <div class="edit-card">
-            <h3><i class="bi bi-calendar-event"></i> Dates</h3>
+            <h3>Dates</h3>
             <div class="fg three">
                 <div class="form-group">
                     <label>Enrolled Date</label>
@@ -550,7 +550,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
         $ngReason = (string) (ng_row_value($contact, NG_COL_OTHER_REASON) ?? '');
         ?>
         <div class="edit-card" data-ng>
-            <h3><i class="bi bi-shield-x"></i> No-Guarantee Details</h3>
+            <h3>No-Guarantee Details</h3>
             <div class="fg">
                 <div class="form-group">
                     <label>Exam Passed Date</label>
@@ -586,7 +586,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 
         <!-- ── Social Profiles ── -->
         <div class="edit-card">
-            <h3><i class="bi bi-share"></i> Social Profiles</h3>
+            <h3>Social Profiles</h3>
             <div class="fg">
                 <div class="form-group">
                     <label>LinkedIn URL</label>
@@ -612,7 +612,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
                 <i class="bi bi-x-circle"></i> Cancel
             </a>
             <button type="submit" class="btn-save">
-                <i class="bi bi-check-circle-fill"></i> Save Changes
+                Save Changes
             </button>
         </div>
 

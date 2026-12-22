@@ -163,8 +163,8 @@ $s->close();
                      onclick="toggleProfileMenu()"
                      onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=User&background=00B2A9&color=fff'">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -179,7 +179,7 @@ $s->close();
 
     <div class="ats-hero">
         <div>
-            <h1><i class="bi bi-file-earmark-check" aria-hidden="true"></i> ATS CV Checker</h1>
+            <h1>ATS CV Checker</h1>
             <p>Check a candidate's CV against a job, see the evidence, and get a coaching plan and interview questions.</p>
         </div>
         <?php if ($aiEnabled): ?>
@@ -199,7 +199,7 @@ $s->close();
     <section class="ats-step-panel" data-step="1" aria-labelledby="ats-step1-title">
         <div class="ats-layout">
             <div class="ats-card">
-                <h2 id="ats-step1-title"><i class="bi bi-person-badge" aria-hidden="true"></i> Candidate</h2>
+                <h2 id="ats-step1-title">Candidate</h2>
                 <div id="ats-search-wrap" class="ats-search">
                     <label for="ats-search" class="ats-label">Find a candidate</label>
                     <div class="ats-input-icon">
@@ -211,7 +211,7 @@ $s->close();
                 <div id="ats-candidate"></div>
                 <div id="ats-files" class="ats-files"></div>
 
-                <h2 class="ats-mt"><i class="bi bi-file-person" aria-hidden="true"></i> CV</h2>
+                <h2 class="ats-mt">CV</h2>
                 <div class="ats-drop" id="ats-drop" role="button" tabindex="0" aria-label="Upload a CV file">
                     <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
                     <strong>Drop a CV here or click to choose</strong>
@@ -230,9 +230,9 @@ $s->close();
             </div>
 
             <aside class="ats-card ats-side">
-                <h2><i class="bi bi-clock-history" aria-hidden="true"></i> Previous checks</h2>
+                <h2>Previous checks</h2>
                 <div id="ats-history"></div>
-                <h2 class="ats-mt"><i class="bi bi-lightbulb" aria-hidden="true"></i> Tips</h2>
+                <h2 class="ats-mt">Tips</h2>
                 <ul class="ats-tips">
                     <li>Use the CV the candidate will actually send.</li>
                     <li>Paste the <strong>whole</strong> advert, including the requirements or person specification.</li>
@@ -245,7 +245,7 @@ $s->close();
     <!-- STEP 2 -->
     <section class="ats-step-panel" data-step="2" hidden aria-labelledby="ats-step2-title">
         <div class="ats-card ats-narrow">
-            <h2 id="ats-step2-title"><i class="bi bi-briefcase" aria-hidden="true"></i> Job</h2>
+            <h2 id="ats-step2-title">Job</h2>
             <div class="ats-grid-2">
                 <div class="ats-field">
                     <label for="ats-job-title" class="ats-label">Job title <span aria-hidden="true">*</span></label>
@@ -271,8 +271,8 @@ $s->close();
             <input type="checkbox" id="ats-use-ai" hidden>
             <?php endif; ?>
             <div class="ats-row ats-row-between">
-                <button type="button" class="ats-btn ats-btn-ghost" id="ats-back-2"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</button>
-                <button type="button" class="ats-btn" id="ats-analyse"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Analyse CV</button>
+                <button type="button" class="ats-btn ats-btn-ghost" id="ats-back-2">Back</button>
+                <button type="button" class="ats-btn" id="ats-analyse">Analyse CV</button>
             </div>
         </div>
     </section>
@@ -289,22 +289,22 @@ $s->close();
                 <div class="ats-muted ats-small"><span id="ats-r-confidence"></span> · <span id="ats-r-date"></span></div>
             </div>
             <div class="ats-report-actions">
-                <button type="button" class="ats-btn" id="ats-save"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Save to candidate record</button>
-                <button type="button" class="ats-btn ats-btn-ghost" id="ats-print"><i class="bi bi-printer" aria-hidden="true"></i> Print / PDF</button>
-                <button type="button" class="ats-btn ats-btn-ghost" id="ats-edit-job"><i class="bi bi-pencil" aria-hidden="true"></i> Edit job</button>
-                <button type="button" class="ats-btn ats-btn-ghost" id="ats-new"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> New check</button>
+                <button type="button" class="ats-btn" id="ats-save">Save to candidate record</button>
+                <button type="button" class="ats-btn ats-btn-ghost" id="ats-print">Print / PDF</button>
+                <button type="button" class="ats-btn ats-btn-ghost" id="ats-edit-job">Edit job</button>
+                <button type="button" class="ats-btn ats-btn-ghost" id="ats-new">New check</button>
             </div>
             <div class="ats-breakdown" id="ats-r-breakdown"></div>
         </div>
 
         <div class="ats-card">
             <div class="ats-tabs" role="tablist" aria-label="Report sections">
-                <button type="button" class="ats-tab" role="tab" data-tab="overview" id="ats-tab-overview" aria-controls="ats-panel-overview"><i class="bi bi-grid" aria-hidden="true"></i> Overview</button>
-                <button type="button" class="ats-tab" role="tab" data-tab="requirements" id="ats-tab-requirements" aria-controls="ats-panel-requirements"><i class="bi bi-list-check" aria-hidden="true"></i> Requirements <span class="ats-count" id="ats-tab-req-count">0</span></button>
-                <button type="button" class="ats-tab" role="tab" data-tab="coaching" id="ats-tab-coaching" aria-controls="ats-panel-coaching"><i class="bi bi-mortarboard" aria-hidden="true"></i> Coaching</button>
-                <button type="button" class="ats-tab" role="tab" data-tab="interview" id="ats-tab-interview" aria-controls="ats-panel-interview"><i class="bi bi-chat-dots" aria-hidden="true"></i> Interview prep</button>
-                <button type="button" class="ats-tab" role="tab" data-tab="quality" id="ats-tab-quality" aria-controls="ats-panel-quality"><i class="bi bi-clipboard-check" aria-hidden="true"></i> CV quality</button>
-                <button type="button" class="ats-tab" role="tab" data-tab="ai" id="ats-tab-ai" aria-controls="ats-panel-ai" hidden><i class="bi bi-stars" aria-hidden="true"></i> AI insights</button>
+                <button type="button" class="ats-tab" role="tab" data-tab="overview" id="ats-tab-overview" aria-controls="ats-panel-overview">Overview</button>
+                <button type="button" class="ats-tab" role="tab" data-tab="requirements" id="ats-tab-requirements" aria-controls="ats-panel-requirements">Requirements <span class="ats-count" id="ats-tab-req-count">0</span></button>
+                <button type="button" class="ats-tab" role="tab" data-tab="coaching" id="ats-tab-coaching" aria-controls="ats-panel-coaching">Coaching</button>
+                <button type="button" class="ats-tab" role="tab" data-tab="interview" id="ats-tab-interview" aria-controls="ats-panel-interview">Interview prep</button>
+                <button type="button" class="ats-tab" role="tab" data-tab="quality" id="ats-tab-quality" aria-controls="ats-panel-quality">CV quality</button>
+                <button type="button" class="ats-tab" role="tab" data-tab="ai" id="ats-tab-ai" aria-controls="ats-panel-ai" hidden>AI insights</button>
             </div>
             <div class="ats-tab-panel" role="tabpanel" data-panel="overview" id="ats-panel-overview" aria-labelledby="ats-tab-overview" data-print-title="Overview"></div>
             <div class="ats-tab-panel" role="tabpanel" data-panel="requirements" id="ats-panel-requirements" aria-labelledby="ats-tab-requirements" data-print-title="Requirements" hidden></div>

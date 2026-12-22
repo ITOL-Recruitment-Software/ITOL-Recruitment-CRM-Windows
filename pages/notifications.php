@@ -164,8 +164,8 @@ $pageConfig = [
             <div class="profile-menu-container">
                 <img src="<?= $e($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -180,7 +180,7 @@ $pageConfig = [
 
     <div class="nt-header">
         <div class="nt-header__text">
-            <h1 class="nt-header__title"><i class="bi bi-bell" aria-hidden="true"></i> Notifications</h1>
+            <h1 class="nt-header__title">Notifications</h1>
             <p class="nt-header__sub">
                 Student reminders, tasks and support replies in one place. New ones also show on the bell at the top of every page.
             </p>
@@ -189,7 +189,7 @@ $pageConfig = [
             <div class="nt-header__actions">
                 <?php if ($prefsReady): ?>
                     <button type="button" class="nt-btn nt-btn--ghost" id="prefsBtn">
-                        <i class="bi bi-sliders" aria-hidden="true"></i> Preferences
+                        Preferences
                     </button>
                 <?php endif; ?>
                 <button type="button" class="nt-btn nt-btn--primary" id="markAllBtn"<?= (int) $counts['unread'] === 0 ? ' disabled' : '' ?>>
@@ -242,7 +242,7 @@ $pageConfig = [
                 <div class="nt-foot" id="ntFoot">
                     <button type="button" class="nt-btn nt-btn--ghost" id="moreBtn" hidden>Show older</button>
                     <button type="button" class="nt-link-btn" id="clearReadBtn">
-                        <i class="bi bi-trash3" aria-hidden="true"></i> Clear read notifications
+                        Clear read notifications
                     </button>
                 </div>
             </div>

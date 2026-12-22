@@ -281,8 +281,8 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
             <div class="profile-menu-container">
                 <img src="<?= $e($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -297,7 +297,7 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
 
     <section class="nw-header" aria-labelledby="nwTitle">
         <div>
-            <h1 class="nw-header__title" id="nwTitle"><i class="bi bi-newspaper" aria-hidden="true"></i> Job market news</h1>
+            <h1 class="nw-header__title" id="nwTitle">Job market news</h1>
             <p class="nw-header__sub">UK employment and careers, this week</p>
         </div>
         <div class="nw-header__actions">
@@ -327,7 +327,7 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
                     <h2>No news to show right now</h2>
                     <p><?= $e($news['error'] ?: 'No job-market stories were found for this week.') ?></p>
                     <p class="nw-empty__hint">The news is checked every 30 minutes. Try again in a little while.</p>
-                    <a class="nw-btn nw-btn--primary" href="news.php?refresh=1"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Try again</a>
+                    <a class="nw-btn nw-btn--primary" href="news.php?refresh=1">Try again</a>
                 </section>
             <?php else: ?>
                 <section class="nw-card nw-filters" aria-label="Filter stories">
@@ -356,14 +356,14 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
                     <span class="nw-empty__icon" aria-hidden="true"><i class="bi bi-search" aria-hidden="true"></i></span>
                     <h2>No stories match</h2>
                     <p>Try a different word or show all sources.</p>
-                    <button type="button" class="nw-btn" id="nwClear"><i class="bi bi-x-lg" aria-hidden="true"></i> Clear filters</button>
+                    <button type="button" class="nw-btn" id="nwClear">Clear filters</button>
                 </section>
             <?php endif; ?>
         </div>
 
         <aside class="nw-side">
             <section class="nw-card" aria-labelledby="linksTitle">
-                <h2 class="nw-card__title" id="linksTitle"><i class="bi bi-link-45deg" aria-hidden="true"></i> Useful links</h2>
+                <h2 class="nw-card__title" id="linksTitle">Useful links</h2>
                 <p class="nw-card__sub">Trusted advice to share with candidates</p>
                 <ul class="nw-links">
                     <?php foreach ($usefulLinks as [$url, $icon, $label, $hint]): ?>
@@ -379,7 +379,7 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
             </section>
 
             <section class="nw-card nw-about" aria-labelledby="aboutTitle">
-                <h2 class="nw-card__title" id="aboutTitle"><i class="bi bi-info-circle" aria-hidden="true"></i> About this feed</h2>
+                <h2 class="nw-card__title" id="aboutTitle">About this feed</h2>
                 <p>Stories about UK jobs, the labour market and careers from the last 7 days, gathered from Google News, FE News and other news sites.</p>
                 <p>It updates by itself every 30 minutes. Stories open on the publisher's website.</p>
             </section>
