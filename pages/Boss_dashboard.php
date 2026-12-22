@@ -430,21 +430,36 @@ while ($r = $rcRes->fetch_assoc()) $recentContacts[] = $r;
 // ════════════════════════════════════════════════════════
 //  HOME WIDGETS: my tasks, the week ahead, headlines
 // ════════════════════════════════════════════════════════
-require_once __DIR__ . '/../includes/bank_holidays.php';
-require_once __DIR__ . '/../includes/news.php';
-require_once __DIR__ . '/../includes/departments.php';
+// Each helper is optional: if a file is missing on the server the widget it
+// feeds is simply left empty instead of the whole dashboard failing.
+foreach (['bank_holidays.php', 'news.php', 'departments.php'] as $dashInc) {
+    if (is_file(__DIR__ . '/../includes/' . $dashInc)) {
+        require_once __DIR__ . '/../includes/' . $dashInc;
+    } else {
+        error_log('Dashboard: includes/' . $dashInc . ' is missing on the server');
+    }
+}
 
 $todayYmd   = date('Y-m-d');
 $weekEndYmd = date('Y-m-d', strtotime('+7 days'));
 $hour       = (int) date('G');
 $greeting   = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
 
-// My open tasks (the Tasks page needs database/migrations/2026_12_24_tasks.sql)
-$tasksReady   = crm_table_exists($conn, 'tasks');
+// Safe defaults, so the page still renders if anything below fails
+$tasksReady   = false;
 $myTasks      = [];
 $taskOverdue  = 0;
 $taskToday    = 0;
 $weekTasks    = [];
+$myOpenTasks  = 0;
+$weekAhead    = [];
+$nextHoliday  = [];
+$placedNoDate = 0;
+$headlines    = [];
+
+try {
+// My open tasks (the Tasks page needs database/migrations/2026_12_24_tasks.sql)
+$tasksReady   = function_exists('crm_table_exists') && crm_table_exists($conn, 'tasks');
 if ($tasksReady) {
     $st = $conn->prepare("
         SELECT t.id, t.title, t.due_date, t.priority, t.status, t.contact_id,
@@ -491,14 +506,14 @@ foreach ($weekTasks as $t) {
         'url' => 'tasks.php',
     ];
 }
-foreach (crm_bank_holidays() as $ymd => $hname) {
+foreach ((function_exists('crm_bank_holidays') ? crm_bank_holidays() : []) as $ymd => $hname) {
     if ($ymd >= $todayYmd && $ymd <= $weekEndYmd) {
         $weekAhead[] = ['date' => $ymd, 'type' => 'holiday', 'title' => $hname, 'meta' => 'Bank holiday', 'url' => 'calendar.php'];
     }
 }
 usort($weekAhead, fn($a, $b) => [$a['date'], $a['type']] <=> [$b['date'], $b['type']]);
 $weekAhead = array_slice($weekAhead, 0, 8);
-$nextHoliday = crm_upcoming_bank_holidays(1);
+$nextHoliday = function_exists('crm_upcoming_bank_holidays') ? crm_upcoming_bank_holidays(1) : [];
 
 // Placed students with no placement date (they are missing from the placement charts)
 $placedNoDate = (int) $conn->query(
@@ -506,7 +521,12 @@ $placedNoDate = (int) $conn->query(
 )->fetch_assoc()['n'];
 
 // Headlines from the News page's cache (never waits on the network here)
-$headlines = array_slice(crm_job_news_cached()['items'], 0, 3);
+$headlines = function_exists('crm_job_news_cached') ? array_slice(crm_job_news_cached()['items'], 0, 3) : [];
+} catch (Throwable $e) {
+    // A database or helper problem only blanks the new widgets
+    error_log('Dashboard widgets failed: ' . $e->getMessage());
+    $tasksReady = false;
+}
 
 /** "Today", "Tomorrow", "Mon 4 Jan" or "3 days late" for a Y-m-d date. */
 function dash_due_label(?string $ymd, string $today): array
