@@ -595,28 +595,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 </header>
 <?php render_profile_modal($userData ?? []); ?>
 
-<aside class="sidebar">
-<?php
-$nav = [
-    ['Boss_dashboard.php', 'bi-speedometer2', 'Dashboard'],
-    ['ATS_dashboard.php', 'bi-kanban', 'ATS System'],
-    ['contacts.php', 'bi-person-rolodex', 'Contacts'],
-    ['reports.php', 'bi-bar-chart-line', 'Reports'],
-    ['settings.php', 'bi-gear', 'Settings'],
-];
-foreach ($nav as [$href, $icon, $label]):
-    $active = (basename($_SERVER['PHP_SELF']) === $href) ? 'active' : '';
-?>
-    <a href="<?= $href ?>" class="<?= $active ?> sidebar-item">
-        <i class="bi <?= $icon ?>"></i><span><?= $label ?></span>
-    </a>
-<?php endforeach; ?>
-    <div class="sidebar-support">
-        <h6>Need Help?</h6>
-        <p>Contact support team</p>
-        <a href="support.php" class="support-btn">Contact Support</a>
-    </div>
-</aside>
+<?php crm_sidebar(); ?>
 
 <main class="dashboard-container">
 <div class="main-content settings-page">
