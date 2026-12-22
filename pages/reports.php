@@ -255,43 +255,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
 
 </header>
 <?php render_profile_modal($userData ?? []); ?>
-<aside class="sidebar">
-    <!-- Dashboard -->
-    <a href="Boss_dashboard.php" class="<?php echo basename($_SERVER['PHP_SELF'])=='Boss_dashboard.php'?'active':''; ?> sidebar-item">
-        <i class="bi bi-speedometer2"></i><span>Dashboard</span>
-    </a>
-
-    <!-- ATS System -->
-    <a href="ATS_dashboard.php" class="<?php echo basename($_SERVER['PHP_SELF'])=='ATS_dashboard.php'?'active':''; ?> sidebar-item">
-        <i class="bi bi-kanban"></i><span>ATS System</span>
-    </a>
-
-    <!-- Contacts -->
-    <a href="contacts.php" class="<?php echo basename($_SERVER['PHP_SELF'])=='contacts.php'?'active':''; ?> sidebar-item">
-        <i class="bi bi-person-rolodex"></i><span>Contacts</span>
-    </a>
-
-    <!-- Reports -->
-    <a href="reports.php" class="<?php echo basename($_SERVER['PHP_SELF'])=='reports.php'?'active':''; ?> sidebar-item">
-        <i class="bi bi-bar-chart-line"></i><span>Reports</span>
-    </a>
-
-    <!-- Settings -->
-    <a href="settings.php" class="<?php echo basename($_SERVER['PHP_SELF'])=='settings.php'?'active':''; ?> sidebar-item">
-        <i class="bi bi-gear"></i><span>Settings</span>
-    </a>
-
-
-    <!-- Support Box -->
-    <div class="sidebar-support">
-        <h6>Need Help?</h6>
-        <p>Contact support team</p>
-        <a href="support.php" class="support-btn">
-            Contact Support
-        </a>
-    </div>
-
-</aside>
+<?php crm_sidebar(); ?>
 
 <main class="dashboard-container rp-page">
 

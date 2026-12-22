@@ -163,6 +163,8 @@ if ($package_filter !== '') {
 }
 if ($placed_filter === 'placed') {
     $sql .= " AND placed_transitioned = 'Placed'";
+} elseif ($placed_filter === 'placed_no_date') {
+    $sql .= " AND placed_transitioned = 'Placed' AND placement_date IS NULL";
 } elseif ($placed_filter === 'not_placed') {
     $sql .= " AND (placed_transitioned IS NULL OR placed_transitioned <> 'Placed')";
 }
@@ -226,6 +228,8 @@ if ($package_filter !== '') {
 }
 if ($placed_filter === 'placed') {
     $g_sql .= " AND placed_transitioned = 'Placed'";
+} elseif ($placed_filter === 'placed_no_date') {
+    $g_sql .= " AND placed_transitioned = 'Placed' AND placement_date IS NULL";
 } elseif ($placed_filter === 'not_placed') {
     $g_sql .= " AND (placed_transitioned IS NULL OR placed_transitioned <> 'Placed')";
 }
@@ -432,30 +436,7 @@ function getGuaranteeStatus($row) {
 </header>
 <?php render_profile_modal($userData ?? []); ?>
 
-<aside class="sidebar">
-    <?php
-    $nav=[
-        ['Boss_dashboard.php','bi-speedometer2','Dashboard'],
-        //['Job_board.php','bi-briefcase','Job Board'],
-        ['ATS_dashboard.php','bi-kanban','ATS System'],
-        //['Interviews.php','bi-chat-left-dots','Interviews'],
-        ['contacts.php','bi-person-rolodex','Contacts'],
-        ['reports.php','bi-bar-chart-line','Reports'],
-        ['settings.php','bi-gear','Settings'],
-    ];
-    foreach ($nav as [$href, $icon, $label]):
-        $active = (basename($_SERVER['PHP_SELF']) === $href) ? 'active' : '';
-    ?>
-    <a href="<?php echo $href; ?>" class="<?php echo $active; ?> sidebar-item">
-        <i class="bi <?php echo $icon; ?>"></i><span><?php echo $label; ?></span>
-    </a>
-    <?php endforeach; ?>
-    <div class="sidebar-support">
-        <h6>Need Help?</h6>
-        <p>Contact support team</p>
-        <a href="support.php" class="support-btn">Contact Support</a>
-    </div>
-</aside>
+<?php crm_sidebar(); ?>
 
 <main class="dashboard-container">
     <div class="main-content">
@@ -549,6 +530,7 @@ function getGuaranteeStatus($row) {
                             <select name="placed_filter">
                                 <option value="">All</option>
                                 <option value="placed" <?= $placed_filter === 'placed' ? 'selected' : '' ?>>Placed</option>
+                                <option value="placed_no_date" <?= $placed_filter === 'placed_no_date' ? 'selected' : '' ?>>Placed – no date</option>
                                 <option value="not_placed" <?= $placed_filter === 'not_placed' ? 'selected' : '' ?>>Not Placed</option>
                             </select>
                         </div>
@@ -716,6 +698,7 @@ function getGuaranteeStatus($row) {
                             <select name="placed_filter">
                                 <option value="">All</option>
                                 <option value="placed" <?= $placed_filter === 'placed' ? 'selected' : '' ?>>Placed</option>
+                                <option value="placed_no_date" <?= $placed_filter === 'placed_no_date' ? 'selected' : '' ?>>Placed – no date</option>
                                 <option value="not_placed" <?= $placed_filter === 'not_placed' ? 'selected' : '' ?>>Not Placed</option>
                             </select>
                         </div>
@@ -921,6 +904,7 @@ function getGuaranteeStatus($row) {
                             <select name="placed_filter">
                                 <option value="">All</option>
                                 <option value="placed" <?= $placed_filter === 'placed' ? 'selected' : '' ?>>Placed</option>
+                                <option value="placed_no_date" <?= $placed_filter === 'placed_no_date' ? 'selected' : '' ?>>Placed – no date</option>
                                 <option value="not_placed" <?= $placed_filter === 'not_placed' ? 'selected' : '' ?>>Not Placed</option>
                             </select>
                         </div>
@@ -1150,6 +1134,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const openBtn = document.getElementById('openModalBtn');
     const closeBtn = document.getElementById('closeModalBtn');
     if (openBtn) openBtn.onclick = () => modal.style.display = 'flex';
+    // contacts.php?new=1 (from the dashboard's "New contact" button) opens the form straight away
+    if (openBtn && modal && new URLSearchParams(location.search).get('new') === '1') {
+        modal.style.display = 'flex';
+    }
     if (closeBtn) closeBtn.onclick = () => modal.style.display = 'none';
 
     const startInput = document.getElementById('start_date');

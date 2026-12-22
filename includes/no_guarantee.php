@@ -224,6 +224,7 @@ function ng_list_query(array $f, bool $columnsReady): array
     if (($f['course_filter'] ?? '') !== '')  $add('course = ?', 's', $f['course_filter']);
     if (($f['package_filter'] ?? '') !== '') $add('package = ?', 's', $f['package_filter']);
     if (($f['placed_filter'] ?? '') === 'placed')     $add("placed_transitioned = 'Placed'");
+    if (($f['placed_filter'] ?? '') === 'placed_no_date') $add("placed_transitioned = 'Placed' AND placement_date IS NULL");
     if (($f['placed_filter'] ?? '') === 'not_placed') $add("(placed_transitioned IS NULL OR placed_transitioned <> 'Placed')");
     if (($f['date_from'] ?? '') !== '' && ng_valid_date($f['date_from'])) $add('enrolled_date >= ?', 's', $f['date_from']);
     if (($f['date_to'] ?? '') !== '' && ng_valid_date($f['date_to']))     $add('enrolled_date <= ?', 's', $f['date_to']);
