@@ -1,10 +1,12 @@
-const { app, BrowserWindow, Menu, dialog, shell, screen, session } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, shell, screen, session } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { DiagnosticLogger, sanitizeUrl } = require("./debug/logger.js");
 const { PinGuard, loadRecord, hashPin } = require("./debug/pin.js");
 const { createDebugController } = require("./debug/debug-window.js");
 const { APP_KEY_HEADER, PROTOCOL, loadAppKey, findProtocolLink, crmUrlFromProtocolLink } = require("./app-access.js");
+const { createUpdater } = require("./updater.js");
+const { sanitizeNotification, createRateLimiter } = require("./notify.js");
 
 const DEFAULT_CRM_URL = "https://crm.itonlinelearning.com";
 const APP_TITLE = "ITOL Recruitment CRM";
@@ -52,6 +54,7 @@ const WINDOW_STATE_PATH = path.join(app.getPath("userData"), "window-state.json"
 // plus a rotating log file in the user-data folder (logs/itol-crm.log).
 const logger = new DiagnosticLogger({ dir: path.join(app.getPath("userData"), "logs") });
 let debugController = null;
+let updater = null;
 
 let mainWindow = null;
 let splashWindow = null;
@@ -222,6 +225,8 @@ function buildApplicationMenu() {
       submenu: [
         // No "Open in Browser" item: the CRM can be set to refuse browsers
         // (see docs/DESKTOP_ONLY.md).
+        { label: "Check for updates…", click: () => updater?.check({ manual: true }) },
+        { type: "separator" },
         {
           label: "About ITOL Recruitment CRM",
           click: () => showMessage({
@@ -549,7 +554,9 @@ async function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      webviewTag: false
+      webviewTag: false,
+      // window.itolDesktop: Windows notifications and update status for the CRM pages
+      preload: path.join(__dirname, "crm-preload.js")
     }
   });
 
@@ -645,6 +652,75 @@ async function createWindow() {
   await loadCrm();
 }
 
+/**
+ * Automatic updates from published GitHub Releases (desktop/updater.js).
+ * Off in development and when electron-updater can't be loaded.
+ */
+function setupUpdater() {
+  let autoUpdater = null;
+  if (app.isPackaged && process.platform === "win32") {
+    try {
+      ({ autoUpdater } = require("electron-updater"));
+    } catch (error) {
+      logger.event("warning", "update", `Automatic updates unavailable: ${error.message}`);
+    }
+  }
+  updater = createUpdater({
+    autoUpdater,
+    logger,
+    showMessage,
+    currentVersion: app.getVersion(),
+    enabled: Boolean(autoUpdater),
+    onStatus: (status) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("itol:update-status", status);
+    },
+    beforeInstall: () => {
+      isQuitting = true;
+      saveWindowState();
+    }
+  });
+}
+
+/** True only for calls from the main window while it shows a CRM page. */
+function isTrustedSender(event) {
+  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return false;
+  const frameUrl = event.senderFrame?.url || event.sender.getURL();
+  return isCrmUrl(frameUrl);
+}
+
+/** IPC behind window.itolDesktop (desktop/crm-preload.js). */
+function setupDesktopBridge() {
+  const allowNotification = createRateLimiter(5, 60 * 1000);
+
+  ipcMain.handle("itol:notify", (event, payload) => {
+    if (!isTrustedSender(event) || !Notification.isSupported()) return false;
+    const note = sanitizeNotification(payload, CRM_URL);
+    if (!note || !allowNotification()) return false;
+    const toast = new Notification({ title: note.title, body: note.body, icon: APP_ICON, silent: false });
+    toast.on("click", () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+      if (note.url) mainWindow.webContents.loadURL(note.url).catch(() => {});
+    });
+    toast.show();
+    return true;
+  });
+
+  ipcMain.handle("itol:app-info", (event) => {
+    if (!isTrustedSender(event)) return null;
+    return { version: app.getVersion(), platform: process.platform, packaged: app.isPackaged };
+  });
+  ipcMain.handle("itol:update-status", (event) => (isTrustedSender(event) ? updater?.getStatus() ?? null : null));
+  ipcMain.handle("itol:update-check", (event) => {
+    if (!isTrustedSender(event)) return false;
+    updater?.check({ manual: true });
+    return true;
+  });
+  ipcMain.handle("itol:update-install", (event) => (isTrustedSender(event) ? Boolean(updater?.installNow()) : false));
+}
+
 async function startApp() {
   if (crmConfig.error) {
     dialog.showErrorBox("Invalid CRM address", crmConfig.error);
@@ -655,9 +731,12 @@ async function startApp() {
   configureSessionSecurity();
   configureDiagnostics();
   await setupDebugWindow();
+  setupUpdater();
+  setupDesktopBridge();
   buildApplicationMenu();
   createSplashWindow();
   await createWindow();
+  updater.start();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {

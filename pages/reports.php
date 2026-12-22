@@ -112,7 +112,7 @@ $role_result = $role_stmt->get_result();
 $userData = $role_result->fetch_assoc();
 
 $current_role = $userData['role'] ?? 'staff';
-$profile_pic = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
+$profile_pic = !empty($userData['profile_pic']) ? (string) $userData['profile_pic'] : '../assets/img/ProfileLogo.jpg';
 
 // ============================
 // DEADLINE STATUS UPDATE
@@ -241,6 +241,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
             <span class="welcome-text">Welcome back, <strong><?php echo htmlspecialchars($username); ?></strong></span>
 
             <!-- Profile Container -->
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?php echo htmlspecialchars($profile_pic); ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
 

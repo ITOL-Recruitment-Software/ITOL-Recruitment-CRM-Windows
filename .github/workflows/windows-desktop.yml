@@ -100,6 +100,12 @@ jobs:
       - name: Build Windows installer
         run: npm run build:win -- --publish never
 
+      - name: Check update files were generated
+        shell: bash
+        run: |
+          test -f release/latest.yml || { echo "::error::release/latest.yml is missing - installed apps could not update to this build"; exit 1; }
+          cat release/latest.yml
+
       - name: Write SHA-256 checksums
         shell: pwsh
         run: |
@@ -121,8 +127,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ITOL-Recruitment-CRM-Windows-Installer
+          # latest.yml and the .blockmap are what installed apps read to
+          # update themselves (desktop/updater.js).
           path: |
             release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
             release/SHA256SUMS.txt
           if-no-files-found: error
           # Keep release-tag builds longer so the previous version is
@@ -184,10 +194,10 @@ jobs:
             echo "Test this installer (docs/RELEASING.md, step 5) before publishing. Publishing makes it the download on the website." > "$notes"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release/*.exe release/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" release/*.exe release/*.blockmap release/latest.yml release/SHA256SUMS.txt --clobber
             gh release edit "$TAG" --notes-file "$notes"
           else
-            gh release create "$TAG" release/*.exe release/SHA256SUMS.txt \
+            gh release create "$TAG" release/*.exe release/*.blockmap release/latest.yml release/SHA256SUMS.txt \
               --draft --verify-tag --title "ITOL Recruitment CRM $TAG" \
               --notes-file "$notes"
           fi

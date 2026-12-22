@@ -1,6 +1,10 @@
 # Uploaded candidate files (CVs, spreadsheets, documents).
 # Files here must never run as code on the server or in the browser.
 
+# Candidate files are personal data: they are only served to signed-in users
+# through actions/download_file.php, never by a direct URL.
+Require all denied
+
 # Block any server-side script that ends up in this folder.
 <FilesMatch "(?i)\.(php\d?|phtml|phar|pl|py|cgi|sh|shtml|asp|aspx|jsp)$">
     Require all denied

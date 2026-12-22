@@ -21,6 +21,7 @@ if (!function_exists('crm_sidebar')) {
             ['ATS_dashboard.php', 'bi-kanban', 'ATS System', false],
             ['reports.php', 'bi-bar-chart-line', 'Reports', false],
             ['news.php', 'bi-newspaper', 'News', false],
+            ['notifications.php', 'bi-bell', 'Notifications', false],
             ['settings.php', 'bi-gear', 'Settings', true],
         ];
     }
@@ -49,7 +50,10 @@ if (!function_exists('crm_sidebar')) {
             $isActive = $active === $href;
             echo '    <a href="' . $h($href) . '" class="sidebar-item' . ($isActive ? ' active' : '') . '"'
                 . ($isActive ? ' aria-current="page"' : '') . '>'
-                . '<i class="bi ' . $h($icon) . '" aria-hidden="true"></i><span>' . $h($label) . '</span></a>' . "\n";
+                . '<i class="bi ' . $h($icon) . '" aria-hidden="true"></i><span>' . $h($label) . '</span>'
+                // Unread count, filled in by assets/js/notifications.js
+                . ($href === 'notifications.php' ? '<span class="sidebar-badge" data-notify-count hidden></span>' : '')
+                . '</a>' . "\n";
         }
         echo '    <div class="sidebar-support">' . "\n"
             . '        <h6>Need Help?</h6>' . "\n"

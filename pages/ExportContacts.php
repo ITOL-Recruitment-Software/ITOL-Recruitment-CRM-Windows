@@ -29,16 +29,16 @@ $exportOwnOnly = ($role !== 'boss');
 // ============================
 // GET FILTERS FROM URL
 // ============================
-$tab            = $_GET['tab'] ?? 'contacts';
-$search         = trim($_GET['search'] ?? '');
-$filter_user    = trim($_GET['assigned_user'] ?? '');
-$status_filter  = $_GET['status_filter'] ?? '';
-$course_filter  = $_GET['course_filter'] ?? '';
-$placed_filter  = $_GET['placed_filter'] ?? '';
-$package_filter = $_GET['package_filter'] ?? '';
-$date_from      = $_GET['date_from'] ?? '';
-$date_to        = $_GET['date_to'] ?? '';
-$refund_filter  = $_GET['refund_filter'] ?? '';
+$tab            = (is_string($_GET['tab'] ?? null) ? $_GET['tab'] : 'contacts');
+$search         = trim((is_string($_GET['search'] ?? null) ? $_GET['search'] : ''));
+$filter_user    = trim((is_string($_GET['assigned_user'] ?? null) ? $_GET['assigned_user'] : ''));
+$status_filter  = (is_string($_GET['status_filter'] ?? null) ? $_GET['status_filter'] : '');
+$course_filter  = (is_string($_GET['course_filter'] ?? null) ? $_GET['course_filter'] : '');
+$placed_filter  = (is_string($_GET['placed_filter'] ?? null) ? $_GET['placed_filter'] : '');
+$package_filter = (is_string($_GET['package_filter'] ?? null) ? $_GET['package_filter'] : '');
+$date_from      = (is_string($_GET['date_from'] ?? null) ? $_GET['date_from'] : '');
+$date_to        = (is_string($_GET['date_to'] ?? null) ? $_GET['date_to'] : '');
+$refund_filter  = (is_string($_GET['refund_filter'] ?? null) ? $_GET['refund_filter'] : '');
 if ($exportOwnOnly) {
     $filter_user = (string) $_SESSION['username'];
 }

@@ -62,6 +62,9 @@ jobs:
       - name: Run Calendar unit tests
         run: php tests/calendar/calendar_test.php
 
+      - name: Run Notifications unit tests
+        run: php tests/notifications/notifications_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest
@@ -83,6 +86,7 @@ jobs:
           node --check assets/js/ats.js
           node --check assets/js/theme.js
           node --check assets/js/crm-modal.js
+          node --check assets/js/notifications.js
 
       - name: Run ATS engine tests
         run: npm test

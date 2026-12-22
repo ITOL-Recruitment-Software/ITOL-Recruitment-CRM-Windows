@@ -4,6 +4,7 @@ header('Content-Type: application/json');
 
 require_once '../config/config.php';
 require_once '../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/notifications.php';
 
 // REMOVED: mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT) used for
 // debugging — in production this causes SQL errors to throw uncaught exceptions
@@ -145,6 +146,11 @@ try {
 
             $response['success'] = $stmt->execute();
             $stmt->close();
+
+            // Tell the student's advisor (if someone else did it) and the bosses.
+            if ($response['success'] && $type === 'placed_transitioned' && $val === 1 && function_exists('notify_student_placed')) {
+                notify_student_placed($conn, $id, (string) $username);
+            }
             break;
 
         case 'update_field':

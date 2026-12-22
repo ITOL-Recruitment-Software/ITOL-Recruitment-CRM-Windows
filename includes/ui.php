@@ -7,13 +7,15 @@
  *    (choice saved per device; first visit follows the Windows/OS setting);
  *  - the CRM icon set (assets/css/icons.css), drawn locally, no icon CDN;
  *  - the dark theme overrides (assets/css/theme.css);
- *  - the shared popup style and script (crm-modal).
+ *  - the shared popup style and script (crm-modal);
+ *  - the notifications bell style and script (see crm_notification_bell()).
  * assets/js/theme.js adds the sun/moon switch to the top bar.
  */
 
 require_once __DIR__ . '/profile_modal.php';
 require_once __DIR__ . '/app_settings.php';
 require_once __DIR__ . '/nav.php';
+require_once __DIR__ . '/notifications.php';
 
 if (!function_exists('crm_asset_url')) {
     /** ../assets/<path>?v=<modified time>, so browsers pick up changes. */
@@ -43,6 +45,8 @@ if (!function_exists('crm_head_assets')) {
             . '<link rel="stylesheet" href="' . crm_asset_url('css/icons.css') . '">' . "\n"
             . '<link rel="stylesheet" href="' . crm_asset_url('css/theme.css') . '">' . "\n"
             . '<script src="' . crm_asset_url('js/theme.js') . '" defer></script>' . "\n"
+            . '<link rel="stylesheet" href="' . crm_asset_url('css/notify-bell.css') . '">' . "\n"
+            . '<script src="' . crm_asset_url('js/notifications.js') . '" defer></script>' . "\n"
             . crm_modal_assets();
     }
 }

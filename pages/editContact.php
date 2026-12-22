@@ -30,7 +30,7 @@ $role_stmt->execute();
 $userData    = $role_stmt->get_result()->fetch_assoc();
 $role_stmt->close();
 $current_role = $userData['role']        ?? 'staff';
-$profile_pic  = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
+$profile_pic  = !empty($userData['profile_pic']) ? (string) $userData['profile_pic'] : '../assets/img/ProfileLogo.jpg';
 
 // Only boss can edit contacts
 if (strtolower($current_role) !== 'boss') {
@@ -359,6 +359,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
         <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ABS Logo"></a>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username) ?></strong></span>
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?= htmlspecialchars($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">

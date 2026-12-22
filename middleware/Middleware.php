@@ -37,7 +37,7 @@ final class Middleware
     {
         $token = self::extractToken();
 
-        if (!CsrfToken::isValid($token)) {
+        if (!CsrfToken::validate($token)) {
             self::logFailure($method);
             self::reject();
         }
