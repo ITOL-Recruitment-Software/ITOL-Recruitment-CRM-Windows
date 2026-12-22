@@ -42,7 +42,18 @@ The **Export** button downloads the current tab with its filters as an Excel fil
 
 ### Add New Contact (bosses only)
 
-The **+ New Contact** button (or `contacts.php?new=1`) opens a form: Name, Surname, Profile ID, Company, Phone, Email, Start Date, Deadline Date, Guarantee, Certificate, Course, Package, Enrolled Date, Assigned User, LinkedIn, GitHub, Portfolio, and the no-guarantee fields when Guarantee is No.
+The **+ New Contact** button (or `contacts.php?new=1`) opens a popup (the shared `.crm-modal`, `#contactModal`) in sections:
+
+- **Student:** first name, surname, email, phone.
+- **Course and package:** profile ID, course, package, company, assigned user, certificate.
+- **Dates and guarantee:** start date, deadline (set to a year after the start date), guarantee.
+- **No-guarantee details:** shown only when Guarantee is No.
+- **Social profiles:** LinkedIn, GitHub, portfolio.
+
+Details:
+
+- The fields are white with black text in both themes (`.ac-modal` rules in the page's `<style>`).
+- Missing required fields are outlined in red, and errors show at the top of the popup instead of a browser alert.
 
 It posts to `actions/save_contact.php`, which:
 
@@ -54,13 +65,27 @@ It posts to `actions/save_contact.php`, which:
 
 The Assigned User list contains every user who isn't a boss or developer.
 
+### Select and delete contacts (bosses only)
+
+- **Selecting:** the All Contacts, Guarantee and No-Guarantee tables have a checkbox column. The header box selects every row on the page.
+- **Bulk delete:** with rows ticked, a bar at the bottom of the screen shows the count with **Clear** and **Delete**.
+- **One contact:** each row also has its own **Delete** button.
+- **Confirmation:** a popup lists the names before anything is deleted.
+
+`actions/delete_contacts.php` (POST, CSRF token, role read from the database, at most 500 at a time) calls `contact_delete_many()` in `includes/contact_delete.php`. In one transaction it:
+
+- deletes the contacts and their notes, calls, emails, links, workflow steps, ATS reports, alerts and file records;
+- keeps tasks, clearing their `contact_id`.
+
+After that, the uploaded files are removed from disk, and the delete is written to `audit_log`.
+
 ## Who can use it
 
 | Role | Sees | Filters button | Add / Edit | Export |
 |---|---|---|---|---|
 | Staff | Own students | Yes (no Assigned user filter) | No | Only with *Allow staff exports*, own students |
 | Manager, Developer | **All** students | No | No | Only with *Allow staff exports*, own students |
-| Boss | All students | Yes, including Assigned user | Yes | Always, everything |
+| Boss | All students | Yes, including Assigned user | Yes, and delete | Always, everything |
 
 ## Files
 
@@ -69,6 +94,8 @@ The Assigned User list contains every user who isn't a boss or developer.
 | `pages/contacts.php` | Queries (sections numbered `// 5. Filter inputs` to `// 9. Helpers`), tabs, filters, tables, Add form, scripts |
 | `pages/ExportContacts.php` | Export (same filters) |
 | `actions/save_contact.php` | Creates a contact |
+| `actions/delete_contacts.php`, `includes/contact_delete.php` | Deletes selected contacts and their records |
+| `assets/js/contact-select.js` | Row checkboxes, the selection bar and the delete popup |
 | `actions/update_refund.php` | Refund Given (bosses; role read from the database) |
 | `includes/no_guarantee.php` | No-guarantee list query (`ng_list_query()`), validation, duration |
 | `assets/js/no-guarantee.js` | Shows/hides the no-guarantee fields and the live "time taken" |
