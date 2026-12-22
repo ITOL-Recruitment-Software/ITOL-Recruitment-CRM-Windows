@@ -453,19 +453,6 @@
     position: relative;
 }
 
-.sp-search i {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--sp-muted);
-    pointer-events: none;
-}
-
-.sp-search input {
-    padding-left: 40px;
-}
-
 /* ── Inbox table ─────────────────────────────────────── */
 .sp-table-wrap {
     overflow-x: auto;

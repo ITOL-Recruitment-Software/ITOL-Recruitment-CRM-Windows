@@ -528,15 +528,15 @@ usort($timeline, function ($a, $b) {
                 </h1>
                 <div class="top-meta-row" style="margin-top:8px;margin-bottom:0;">
                     <?php if (!empty($contact['package'])): ?>
-                        <span class="info-badge badge-purple"><i class="bi bi-box-seam"></i> <?= htmlspecialchars($contact['package']) ?></span>
+                        <span class="info-badge badge-purple"><?= htmlspecialchars($contact['package']) ?></span>
                     <?php endif; ?>
                     <?php if (!empty($contact['assigned_user'])): ?>
-                        <span class="info-badge badge-info"><i class="bi bi-person-badge"></i> <?= htmlspecialchars($contact['assigned_user']) ?></span>
+                        <span class="info-badge badge-info"><?= htmlspecialchars($contact['assigned_user']) ?></span>
                     <?php endif; ?>
-                    <span class="info-badge <?= $guaranteeClass ?>"><i class="bi bi-shield-check"></i> <?= htmlspecialchars($guaranteeLabel) ?></span>
-                    <span class="info-badge <?= $deadlineClass ?>"><i class="bi bi-calendar-event"></i> <?= htmlspecialchars($deadlineLabel) ?></span>
+                    <span class="info-badge <?= $guaranteeClass ?>"><?= htmlspecialchars($guaranteeLabel) ?></span>
+                    <span class="info-badge <?= $deadlineClass ?>"><?= htmlspecialchars($deadlineLabel) ?></span>
                     <?php if ($isPlaced): ?>
-                        <span class="info-badge badge-success"><i class="bi bi-check-circle"></i> Placed</span>
+                        <span class="info-badge badge-success">Placed</span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -546,11 +546,11 @@ usort($timeline, function ($a, $b) {
                     Back
                 </a>
                 <a href="ATS_dashboard.php?contact_id=<?= (int)$id ?>" class="edit-btn" title="Check this candidate's CV against a job">
-                    <i class="bi bi-file-earmark-check"></i> ATS check
+                    ATS check
                 </a>
                 <?php if ($current_role === 'boss'): ?>
                 <a href="editContact.php?id=<?= (int)$id ?>" class="edit-btn">
-                    <i class="bi bi-pencil"></i> Edit
+                    Edit
                 </a>
                 <?php endif; ?>
             </div>
@@ -658,7 +658,7 @@ usort($timeline, function ($a, $b) {
                 ?>
                 <div class="glass-card gh-panel gh-scope" id="github"<?php if ($ghUser !== null): ?> data-gh-preview data-contact-id="<?= (int) $id ?>" data-gh-user="<?= htmlspecialchars($ghUser) ?>" data-csrf="<?= htmlspecialchars($csrfToken) ?>"<?php endif; ?>>
                     <div class="section-title">
-                        <h3><i class="bi bi-github"></i> GitHub</h3>
+                        <h3>GitHub</h3>
                         <?php if ($ghUser !== null): ?>
                         <div class="gh-panel__actions">
                             <span class="gh-updated" data-gh-updated aria-live="polite"></span>
@@ -741,7 +741,7 @@ usort($timeline, function ($a, $b) {
                         <h3>No-Guarantee Details</h3>
                         <?php if (strtolower($current_role) === 'boss'): ?>
                             <a href="editContact.php?id=<?= (int) $contact['id'] ?>" class="btn glass-btn" style="padding:5px 10px;font-size:0.8em;text-decoration:none;">
-                                <i class="bi bi-pencil"></i> Edit
+                                Edit
                             </a>
                         <?php endif; ?>
                     </div>
@@ -758,7 +758,7 @@ usort($timeline, function ($a, $b) {
                             <label>Time Taken to Complete the Course</label>
                             <p>
                                 <?php if ($ngDuration !== null): ?>
-                                    <span class="info-badge badge-info"><i class="bi bi-hourglass-split"></i> <?= htmlspecialchars($ngDuration['label']) ?></span>
+                                    <span class="info-badge badge-info"><?= htmlspecialchars($ngDuration['label']) ?></span>
                                     <span style="color:#888;font-size:.8rem;margin-left:6px;"><?= (int) $ngDuration['days'] ?> day<?= $ngDuration['days'] === 1 ? '' : 's' ?></span>
                                 <?php elseif ($ngExamPassed === null): ?>
                                     <span class="info-badge badge-neutral">Not completed yet</span>
@@ -799,7 +799,7 @@ usort($timeline, function ($a, $b) {
                                         Change date
                                     </button>
                                 <?php else: ?>
-                                    <p id="placementDateText" class="placement-date-missing"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Not set</p>
+                                    <p id="placementDateText" class="placement-date-missing">Not set</p>
                                     <button type="button" class="placement-date-btn placement-date-btn--warn" data-open-placement="change">
                                         Add date
                                     </button>
@@ -858,20 +858,8 @@ usort($timeline, function ($a, $b) {
                         <h3>Activity Timeline</h3>
                     </div>
                     <?php if (!empty($timeline)): ?>
-                        <?php foreach (array_slice($timeline, 0, 20) as $item):
-                            $iconClass = $item['type'];
-                            $icon = match($item['type']) {
-                                'note'  => 'bi-journal-text',
-                                'call'  => 'bi-telephone',
-                                'email' => 'bi-envelope',
-                                'link'  => 'bi-link-45deg',
-                                default => 'bi-circle',
-                            };
-                        ?>
+                        <?php foreach (array_slice($timeline, 0, 20) as $item): ?>
                         <div class="timeline-item">
-                            <div class="timeline-icon <?= $iconClass ?>">
-                                <i class="bi <?= $icon ?>"></i>
-                            </div>
                             <div class="timeline-body">
                                 <div class="timeline-meta">
                                     <?= $item['date'] ? date('d M Y, H:i', strtotime($item['date'])) : 'Unknown date' ?>
@@ -932,7 +920,6 @@ usort($timeline, function ($a, $b) {
                                 <a href="<?php echo htmlspecialchars($fileUrl); ?>"
                                    <?php echo crm_upload_is_inline((string) $file['file_name']) ? 'target="_blank" rel="noopener noreferrer"' : 'download'; ?>
                                    style="text-decoration:none;color:#333;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px;">
-                                    <i class="bi bi-file-earmark" style="margin-right:6px;"></i>
                                     <?php echo htmlspecialchars((string) ($file['file_name'] ?? '')); ?>
                                 </a>
                                 <button class="edit-btn"
@@ -1110,15 +1097,15 @@ usort($timeline, function ($a, $b) {
             <input type="hidden" id="socialContactId" value="<?php echo (int) $id; ?>">
             <p class="crm-modal__error" id="socialError" role="alert" hidden></p>
             <div class="crm-field">
-                <label for="editLinkedin"><i class="bi bi-linkedin"></i> LinkedIn</label>
+                <label for="editLinkedin">LinkedIn</label>
                 <input type="url" id="editLinkedin" placeholder="https://www.linkedin.com/in/…" value="<?php echo htmlspecialchars($contact['linkedin'] ?? ''); ?>">
             </div>
             <div class="crm-field">
-                <label for="editGithub"><i class="bi bi-github"></i> GitHub</label>
+                <label for="editGithub">GitHub</label>
                 <input type="url" id="editGithub" placeholder="https://github.com/…" value="<?php echo htmlspecialchars($contact['github'] ?? ''); ?>">
             </div>
             <div class="crm-field">
-                <label for="editPortfolio"><i class="bi bi-globe"></i> Portfolio</label>
+                <label for="editPortfolio">Portfolio</label>
                 <input type="url" id="editPortfolio" placeholder="https://…" value="<?php echo htmlspecialchars($contact['portfolio'] ?? ''); ?>">
             </div>
         </div>
@@ -1170,7 +1157,6 @@ usort($timeline, function ($a, $b) {
             <input type="hidden" id="fileContactId" value="<?= (int) $contact['id'] ?>">
             <p class="crm-modal__error" id="fileError" role="alert" hidden></p>
             <label class="crm-file-drop" for="fileInput">
-                <i class="bi bi-cloud-arrow-up"></i>
                 <strong id="fileChosenName">Choose a file</strong>
                 <span>Click to browse your computer</span>
                 <input type="file" id="fileInput">

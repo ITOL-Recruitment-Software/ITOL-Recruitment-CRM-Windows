@@ -40,7 +40,6 @@
         }
         return node;
     }
-    const icon = name => el('i', { class: 'bi bi-' + name, 'aria-hidden': 'true' });
 
     function toast(msg, ok = true) {
         const t = $('#toast');
@@ -131,7 +130,7 @@
         } catch (err) {
             toast(err.message, false);
             $('#ats-candidate').replaceChildren(el('div', { class: 'ats-callout warn', role: 'alert' },
-                icon('exclamation-triangle'), ' ', err.message));
+                err.message));
             throw err;
         }
     }
@@ -163,13 +162,12 @@
                 el('strong', { text: c.name || '(no name)' }),
                 el('span', { text: [c.email, c.course].filter(Boolean).join(' · ') })),
             el('a', { class: 'ats-link', href: 'contact_preview.php?id=' + encodeURIComponent(c.id), text: 'Open record' }),
-            el('button', { type: 'button', class: 'ats-btn ats-btn-ghost ats-btn-sm', onclick: clearContact }, icon('x-lg'), ' Change')));
+            el('button', { type: 'button', class: 'ats-btn ats-btn-ghost ats-btn-sm', onclick: clearContact }, 'Change')));
 
         if (state.files.length) {
             files.replaceChildren(
                 el('div', { class: 'ats-label', text: 'CVs on the candidate\'s record' }),
                 ...state.files.map(f => el('button', { type: 'button', class: 'ats-file', onclick: () => loadContactFile(f) },
-                    icon(/\.pdf$/i.test(f.name) ? 'file-earmark-pdf' : 'file-earmark-text'),
                     el('span', { class: 'ats-file-name', text: f.name }),
                     el('span', { class: 'ats-file-date', text: f.uploaded_at ? formatDate(f.uploaded_at) : '' }),
                     el('span', { class: 'ats-file-action', text: 'Load' }))));
@@ -325,7 +323,7 @@
             toast('Analysis failed: ' + err.message, false);
         } finally {
             btn.disabled = false;
-            btn.replaceChildren(icon('lightning-charge'), ' Analyse CV');
+            btn.replaceChildren('Analyse CV');
         }
     }
 
@@ -348,7 +346,7 @@
             renderAi();
             toast('AI insights added.');
         } catch (err) {
-            panel.replaceChildren(el('div', { class: 'ats-callout warn' }, icon('exclamation-triangle'), ' ', err.message));
+            panel.replaceChildren(el('div', { class: 'ats-callout warn' }, err.message));
         }
     }
 
@@ -406,8 +404,9 @@
         selectTab('overview');
     }
 
-    function section(title, iconName, ...content) {
-        return el('section', { class: 'ats-section' }, el('h4', {}, icon(iconName), ' ', title), ...content);
+    // The second argument (an icon name) is no longer shown; it is kept so callers stay unchanged.
+    function section(title, _iconName, ...content) {
+        return el('section', { class: 'ats-section' }, el('h4', {}, title), ...content);
     }
     const listOf = (items, cls, render) => items.length
         ? el('ul', { class: 'ats-list ' + (cls || '') }, ...items.map(i => el('li', {}, ...[].concat(render(i)))))
@@ -497,10 +496,10 @@
                     el('p', { class: 'ats-muted', text: 'Edit before sending. It does not include the score.' }),
                     msg,
                     el('div', { class: 'ats-row' },
-                        el('button', { type: 'button', class: 'ats-btn ats-btn-sm', onclick: () => copyText(msg.value, 'Message copied') }, icon('clipboard'), ' Copy message'),
+                        el('button', { type: 'button', class: 'ats-btn ats-btn-sm', onclick: () => copyText(msg.value, 'Message copied') }, 'Copy message'),
                         state.contact && state.contact.email
                             ? el('a', { class: 'ats-btn ats-btn-ghost ats-btn-sm', href: 'mailto:' + encodeURIComponent(state.contact.email)
-                                + '?subject=' + encodeURIComponent('Your CV for the ' + r.job.title + ' role') + '&body=' + encodeURIComponent(msg.value) }, icon('envelope'), ' Open in email')
+                                + '?subject=' + encodeURIComponent('Your CV for the ' + r.job.title + ' role') + '&body=' + encodeURIComponent(msg.value) }, 'Open in email')
                             : null)),
                 section('ATS keywords', 'search',
                     el('p', { class: 'ats-muted', text: 'Terms an employer\'s applicant tracking system is likely to search for. Add missing ones only if they are true.' }),
@@ -512,7 +511,7 @@
         const all = r.interview.map((q, i) => (i + 1) + '. ' + q.question).join('\n');
         $('#ats-panel-interview').replaceChildren(
             el('div', { class: 'ats-row ats-row-end' },
-                el('button', { type: 'button', class: 'ats-btn ats-btn-ghost ats-btn-sm', onclick: () => copyText(all, 'Questions copied') }, icon('clipboard'), ' Copy questions')),
+                el('button', { type: 'button', class: 'ats-btn ats-btn-ghost ats-btn-sm', onclick: () => copyText(all, 'Questions copied') }, 'Copy questions')),
             el('ol', { class: 'ats-questions' }, ...r.interview.map(q => el('li', {},
                 el('strong', { text: q.question }), el('span', { class: 'ats-muted', text: q.purpose })))),
             el('p', { class: 'ats-muted ats-small', text: 'Use the same core questions for every candidate for this role, and never ask about age, health, family plans, religion or other protected characteristics.' }));
@@ -522,7 +521,6 @@
         const failed = r.quality.checks.filter(c => !c.pass);
         const passed = r.quality.checks.filter(c => c.pass);
         const row = c => el('li', { class: c.pass ? 'pass' : 'fail' },
-            icon(c.pass ? 'check-circle-fill' : 'x-circle-fill'),
             el('div', {}, el('strong', { text: c.label }),
                 el('span', { class: 'ats-muted', text: ' ' + c.detail }),
                 !c.pass ? el('div', { class: 'ats-fix', text: c.fix }) : null),
@@ -540,7 +538,7 @@
         $('#ats-tab-ai').hidden = false;
         const recLabel = VERDICT_LABEL[ai.recommendation] || ai.recommendation;
         panel.replaceChildren(
-            el('div', { class: 'ats-callout' }, icon('robot'), ' AI-generated from the CV with personal details removed (model: ', ai.model || 'unknown', '). Check before using; it can be wrong.'),
+            el('div', { class: 'ats-callout' }, 'AI-generated from the CV with personal details removed (model: ', ai.model || 'unknown', '). Check before using; it can be wrong.'),
             section('AI summary', 'chat-quote',
                 el('p', { text: ai.fit_summary || '' }),
                 el('p', {}, 'AI recommendation: ', el('span', { class: 'ats-verdict ' + (VERDICT_CLASS[ai.recommendation] || ''), text: recLabel }))),
@@ -566,7 +564,7 @@
                 el('button', { type: 'button', class: 'ats-btn ats-btn-sm', onclick: () => {
                     state.report.candidateMessageEdited = ai.candidate_feedback + '\n\nKind regards,';
                     renderCoaching(state.report); selectTab('coaching'); toast('Message updated with the AI version.');
-                } }, icon('arrow-left-right'), ' Use this message')) : null);
+                } }, 'Use this message')) : null);
     }
 
     function selectTab(name) {
@@ -601,7 +599,7 @@
                 report: JSON.stringify(r),
             });
             toast('Saved to ' + state.contact.name + '\'s record.');
-            btn.replaceChildren(icon('check2'), ' Saved');
+            btn.replaceChildren('Saved');
             history.replaceState(null, '', '?report=' + encodeURIComponent(data.id));
             selectContact(state.contact.id, { autoload: false }).catch(() => {});
         } catch (err) {
@@ -633,7 +631,7 @@
     function newCheck() {
         state.report = null; state.savedMeta = null;
         $('#ats-saved-banner').hidden = true;
-        $('#ats-save').replaceChildren(icon('cloud-arrow-up'), ' Save to candidate record');
+        $('#ats-save').replaceChildren('Save to candidate record');
         history.replaceState(null, '', state.contact ? '?contact_id=' + encodeURIComponent(state.contact.id) : location.pathname);
         goToStep(2);
     }

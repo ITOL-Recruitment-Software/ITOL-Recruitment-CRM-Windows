@@ -169,11 +169,22 @@ The user's saved window size and position (`%APPDATA%\ITOL Recruitment CRM\windo
 
 Installed apps never downgrade by themselves. To move everyone back, publish a new patch version built from the older code (for example 1.1.1 containing 1.1.0's code); to stop a bad update spreading, mark its release as a pre-release or delete it ([desktop-app.md](desktop-app.md#stopping-or-rolling-back-an-update)).
 
+### Publisher name
+
+The app's publisher is **Darren van der velde**.
+- `author.name` in `package.json` becomes the Windows *Company* in the `.exe` file details and the *Publisher* in Settings → Apps / Programs and Features.
+- `build.copyright` adds "Copyright © <year> Darren van der velde".
+- `tests/desktop/publisher.test.js` checks both.
+
+This does **not** remove the blue SmartScreen "Unknown publisher" warning. Only signing the installer with a code-signing certificate does that (below). The certificate must be issued to the publisher name you want Windows to show: an individual certificate in your own name, or an organisation certificate in the company's name. If that name differs from `author.name`, change `author.name` to match.
+
+Don't set `build.win.publisherName` until **every** release is signed with that certificate. With it set, automatic updates refuse any installer whose signature doesn't match that name, so an unsigned release would stop staff from updating. The publisher test checks it is unset.
+
 ### Code signing
 
-Unsigned installers trigger a Windows SmartScreen warning. To sign:
+Unsigned installers trigger a Windows SmartScreen warning ("Windows protected your PC", "Unknown publisher"). To sign:
 
-1. Buy an **OV or EV code-signing certificate** issued to the ITOL company name. EV certificates build SmartScreen trust immediately. Most certificates are now issued on a hardware token or a cloud signing service; check that the provider supports signing from CI.
+1. Buy an **OV or EV code-signing certificate** issued to the publisher name (see above). EV certificates build SmartScreen trust immediately. Most certificates are now issued on a hardware token or a cloud signing service; check that the provider supports signing from CI.
 2. For a `.pfx` certificate, add two repository secrets (Settings → Secrets and variables → Actions):
    - `WIN_CSC_LINK`: the `.pfx` file as base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("cert.pfx"))`)
    - `WIN_CSC_KEY_PASSWORD`: the `.pfx` password

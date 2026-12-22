@@ -399,8 +399,7 @@ function getGuaranteeStatus($row) {
         .contacts-tabs-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap;width:100%}
         .filter-top-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;width:100%}
         .search-group{position:relative;flex:1 1 220px;min-width:180px;max-width:100%}
-        .search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#999;font-size:.95rem;pointer-events:none}
-        .search-input{width:100%;padding-left:40px!important}
+        .search-input{width:100%}
         .course-select{flex:0 1 150px;min-width:130px}
         .search-btn{padding:10px 18px;white-space:nowrap;flex-shrink:0}
         .export-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:12px;background:rgba(0,0,0,.04);border:1px solid rgba(0,0,0,.08);color:#333;font-size:.85rem;font-weight:600;text-decoration:none;transition:all .2s;white-space:nowrap;flex-shrink:0}
@@ -423,7 +422,7 @@ function getGuaranteeStatus($row) {
         .chips-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;width:100%}
         .active-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;background:rgba(0,178,169,.12);color:#007a73;font-size:.78rem;font-weight:600;text-decoration:none;transition:all .15s;max-width:100%}
         .active-chip:hover{background:rgba(0,178,169,.2)}
-        .active-chip i{font-size:.75rem}
+        .active-chip__x{font-size:1rem;line-height:1}
         .guarantee-eligible{background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
         .guarantee-pending{background:#e0f2fe;color:#0369a1;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
         .guarantee-placed{background:#d1fae5;color:#065f46;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;white-space:nowrap}
@@ -501,18 +500,18 @@ function getGuaranteeStatus($row) {
         <div class="contacts-tabs-row">
             <div class="contacts-tabs">
                 <a href="<?= filterUrl(['tab' => 'contacts'], []) ?>" class="contacts-tab <?= $active_tab === 'contacts' ? 'active' : '' ?>">
-                    <i class="bi bi-people"></i> All Contacts
+                    All Contacts
                 </a>
                 <a href="<?= filterUrl(['tab' => 'guarantee'], []) ?>" class="contacts-tab <?= $active_tab === 'guarantee' ? 'active' : '' ?>">
-                    <i class="bi bi-shield-check"></i> Guarantee Students
+                    Guarantee Students
                     <?php if ($g_total > 0): ?><span class="tab-count"><?= $g_total ?></span><?php endif; ?>
                 </a>
                 <a href="<?= filterUrl(['tab' => 'no_guarantee'], []) ?>" class="contacts-tab <?= $active_tab === 'no_guarantee' ? 'active' : '' ?>">
-                    <i class="bi bi-shield-x"></i> No-Guarantee Students
+                    No-Guarantee Students
                     <?php if ($ng_total > 0): ?><span class="tab-count"><?= $ng_total ?></span><?php endif; ?>
                 </a>
                 <a href="<?= filterUrl(['tab' => 'github'], []) ?>" class="contacts-tab <?= $active_tab === 'github' ? 'active' : '' ?>">
-                    <i class="bi bi-github"></i> GitHub Students
+                    GitHub Students
                     <?php if ($gh_total_all > 0): ?><span class="tab-count"><?= $gh_total_all ?></span><?php endif; ?>
                 </a>
             </div>
@@ -528,7 +527,6 @@ function getGuaranteeStatus($row) {
                 <input type="hidden" name="tab" value="contacts">
                 <div class="filter-top-row">
                     <div class="search-group">
-                        <i class="bi bi-search search-icon"></i>
                         <input type="text" name="search" class="glass-input search-input"
                                placeholder="Search by ID, Name, Email, Phone…"
                                value="<?= htmlspecialchars($search) ?>">
@@ -552,16 +550,16 @@ function getGuaranteeStatus($row) {
                         'course_filter' => $course_filter, 'placed_filter' => $placed_filter,
                         'package_filter' => $package_filter, 'date_from' => $date_from, 'date_to' => $date_to
                     ])) ?>" class="export-btn">
-                        <i class="bi bi-file-earmark-excel"></i> Export
+                        Export
                     </a>
                     <?php endif; ?>
-                    <div class="result-count"><i class="bi bi-people"></i> <?= $total_count ?> contact<?= $total_count !== 1 ? 's' : '' ?></div>
+                    <div class="result-count"><?= $total_count ?> contact<?= $total_count !== 1 ? 's' : '' ?></div>
                 </div>
 
                 <?php if (in_array($current_role, ['boss', 'staff'], true)): ?>
                 <div class="filter-panel <?= $activeFilters > 0 ? 'open' : '' ?>" id="filterPanel">
                     <div class="filter-panel-header">
-                        <span><i class="bi bi-funnel"></i> Advanced Filters</span>
+                        <span>Advanced Filters</span>
                         <a href="contacts.php?tab=contacts" class="clear-filters-link">Clear all</a>
                     </div>
                     <div class="filter-grid">
@@ -635,7 +633,7 @@ function getGuaranteeStatus($row) {
                     <?php foreach ($hasChips as $key => $chip): ?>
                         <a href="<?= filterUrl([], [$key]) ?>" class="active-chip" title="Remove filter">
                             <?= htmlspecialchars($chip['label']) ?>: <strong><?= htmlspecialchars($chip['value']) ?></strong>
-                            <i class="bi bi-x"></i>
+                            <span class="active-chip__x" aria-hidden="true">&times;</span>
                         </a>
                     <?php endforeach; ?>
                 </div>
@@ -702,7 +700,6 @@ function getGuaranteeStatus($row) {
                 <?php if ($gh_course !== ''): ?><input type="hidden" name="gh_course" value="<?= htmlspecialchars($gh_course) ?>"><?php endif; ?>
                 <div class="filter-top-row">
                     <div class="search-group">
-                        <i class="bi bi-search search-icon"></i>
                         <input type="text" name="search" class="glass-input search-input" aria-label="Search students"
                                placeholder="Search by name, email or GitHub…"
                                value="<?= htmlspecialchars($search) ?>">
@@ -762,7 +759,7 @@ function getGuaranteeStatus($row) {
                         </div>
                     </div>
                     <?php if ($stUser !== null): ?>
-                        <a class="gh-card__user" href="https://github.com/<?= htmlspecialchars(rawurlencode($stUser)) ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i> <?= htmlspecialchars($stUser) ?><span class="gh-sr"> on GitHub (opens in a new tab)</span></a>
+                        <a class="gh-card__user" href="https://github.com/<?= htmlspecialchars(rawurlencode($stUser)) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($stUser) ?><span class="gh-sr"> on GitHub (opens in a new tab)</span></a>
                         <div class="gh-card__body" data-gh-body aria-live="polite"></div>
                     <?php elseif ($stLink === ''): ?>
                         <div class="gh-card__empty"><strong>No GitHub link</strong><a href="contact_preview.php?id=<?= $stId ?>&amp;add=github">Add one</a></div>
@@ -782,7 +779,6 @@ function getGuaranteeStatus($row) {
 
                 <div class="filter-top-row">
                     <div class="search-group">
-                        <i class="bi bi-search search-icon"></i>
                         <input type="text" name="search" class="glass-input search-input"
                                placeholder="Search guarantee students…"
                                value="<?= htmlspecialchars($search) ?>">
@@ -810,17 +806,17 @@ function getGuaranteeStatus($row) {
                         'placed_filter' => $placed_filter, 'package_filter' => $package_filter,
                         'date_from' => $date_from, 'date_to' => $date_to, 'refund_filter' => $refund_filter
                     ])) ?>" class="export-btn">
-                        <i class="bi bi-file-earmark-excel"></i> Export
+                        Export
                     </a>
                     <?php endif; ?>
 
-                    <div class="result-count"><i class="bi bi-shield-check"></i> <?= $g_total ?> guarantee student<?= $g_total !== 1 ? 's' : '' ?></div>
+                    <div class="result-count"><?= $g_total ?> guarantee student<?= $g_total !== 1 ? 's' : '' ?></div>
                 </div>
 
                 <?php if (in_array($current_role, ['boss', 'staff'], true)): ?>
                 <div class="filter-panel <?= $activeFilters > 0 ? 'open' : '' ?>" id="guaranteeFilterPanel">
                     <div class="filter-panel-header">
-                        <span><i class="bi bi-funnel"></i> Advanced Filters</span>
+                        <span>Advanced Filters</span>
                         <a href="contacts.php?tab=guarantee" class="clear-filters-link">Clear all</a>
                     </div>
                     <div class="filter-grid">
@@ -897,7 +893,7 @@ function getGuaranteeStatus($row) {
                     <?php foreach ($gHasChips as $key => $chip): ?>
                         <a href="<?= filterUrl(['tab' => 'guarantee'], [$key]) ?>" class="active-chip" title="Remove filter">
                             <?= htmlspecialchars($chip['label']) ?>: <strong><?= htmlspecialchars($chip['value']) ?></strong>
-                            <i class="bi bi-x"></i>
+                            <span class="active-chip__x" aria-hidden="true">&times;</span>
                         </a>
                     <?php endforeach; ?>
                 </div>
@@ -963,7 +959,6 @@ function getGuaranteeStatus($row) {
 
                 <div class="filter-top-row">
                     <div class="search-group">
-                        <i class="bi bi-search search-icon"></i>
                         <input type="text" name="search" class="glass-input search-input"
                                placeholder="Search no-guarantee students…"
                                value="<?= htmlspecialchars($search) ?>">
@@ -990,16 +985,16 @@ function getGuaranteeStatus($row) {
                         'date_from' => $date_from, 'date_to' => $date_to, 'ng_completed' => $ng_completed,
                         'ng_payment_missed' => $ng_payment_missed, 'ng_failed_exam' => $ng_failed_exam
                     ])) ?>" class="export-btn">
-                        <i class="bi bi-file-earmark-excel"></i> Export
+                        Export
                     </a>
                     <?php endif; ?>
 
-                    <div class="result-count"><i class="bi bi-shield-x"></i> <?= $ng_total ?> no-guarantee student<?= $ng_total !== 1 ? 's' : '' ?></div>
+                    <div class="result-count"><?= $ng_total ?> no-guarantee student<?= $ng_total !== 1 ? 's' : '' ?></div>
                 </div>
 
                 <div class="filter-panel <?= $activeFilters > 0 ? 'open' : '' ?>" id="noGuaranteeFilterPanel">
                     <div class="filter-panel-header">
-                        <span><i class="bi bi-funnel"></i> Advanced Filters</span>
+                        <span>Advanced Filters</span>
                         <a href="contacts.php?tab=no_guarantee" class="clear-filters-link">Clear all</a>
                     </div>
                     <div class="filter-grid">
@@ -1096,7 +1091,7 @@ function getGuaranteeStatus($row) {
                     <?php foreach ($ngHasChips as $key => $chip): ?>
                         <a href="<?= filterUrl(['tab' => 'no_guarantee'], [$key]) ?>" class="active-chip" title="Remove filter">
                             <?= htmlspecialchars($chip['label']) ?>: <strong><?= htmlspecialchars($chip['value']) ?></strong>
-                            <i class="bi bi-x"></i>
+                            <span class="active-chip__x" aria-hidden="true">&times;</span>
                         </a>
                     <?php endforeach; ?>
                 </div>

@@ -202,12 +202,12 @@ $updatedAt = (int) ($news['cached_at'] ?? 0);
 $canRefresh = !is_file(crm_job_news_cache_file()) || ($now - (int) @filemtime(crm_job_news_cache_file())) >= NEWS_MIN_REFRESH;
 
 $usefulLinks = [
-    ['https://nationalcareers.service.gov.uk/', 'bi-compass', 'National Careers Service', 'Careers advice, skills and course search'],
-    ['https://findajob.dwp.gov.uk/', 'bi-search', 'Find a job (GOV.UK)', 'The government job board'],
-    ['https://www.gov.uk/browse/working', 'bi-bank', 'Working, jobs & pensions', 'Rights, pay and contracts on GOV.UK'],
-    ['https://www.acas.org.uk/', 'bi-shield-check', 'ACAS advice', 'Workplace rights and disputes'],
-    ['https://www.citizensadvice.org.uk/work/', 'bi-people', 'Citizens Advice: Work', 'Help with problems at work'],
-    ['https://www.prospects.ac.uk/', 'bi-mortarboard', 'Prospects careers', 'Graduate jobs and career guides'],
+    ['https://nationalcareers.service.gov.uk/', 'National Careers Service', 'Careers advice, skills and course search'],
+    ['https://findajob.dwp.gov.uk/', 'Find a job (GOV.UK)', 'The government job board'],
+    ['https://www.gov.uk/browse/working', 'Working, jobs & pensions', 'Rights, pay and contracts on GOV.UK'],
+    ['https://www.acas.org.uk/', 'ACAS advice', 'Workplace rights and disputes'],
+    ['https://www.citizensadvice.org.uk/work/', 'Citizens Advice: Work', 'Help with problems at work'],
+    ['https://www.prospects.ac.uk/', 'Prospects careers', 'Graduate jobs and career guides'],
 ];
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -236,14 +236,14 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
                     <time class="nw-article__time" datetime="<?= $e(date('c', $it['ts'])) ?>" title="<?= $e(date('j M Y, H:i', $it['ts'])) ?>"><?= $e(news_when($it['ts'], $now)) ?></time>
                 <?php endif; ?>
             </div>
-            <?php if ($lead): ?><span class="nw-lead-badge"><i class="bi bi-star" aria-hidden="true"></i> Latest story</span><?php endif; ?>
+            <?php if ($lead): ?><span class="nw-lead-badge">Latest story</span><?php endif; ?>
             <h3 class="nw-article__title"><?= $e($it['title']) ?></h3>
             <?php if ($it['desc'] !== ''): ?>
                 <p class="nw-article__desc"><?= $e($it['desc']) ?></p>
             <?php endif; ?>
             <span class="nw-article__read">
                 <?php if ($it['url'] !== ''): ?>
-                    Read <span class="nw-sr">(opens in a new tab)</span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    Read <span class="nw-sr">(opens in a new tab)</span>
                 <?php else: ?>
                     <span class="nw-article__nolink">Link unavailable</span>
                 <?php endif; ?>
@@ -302,19 +302,17 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
         </div>
         <div class="nw-header__actions">
             <?php if ($updatedAt > 0): ?>
-                <span class="nw-updated"><i class="bi bi-clock" aria-hidden="true"></i>
-                    Updated <time datetime="<?= $e(date('c', $updatedAt)) ?>"><?= $e(date('j M, H:i', $updatedAt)) ?></time></span>
+                <span class="nw-updated">Updated <time datetime="<?= $e(date('c', $updatedAt)) ?>"><?= $e(date('j M, H:i', $updatedAt)) ?></time></span>
             <?php endif; ?>
             <a class="nw-btn<?= $canRefresh ? '' : ' is-waiting' ?>" id="refreshBtn" href="news.php?refresh=1"
                title="<?= $canRefresh ? 'Fetch the latest stories' : 'Updated in the last 5 minutes' ?>">
-                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
+                Refresh
             </a>
         </div>
     </section>
 
     <?php if ($flash && in_array($flash[0] ?? '', ['ok', 'info', 'warn'], true)): ?>
         <div class="nw-flash nw-flash--<?= $e($flash[0]) ?>" role="status">
-            <i class="bi <?= $flash[0] === 'ok' ? 'bi-check2-circle' : ($flash[0] === 'warn' ? 'bi-exclamation-triangle' : 'bi-info-circle') ?>" aria-hidden="true"></i>
             <span><?= $e($flash[1] ?? '') ?></span>
         </div>
     <?php endif; ?>
@@ -323,7 +321,6 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
         <div class="nw-main">
             <?php if (!$items): ?>
                 <section class="nw-card nw-empty" aria-live="polite">
-                    <span class="nw-empty__icon" aria-hidden="true"><i class="bi <?= $news['error'] ? 'bi-exclamation-triangle' : 'bi-newspaper' ?>"></i></span>
                     <h2>No news to show right now</h2>
                     <p><?= $e($news['error'] ?: 'No job-market stories were found for this week.') ?></p>
                     <p class="nw-empty__hint">The news is checked every 30 minutes. Try again in a little while.</p>
@@ -332,7 +329,6 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
             <?php else: ?>
                 <section class="nw-card nw-filters" aria-label="Filter stories">
                     <div class="nw-search">
-                        <i class="bi bi-search" aria-hidden="true"></i>
                         <input type="search" id="nwSearch" placeholder="Search stories" aria-label="Search stories" maxlength="100" autocomplete="off">
                     </div>
                     <div class="nw-chips" role="group" aria-label="Source">
@@ -353,7 +349,6 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
                 <?php endif; ?>
 
                 <section class="nw-card nw-empty nw-empty--filter" id="nwNoMatch" hidden>
-                    <span class="nw-empty__icon" aria-hidden="true"><i class="bi bi-search" aria-hidden="true"></i></span>
                     <h2>No stories match</h2>
                     <p>Try a different word or show all sources.</p>
                     <button type="button" class="nw-btn" id="nwClear">Clear filters</button>
@@ -366,12 +361,10 @@ $card = static function (array $it, bool $lead) use ($e, $now, $initials, $searc
                 <h2 class="nw-card__title" id="linksTitle">Useful links</h2>
                 <p class="nw-card__sub">Trusted advice to share with candidates</p>
                 <ul class="nw-links">
-                    <?php foreach ($usefulLinks as [$url, $icon, $label, $hint]): ?>
+                    <?php foreach ($usefulLinks as [$url, $label, $hint]): ?>
                         <li>
                             <a href="<?= $e($url) ?>" target="_blank" rel="noopener noreferrer" class="nw-links__item">
-                                <span class="nw-links__icon" aria-hidden="true"><i class="bi <?= $e($icon) ?>"></i></span>
                                 <span class="nw-links__text"><strong><?= $e($label) ?></strong><span><?= $e($hint) ?></span></span>
-                                <i class="bi bi-box-arrow-up-right nw-links__ext" aria-hidden="true"></i>
                             </a>
                         </li>
                     <?php endforeach; ?>

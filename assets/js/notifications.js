@@ -27,8 +27,6 @@
   var csrf = root.getAttribute('data-csrf') || '';
   var user = root.getAttribute('data-user') || '';
   var pageUrl = root.getAttribute('data-page') || 'notifications.php';
-  var icons = {};
-  try { icons = JSON.parse(root.getAttribute('data-icons') || '{}'); } catch (e) { icons = {}; }
 
   var btn = document.getElementById('nbButton');
   var badge = document.getElementById('nbBadge');
@@ -58,7 +56,6 @@
     });
     return el;
   }
-  function icon(name) { return h('i', { class: 'bi ' + name, 'aria-hidden': 'true' }); }
 
   function api(data, opts) {
     var fd = new FormData();
@@ -104,7 +101,6 @@
     list.textContent = '';
     if (state.notSetUp) {
       list.appendChild(h('div', { class: 'nb-empty' }, [
-        h('span', { class: 'nb-empty__icon' }, [icon('bi-bell')]),
         h('p', { class: 'nb-empty__title', text: "Notifications aren't set up yet" }),
         h('p', { class: 'nb-empty__sub', text: 'Ask an admin to run the database update.' })
       ]));
@@ -115,11 +111,10 @@
       return;
     }
     if (state.error) {
-      list.appendChild(h('p', { class: 'nb-state nb-state--error', role: 'alert' }, [icon('bi-exclamation-circle'), ' ' + state.error]));
+      list.appendChild(h('p', { class: 'nb-state nb-state--error', role: 'alert' }, [state.error]));
     }
     if (!state.items.length) {
       list.appendChild(h('div', { class: 'nb-empty' }, [
-        h('span', { class: 'nb-empty__icon' }, [icon('bi-check2-all')]),
         h('p', { class: 'nb-empty__title', text: "You're all caught up" }),
         h('p', { class: 'nb-empty__sub', text: 'New tasks, student reminders and support replies show up here.' })
       ]));
@@ -132,7 +127,6 @@
         href: n.url || pageUrl,
         'data-id': n.id
       }, [
-        h('span', { class: 'nb-item__icon' }, [icon(n.icon || icons[n.type] || 'bi-bell')]),
         h('span', { class: 'nb-item__main' }, [
           h('span', { class: 'nb-item__title', text: n.title }),
           n.body ? h('span', { class: 'nb-item__body', text: n.body }) : null,

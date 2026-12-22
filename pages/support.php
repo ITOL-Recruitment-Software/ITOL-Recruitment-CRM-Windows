@@ -227,14 +227,13 @@ function support_form_fields(string $prefix): void
         </div>
         <?php if ($isBoss && $ready): ?>
             <button type="button" class="sp-btn sp-btn--primary" id="newTicketBtn">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i> New ticket
+                New ticket
             </button>
         <?php endif; ?>
     </div>
 
     <?php if (!$ready): ?>
         <div class="sp-notice sp-notice--warn" role="status">
-            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
             <div>
                 <strong><?= $e(SUPPORT_NOT_SET_UP) ?></strong>
                 <p>Run <code>database/migrations/2026_12_22_departments_support_audit.sql</code>, then <code>database/migrations/2026_12_23_upgrade_old_support_tickets.sql</code>. Until then tickets can't be sent or saved.</p>
@@ -242,7 +241,6 @@ function support_form_fields(string $prefix): void
         </div>
     <?php elseif ($loadError): ?>
         <div class="sp-notice sp-notice--error" role="alert">
-            <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
             <div><strong>Tickets couldn't be loaded.</strong> <p>Refresh the page to try again.</p></div>
         </div>
     <?php endif; ?>
@@ -275,9 +273,9 @@ function support_form_fields(string $prefix): void
                     <div>
                         <h2 class="sp-card__title" id="listTitle">
                             <?php if ($isBoss): ?>
-                                <i class="bi bi-inbox" aria-hidden="true"></i> Support inbox
+                                Support inbox
                             <?php else: ?>
-                                <i class="bi bi-ticket-detailed" aria-hidden="true"></i> My tickets
+                                My tickets
                             <?php endif; ?>
                         </h2>
                         <p class="sp-card__sub"><?= $isBoss ? 'Urgent and open tickets first.' : 'Most recently updated first. Click a ticket to see replies.' ?></p>
@@ -298,7 +296,6 @@ function support_form_fields(string $prefix): void
                     </div>
                     <form class="sp-filters" id="inboxFilters" role="search" onsubmit="return false">
                         <div class="sp-search">
-                            <i class="bi bi-search" aria-hidden="true"></i>
                             <input type="search" id="filterQ" placeholder="Search subject or username" aria-label="Search subject or username" maxlength="100">
                         </div>
                         <select id="filterCategory" aria-label="Category">
@@ -320,28 +317,24 @@ function support_form_fields(string $prefix): void
                 <h2 class="sp-card__title" id="quickHelpTitle">Quick help</h2>
                 <ul class="sp-help">
                     <li>
-                        <span class="sp-help__icon"><i class="bi bi-windows" aria-hidden="true"></i></span>
                         <div>
                             <strong>Windows desktop app</strong>
                             <p>Use the CRM from your Windows desktop. <a href="/download/windows/app">Download the Windows app</a></p>
                         </div>
                     </li>
                     <li>
-                        <span class="sp-help__icon"><i class="bi bi-key" aria-hidden="true"></i></span>
                         <div>
                             <strong>Forgotten your password?</strong>
                             <p>Ask a boss to reset it for you in Settings.</p>
                         </div>
                     </li>
                     <li>
-                        <span class="sp-help__icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
                         <div>
                             <strong>Problem with a contact?</strong>
                             <p>Include the contact's Profile ID in your ticket so it can be found quickly.</p>
                         </div>
                     </li>
                     <li>
-                        <span class="sp-help__icon"><i class="bi bi-chat-left-text" aria-hidden="true"></i></span>
                         <div>
                             <strong>Following up</strong>
                             <p>Reply on the ticket itself rather than opening a new one, so the whole conversation stays together.</p>
@@ -516,7 +509,6 @@ function support_form_fields(string $prefix): void
     });
     return el;
   }
-  function icon(name) { return h('i', { class: 'bi ' + name, 'aria-hidden': 'true' }); }
 
   // "2026-12-21 14:05:00" (server time) → "21 Dec 2026, 14:05", no time-zone guessing.
   function fmtDate(s) {
@@ -586,7 +578,6 @@ function support_form_fields(string $prefix): void
       sub = 'When you do, they appear here with their status and replies.';
     }
     return h('div', { class: 'sp-empty' }, [
-      h('span', { class: 'sp-empty__icon' }, [icon(CFG.isBoss ? 'bi-inbox' : 'bi-ticket-detailed')]),
       h('p', { class: 'sp-empty__title', text: text }),
       sub ? h('p', { class: 'sp-empty__sub', text: sub }) : null
     ]);
@@ -614,7 +605,7 @@ function support_form_fields(string $prefix): void
             open,
             h('span', { class: 'sp-meta' }, [
               '#' + t.id + ' · ' + t.category_label,
-              t.reply_count ? h('span', { class: 'sp-meta__replies' }, [icon('bi-chat-left-text'), ' ' + t.reply_count]) : null
+              t.reply_count ? h('span', { class: 'sp-meta__replies' }, [t.reply_count + (t.reply_count === 1 ? ' reply' : ' replies')]) : null
             ])
           ]),
           h('td', { 'data-label': 'From' }, [h('span', { class: 'sp-user', text: t.username })]),
@@ -634,15 +625,14 @@ function support_form_fields(string $prefix): void
               h('span', { class: 'sp-ticket__subject', text: t.subject }),
               h('span', { class: 'sp-meta' }, [
                 '#' + t.id + ' · ' + t.category_label,
-                t.reply_count ? h('span', { class: 'sp-meta__replies' }, [icon('bi-chat-left-text'), ' ' + t.reply_count + (t.reply_count === 1 ? ' reply' : ' replies')]) : null
+                t.reply_count ? h('span', { class: 'sp-meta__replies' }, [t.reply_count + (t.reply_count === 1 ? ' reply' : ' replies')]) : null
               ])
             ]),
             h('span', { class: 'sp-ticket__side' }, [
               priorityBadge(t),
               badge('status', t.status, t.status_label),
               h('span', { class: 'sp-ticket__date', title: 'Last updated ' + fmtDate(t.updated_at), text: fmtShort(t.updated_at) })
-            ]),
-            h('span', { class: 'sp-ticket__chev', 'aria-hidden': 'true' }, [icon('bi-chevron-right')])
+            ])
           ])
         ]));
       });
@@ -666,7 +656,7 @@ function support_form_fields(string $prefix): void
       listEl.removeAttribute('aria-busy');
       if (!res.success) {
         listEl.textContent = '';
-        listEl.appendChild(h('p', { class: 'sp-inline-error', role: 'alert' }, [icon('bi-exclamation-circle'), ' ' + (res.message || 'Tickets could not be loaded.')]));
+        listEl.appendChild(h('p', { class: 'sp-inline-error', role: 'alert' }, [res.message || 'Tickets could not be loaded.']));
         return;
       }
       state.tickets = res.tickets;
@@ -739,7 +729,7 @@ function support_form_fields(string $prefix): void
       statusEl.hidden = !msg;
       statusEl.className = 'sp-form__status' + (kind ? ' is-' + kind : '');
       statusEl.textContent = '';
-      if (msg) statusEl.append(icon(kind === 'success' ? 'bi-check-circle' : 'bi-exclamation-circle'), ' ' + msg);
+      if (msg) statusEl.append(msg);
     };
 
     ['subject', 'category', 'priority', 'message'].forEach(function (n) {
@@ -811,7 +801,7 @@ function support_form_fields(string $prefix): void
     var t = document.getElementById('spToast');
     if (!t) { t = h('div', { id: 'spToast', class: 'sp-toast', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(t); }
     t.textContent = '';
-    t.append(icon('bi-check-circle'), ' ' + msg);
+    t.append(msg);
     t.classList.add('show');
     clearTimeout(flash.timer);
     flash.timer = setTimeout(function () { t.classList.remove('show'); }, 3200);

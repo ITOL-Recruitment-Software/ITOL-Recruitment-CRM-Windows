@@ -68,6 +68,9 @@ jobs:
       - name: Run GitHub unit tests
         run: php tests/github/github_test.php
 
+      - name: Run festive theme unit tests
+        run: php tests/seasonal/seasonal_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest
@@ -90,6 +93,8 @@ jobs:
           node --check assets/js/theme.js
           node --check assets/js/crm-modal.js
           node --check assets/js/notifications.js
+          node --check assets/js/seasonal.js
+          node --check assets/js/github.js
 
       - name: Run ATS engine tests
         run: npm test

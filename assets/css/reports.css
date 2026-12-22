@@ -572,6 +572,7 @@ body.menu-open { overflow: hidden; }
 }
 
 .rp-chip:hover { background: rgba(0, 178, 169, 0.18); }
+.rp-chip__x { font-size: 1rem; line-height: 1; }
 
 /* ---------- KPIs ---------- */
 .rp-kpis {

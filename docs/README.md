@@ -48,6 +48,7 @@ This folder is the source of truth for the whole project. When you need to chang
 | [features/settings.md](features/settings.md) | Settings: users, departments, system switches, security and audit log |
 | [features/support.md](features/support.md) | Support tickets |
 | [features/login-and-security.md](features/login-and-security.md) | Sign-in, sign-out, lockout, session timeout, My Profile |
+| [features/festive-themes.md](features/festive-themes.md) | Christmas and New Year themes: snow, lights, sparkles, festive greetings, on/off switches |
 | [features/github.md](features/github.md) | GitHub students tab and GitHub card |
 
 ### Windows app, website and releases

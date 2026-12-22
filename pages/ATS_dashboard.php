@@ -183,9 +183,9 @@ $s->close();
             <p>Check a candidate's CV against a job, see the evidence, and get a coaching plan and interview questions.</p>
         </div>
         <?php if ($aiEnabled): ?>
-            <span class="ats-badge"><i class="bi bi-stars" aria-hidden="true"></i> AI insights available</span>
+            <span class="ats-badge">AI insights available</span>
         <?php else: ?>
-            <span class="ats-badge muted"><i class="bi bi-shield-check" aria-hidden="true"></i> Built-in analysis (no AI)</span>
+            <span class="ats-badge muted">Built-in analysis (no AI)</span>
         <?php endif; ?>
     </div>
 
@@ -203,7 +203,6 @@ $s->close();
                 <div id="ats-search-wrap" class="ats-search">
                     <label for="ats-search" class="ats-label">Find a candidate</label>
                     <div class="ats-input-icon">
-                        <i class="bi bi-search" aria-hidden="true"></i>
                         <input type="search" id="ats-search" placeholder="Name or email…" autocomplete="off" aria-controls="ats-search-results">
                     </div>
                     <div id="ats-search-results" class="ats-results" role="listbox" hidden></div>
@@ -213,7 +212,6 @@ $s->close();
 
                 <h2 class="ats-mt">CV</h2>
                 <div class="ats-drop" id="ats-drop" role="button" tabindex="0" aria-label="Upload a CV file">
-                    <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
                     <strong>Drop a CV here or click to choose</strong>
                     <span>PDF, DOCX or TXT · read in your browser, not uploaded</span>
                 </div>
@@ -225,7 +223,7 @@ $s->close();
                 <textarea id="ats-cv-text" rows="12" placeholder="CV text appears here when a file is loaded. You can also paste it."></textarea>
                 <div id="ats-cv-status" class="ats-cv-status" aria-live="polite"></div>
                 <div class="ats-row ats-row-end">
-                    <button type="button" class="ats-btn" id="ats-next-1" disabled>Next: job <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                    <button type="button" class="ats-btn" id="ats-next-1" disabled>Next: job</button>
                 </div>
             </div>
 
@@ -279,7 +277,7 @@ $s->close();
 
     <!-- STEP 3 -->
     <section class="ats-step-panel" data-step="3" hidden aria-label="Report">
-        <div id="ats-saved-banner" class="ats-callout" hidden><i class="bi bi-archive" aria-hidden="true"></i> You are viewing a saved report. Use <strong>New check</strong> to run it again.</div>
+        <div id="ats-saved-banner" class="ats-callout" hidden>You are viewing a saved report. Use <strong>New check</strong> to run it again.</div>
         <div class="ats-card ats-report-head">
             <div class="ats-ring" id="ats-r-ring" role="img" aria-label="Overall match score"><span id="ats-r-score">0</span><small>/100</small></div>
             <div class="ats-report-title">

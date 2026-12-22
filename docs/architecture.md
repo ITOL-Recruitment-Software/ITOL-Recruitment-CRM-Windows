@@ -177,6 +177,8 @@ Pages use Bootstrap-Icons-style markup, `<i class="bi bi-gear"></i>`, but there 
 - `tools/icons/extra/` holds SVGs that take priority (LinkedIn and GitHub).
 - `tools/icons/build.js` regenerates `assets/css/icons.css`. Never edit `icons.css` by hand.
 
+**Where icons are used (December 2026 decision):** only in the sidebar navigation, the top-bar icon buttons (menu, bell, light/dark, festive) and controls whose only content is an icon (close ×, previous/next, refresh, edit/delete, password eye, social links). Those icon-only controls must have an `aria-label`. Don't put icons next to text in headings, buttons, badges, tabs, cards, notices or empty states. Some PHP arrays still carry icon names (e.g. notification types, calendar types, error pages) that are no longer shown.
+
 How to add one: [how-to.md → Icons](how-to.md#add-or-change-an-icon).
 
 ## Caches and files written at run time

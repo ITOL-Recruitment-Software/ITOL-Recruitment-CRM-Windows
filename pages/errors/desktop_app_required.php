@@ -49,34 +49,30 @@ $misconfigured = (bool) ($misconfigured ?? false);
         </div>
 
         <?php if ($misconfigured): ?>
-            <div class="error-icon danger"><i class="bi bi-shield-lock" aria-hidden="true"></i></div>
             <h1 class="error-title">The CRM is not available</h1>
             <p class="error-message">Access to the CRM is not set up correctly. Please contact your administrator.</p>
         <?php else: ?>
             <!-- Trying to open the app -->
             <div id="state-opening">
-                <div class="error-icon info"><i class="bi bi-window-desktop" aria-hidden="true"></i></div>
                 <h1 class="error-title">Opening the ITOL CRM app…</h1>
                 <p class="error-message">The CRM is available only in the ITOL Recruitment CRM desktop app. If your browser asks, choose <strong>Open</strong>.</p>
             </div>
 
             <!-- The page lost focus: the app most likely opened -->
             <div id="state-opened" hidden>
-                <div class="error-icon info"><i class="bi bi-check-circle" aria-hidden="true"></i></div>
                 <h1 class="error-title">Continue in the desktop app</h1>
                 <p class="error-message">The CRM has opened in the ITOL Recruitment CRM app. You can close this browser tab.</p>
             </div>
 
             <!-- Nothing happened: the app is probably not installed -->
             <div id="state-missing" hidden>
-                <div class="error-icon warn"><i class="bi bi-person-lock" aria-hidden="true"></i></div>
                 <h1 class="error-title">Desktop app required</h1>
                 <p class="error-message">The CRM can't be opened in a web browser, and the ITOL Recruitment CRM app doesn't seem to be installed on this computer. Please contact your administrator for access to the CRM.</p>
             </div>
 
             <div class="error-actions">
                 <a class="btn btn-primary" id="open-app" href="<?= $h($appLink) ?>">
-                    <i class="bi bi-box-arrow-up-right"></i> Open the desktop app
+                    Open the desktop app
                 </a>
             </div>
         <?php endif; ?>

@@ -91,9 +91,6 @@
 }
 
 .nw-updated {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
     font-size: 0.82rem;
     color: var(--nw-muted);
 }
@@ -220,19 +217,10 @@
     position: relative;
 }
 
-.nw-search i {
-    position: absolute;
-    top: 50%;
-    left: 14px;
-    transform: translateY(-50%);
-    color: var(--nw-muted);
-    pointer-events: none;
-}
-
 .nw-search input {
     width: 100%;
     height: 42px;
-    padding: 0 14px 0 40px;
+    padding: 0 14px;
     border-radius: 12px;
     border: 1px solid var(--nw-border-strong);
     background: var(--nw-surface-2);

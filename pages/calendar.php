@@ -153,7 +153,7 @@ $pageConfig = [
     'today'  => $today,
     'view'   => $view,
     'viewGiven' => $viewParam !== null,
-    'types'  => array_map(static fn($t) => ['label' => $t['label'], 'icon' => $t['icon']], $types),
+    'types'  => array_map(static fn($t) => ['label' => $t['label']], $types),
     'days'   => $byDate,
     'addTaskUrl' => 'tasks.php?new=1',
 ];
@@ -212,7 +212,7 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
                     <form class="cal-staff" method="get" action="calendar.php">
                         <input type="hidden" name="month" value="<?= $e($month) ?>">
                         <input type="hidden" name="view" value="<?= $e($view) ?>" data-view-input>
-                        <label for="calStaff"><i class="bi bi-people" aria-hidden="true"></i><span class="cal-sr">Show events for</span></label>
+                        <label for="calStaff"><span class="cal-sr">Show events for</span></label>
                         <select id="calStaff" name="staff" onchange="this.form.submit()">
                             <option value="">Everyone</option>
                             <?php foreach ($staffList as $u): ?>
@@ -224,10 +224,10 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
                 <?php endif; ?>
                 <div class="cal-seg" role="group" aria-label="View">
                     <a href="<?= $e($link(['view' => 'month'])) ?>" class="cal-seg__btn<?= $view === 'month' ? ' is-active' : '' ?>" data-view-btn="month" aria-pressed="<?= $view === 'month' ? 'true' : 'false' ?>">
-                        <i class="bi bi-grid" aria-hidden="true"></i> Month
+                        Month
                     </a>
                     <a href="<?= $e($link(['view' => 'agenda'])) ?>" class="cal-seg__btn<?= $view === 'agenda' ? ' is-active' : '' ?>" data-view-btn="agenda" aria-pressed="<?= $view === 'agenda' ? 'true' : 'false' ?>">
-                        <i class="bi bi-list-ul" aria-hidden="true"></i> Agenda
+                        Agenda
                     </a>
                 </div>
             </div>
@@ -240,10 +240,10 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
                 <a class="cal-icon-btn" href="<?= $e($link(['month' => cal_shift_month($month, 1)])) ?>" data-keep-view aria-label="Next month" title="Next month"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                 <h2 class="cal-month" id="calMonth"><?= $e(cal_month_label($month)) ?></h2>
                 <?php if ($isBoss && $staff !== ''): ?>
-                    <span class="cal-person"><i class="bi bi-person" aria-hidden="true"></i> <?= $e($staff) ?>
+                    <span class="cal-person"><?= $e($staff) ?>
                         <a href="<?= $e($link(['staff' => null])) ?>" data-keep-view aria-label="Show everyone"><i class="bi bi-x" aria-hidden="true"></i></a></span>
                 <?php elseif (!$isBoss): ?>
-                    <span class="cal-person cal-person--muted"><i class="bi bi-person" aria-hidden="true"></i> Your students and tasks</span>
+                    <span class="cal-person cal-person--muted">Your students and tasks</span>
                 <?php endif; ?>
             </div>
             <div class="cal-filters" role="group" aria-label="Show or hide event types">
@@ -311,7 +311,7 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
                         <h2 class="cal-card__title" id="agendaTitle">Next 60 days</h2>
                         <p class="cal-card__sub"><?= $e($fmt($agendaFrom, 'j M Y')) ?> to <?= $e($fmt($agendaTo, 'j M Y')) ?></p>
                     </div>
-                    <a class="cal-btn cal-btn--primary" href="tasks.php?new=1"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add task</a>
+                    <a class="cal-btn cal-btn--primary" href="tasks.php?new=1">Add task</a>
                 </div>
                 <div class="cal-agenda__list">
                     <?php $anyAgenda = false;
@@ -334,7 +334,6 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
                                 <ul class="cal-agenda__items">
                                     <?php foreach ($dayEvents as $ev): ?>
                                         <li class="cal-item cal-item--<?= $e($ev['type']) ?> tone-<?= $e($ev['tone']) ?>" data-type="<?= $e($ev['type']) ?>">
-                                            <span class="cal-item__icon" aria-hidden="true"><i class="bi <?= $e($types[$ev['type']]['icon']) ?>"></i></span>
                                             <div class="cal-item__main">
                                                 <?php if ($ev['url'] !== ''): ?>
                                                     <a class="cal-item__title" href="<?= $e($ev['url']) ?>"><?= $e($ev['title']) ?></a>
@@ -351,7 +350,6 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
                         </section>
                     <?php endforeach; ?>
                     <div class="cal-empty" id="agendaEmpty"<?= $anyAgenda ? ' hidden' : '' ?>>
-                        <i class="bi bi-calendar-check" aria-hidden="true"></i>
                         <strong>Nothing coming up</strong>
                         <p>No events in these 60 days<?= $anyAgenda ? ' for the types you have switched on' : '' ?>.</p>
                     </div>
@@ -366,13 +364,12 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
                 <ul class="cal-soon">
                     <?php foreach ($types as $t => $info): ?>
                         <li class="cal-soon__row cal-soon__row--<?= $e($t) ?><?= $soonCounts[$t] ? '' : ' is-zero' ?>">
-                            <span class="cal-soon__icon" aria-hidden="true"><i class="bi <?= $e($info['icon']) ?>"></i></span>
                             <span class="cal-soon__label"><?= $e($info['plural']) ?></span>
                             <span class="cal-soon__count"><?= (int) $soonCounts[$t] ?></span>
                         </li>
                     <?php endforeach; ?>
                 </ul>
-                <a class="cal-link" href="<?= $e($link(['month' => $thisMonth, 'view' => 'agenda'])) ?>">See the agenda <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                <a class="cal-link" href="<?= $e($link(['month' => $thisMonth, 'view' => 'agenda'])) ?>">See the agenda</a>
             </section>
 
             <section class="cal-card" aria-labelledby="holTitle">
@@ -422,7 +419,7 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
         </div>
         <div class="crm-modal__footer">
             <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Close</button>
-            <a class="crm-btn crm-btn--primary cal-modal__add" id="cdAdd" href="tasks.php?new=1"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add task</a>
+            <a class="crm-btn crm-btn--primary cal-modal__add" id="cdAdd" href="tasks.php?new=1">Add task</a>
         </div>
     </div>
 </div>
@@ -601,14 +598,12 @@ $personLabel = $filterUser === null ? 'Everyone' : ($filterUser === $username ? 
         ? h('a', { class: 'cal-item__title', href: ev.url, text: ev.title })
         : h('span', { class: 'cal-item__title', text: ev.title });
       list.appendChild(h('li', { class: 'cal-item cal-item--' + ev.type + ' tone-' + ev.tone }, [
-        h('span', { class: 'cal-item__icon', 'aria-hidden': 'true' }, [h('i', { class: 'bi ' + t.icon })]),
         h('div', { class: 'cal-item__main' }, [title, ev.meta ? h('span', { class: 'cal-item__meta', text: ev.meta }) : null]),
         h('span', { class: 'cal-item__type', text: t.label })
       ]));
     });
     if (!events.length) {
       list.appendChild(h('li', { class: 'cal-modal__empty' }, [
-        h('i', { class: 'bi bi-calendar-x', 'aria-hidden': 'true' }),
         h('span', { text: ymd < CFG.today ? 'No events on this day.' : 'A free day. Add a task if something is due.' })
       ]));
     }

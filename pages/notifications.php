@@ -193,7 +193,7 @@ $pageConfig = [
                     </button>
                 <?php endif; ?>
                 <button type="button" class="nt-btn nt-btn--primary" id="markAllBtn"<?= (int) $counts['unread'] === 0 ? ' disabled' : '' ?>>
-                    <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all read
+                    Mark all read
                 </button>
             </div>
         <?php endif; ?>
@@ -201,7 +201,6 @@ $pageConfig = [
 
     <?php if (!$ready): ?>
         <section class="nt-card nt-setup" role="status">
-            <span class="nt-setup__icon"><i class="bi bi-bell" aria-hidden="true"></i></span>
             <div>
                 <h2 class="nt-setup__title">Notifications aren't set up yet</h2>
                 <p>An admin needs to run the database update once:
@@ -212,7 +211,6 @@ $pageConfig = [
     <?php else: ?>
         <?php if ($loadError): ?>
             <div class="nt-notice nt-notice--error" role="alert">
-                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
                 <div><strong>Notifications couldn't be loaded.</strong> Refresh the page to try again.</div>
             </div>
         <?php endif; ?>
@@ -380,7 +378,7 @@ $pageConfig = [
     if (!t) { t = h('div', { id: 'ntToast', class: 'nt-toast', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(t); }
     t.textContent = '';
     t.classList.toggle('is-error', !!isError);
-    t.append(icon(isError ? 'bi-exclamation-circle' : 'bi-check-circle'), h('span', { text: msg }));
+    t.append(h('span', { text: msg }));
     t.classList.add('show');
     clearTimeout(toast.timer);
     toast.timer = setTimeout(function () { t.classList.remove('show'); }, 3200);
@@ -415,7 +413,6 @@ $pageConfig = [
   /* ── rendering ─────────────────────────────────────── */
   function messagesCard() {
     return h('div', { class: 'nt-soon' }, [
-      h('span', { class: 'nt-soon__icon' }, [icon('bi-chat-dots')]),
       h('div', null, [
         h('span', { class: 'nt-soon__chip', text: 'Coming in 2027' }),
         h('h3', { class: 'nt-soon__title', text: 'Team messaging is coming in 2027' }),
@@ -435,7 +432,6 @@ $pageConfig = [
     };
     var t = texts[state.tab] || texts.all;
     return h('div', { class: 'nt-empty' }, [
-      h('span', { class: 'nt-empty__icon' }, [icon(state.tab === 'unread' ? 'bi-check2-all' : 'bi-bell')]),
       h('p', { class: 'nt-empty__title', text: t[0] }),
       h('p', { class: 'nt-empty__sub', text: t[1] })
     ]);
@@ -448,7 +444,6 @@ $pageConfig = [
     var meta = [n.time, n.type_label];
     if (n.actor) meta.push('by ' + n.actor);
     return h('li', { class: 'nt-item nt-item--' + n.category + (n.unread ? ' is-unread' : ''), 'data-id': n.id }, [
-      h('span', { class: 'nt-item__icon' }, [icon(n.icon || 'bi-bell')]),
       h('div', { class: 'nt-item__main' }, [
         titleEl,
         n.body ? h('p', { class: 'nt-item__body', text: n.body }) : null,
@@ -510,7 +505,7 @@ $pageConfig = [
       listEl.removeAttribute('aria-busy');
       if (!res.success) {
         if (!append) listEl.textContent = '';
-        listEl.appendChild(h('p', { class: 'nt-inline-error', role: 'alert' }, [icon('bi-exclamation-circle'), ' ' + (res.message || 'Notifications could not be loaded.')]));
+        listEl.appendChild(h('p', { class: 'nt-inline-error', role: 'alert' }, [res.message || 'Notifications could not be loaded.']));
         return;
       }
       state.items = append ? state.items.concat(res.items) : res.items;
@@ -663,7 +658,6 @@ $pageConfig = [
           });
           input.checked = !!p.enabled;
           fs.appendChild(h('div', { class: 'nt-pref' + (p.available ? '' : ' is-soon') }, [
-            h('span', { class: 'nt-pref__icon' }, [icon(p.icon)]),
             h('label', { class: 'nt-pref__text', for: id }, [
               h('span', { class: 'nt-pref__label' }, [p.label, p.available ? null : h('span', { class: 'nt-soon__chip nt-soon__chip--sm', text: '2027' })]),
               h('span', { class: 'nt-pref__desc', id: id + '-desc', text: p.description })

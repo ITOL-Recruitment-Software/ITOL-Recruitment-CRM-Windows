@@ -615,19 +615,8 @@ select:focus {
     max-width: 100%;
 }
 
-.search-icon {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #999;
-    font-size: 0.95rem;
-    pointer-events: none;
-}
-
 .search-input {
     width: 100%;
-    padding-left: 40px !important;
 }
 
 .course-select {
@@ -832,8 +821,9 @@ select:focus {
     background: rgba(0, 178, 169, 0.2);
 }
 
-.active-chip i {
-    font-size: 0.75rem;
+.active-chip__x {
+    font-size: 1rem;
+    line-height: 1;
 }
 
 /* Guarantee list badges */

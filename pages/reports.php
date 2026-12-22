@@ -190,21 +190,21 @@ $chartData = [
 ];
 
 $kpiCards = [
-    ['Total contacts', $num($kpis['total']), 'bi-people', 'teal', $periodLabel, null],
-    ['Active', $num($kpis['active']), 'bi-person-check', 'green', rp_pct($kpis['active'], $kpis['total']) . '% of total', null],
-    ['Placed', $num($kpis['placed']), 'bi-briefcase', 'purple',
+    ['Total contacts', $num($kpis['total']), 'teal', $periodLabel, null],
+    ['Active', $num($kpis['active']), 'green', rp_pct($kpis['active'], $kpis['total']) . '% of total', null],
+    ['Placed', $num($kpis['placed']), 'purple',
         $kpis['placed_in_period'] !== null ? $num($kpis['placed_in_period']) . ' placed in this period' : 'All placements', null],
-    ['Placement rate', number_format($kpis['rate'], 1) . '%', 'bi-graph-up-arrow', 'teal', 'Placed ÷ total contacts', null],
-    ['Opted out', $num($kpis['opted_out']), 'bi-person-dash', 'slate', rp_pct($kpis['opted_out'], $kpis['total']) . '% of total', null],
-    ['No contact', $num($kpis['no_contact']), 'bi-telephone', 'amber', 'Active, marked no contact', 'nocontact'],
-    ['Deadlines ≤ ' . RP_DEADLINE_DAYS . 'd', $num($kpis['deadlines']), 'bi-hourglass-split', 'red', 'Active, not yet placed', 'deadlines'],
-    ['Defaulters', $num($kpis['defaulters']), 'bi-exclamation-triangle', 'red', 'Payment defaulters', null],
+    ['Placement rate', number_format($kpis['rate'], 1) . '%', 'teal', 'Placed ÷ total contacts', null],
+    ['Opted out', $num($kpis['opted_out']), 'slate', rp_pct($kpis['opted_out'], $kpis['total']) . '% of total', null],
+    ['No contact', $num($kpis['no_contact']), 'amber', 'Active, marked no contact', 'nocontact'],
+    ['Deadlines ≤ ' . RP_DEADLINE_DAYS . 'd', $num($kpis['deadlines']), 'red', 'Active, not yet placed', 'deadlines'],
+    ['Defaulters', $num($kpis['defaulters']), 'red', 'Payment defaulters', null],
 ];
 
 $listMeta = [
-    'deadlines' => ['Deadlines', 'bi-hourglass-split', 'Active contacts whose deadline is in the next ' . RP_DEADLINE_DAYS . ' days and who are not placed yet.'],
-    'nocontact' => ['No contact', 'bi-telephone', 'Active contacts marked as "No contact".'],
-    'stuck'     => ['Stuck at a stage', 'bi-clock-history', 'Active contacts (not placed, not opted out) with no workflow update in ' . RP_STUCK_DAYS . ' days or more.'],
+    'deadlines' => ['Deadlines', 'Active contacts whose deadline is in the next ' . RP_DEADLINE_DAYS . ' days and who are not placed yet.'],
+    'nocontact' => ['No contact', 'Active contacts marked as "No contact".'],
+    'stuck'     => ['Stuck at a stage', 'Active contacts (not placed, not opted out) with no workflow update in ' . RP_STUCK_DAYS . ' days or more.'],
 ];
 $listCounts = [
     'deadlines' => $kpis['deadlines'],
@@ -215,7 +215,7 @@ $listCounts = [
 $exportBtn = static function (string $table, string $label = 'Export') use ($canExport, $exportUrl, $e): string {
     if (!$canExport) return '';
     return '<a class="rp-btn rp-btn--ghost rp-btn--sm" href="' . $e($exportUrl($table)) . '" data-export="' . $e($table) . '">'
-         . '<i class="bi bi-file-earmark-excel" aria-hidden="true"></i><span>' . $e($label) . '</span></a>';
+         . '<span>' . $e($label) . '</span></a>';
 };
 ?>
 <!DOCTYPE html>
@@ -270,10 +270,9 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
         </div>
         <div class="rp-header__meta">
             <span class="rp-scope">
-                <i class="bi <?= $isBoss ? 'bi-people' : 'bi-person' ?>" aria-hidden="true"></i>
                 <?= $isBoss ? 'All staff' : 'Your contacts only' ?>
             </span>
-            <span class="rp-updated"><i class="bi bi-clock" aria-hidden="true"></i> Updated <?= $e(date('j M Y, H:i')) ?></span>
+            <span class="rp-updated">Updated <?= $e(date('j M Y, H:i')) ?></span>
         </div>
     </div>
 
@@ -349,8 +348,8 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
                     </select>
                 </label>
                 <div class="rp-filters__actions">
-                    <button type="submit" class="rp-btn rp-btn--primary"><i class="bi bi-check2" aria-hidden="true"></i><span>Apply</span></button>
-                    <a href="reports.php" class="rp-btn rp-btn--ghost"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>Reset</span></a>
+                    <button type="submit" class="rp-btn rp-btn--primary"><span>Apply</span></button>
+                    <a href="reports.php" class="rp-btn rp-btn--ghost"><span>Reset</span></a>
                 </div>
             </div>
             <div class="rp-chips" aria-live="polite">
@@ -358,11 +357,11 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
                     <span class="rp-chips__label">Active filters:</span>
                     <?php foreach ($chips as $key => $label): ?>
                         <a class="rp-chip" href="<?= $e($withoutUrl($key)) ?>" title="Remove this filter">
-                            <?= $e($label) ?> <i class="bi bi-x" aria-hidden="true"></i><span class="rp-sr">Remove</span>
+                            <?= $e($label) ?> <span class="rp-chip__x" aria-hidden="true">&times;</span><span class="rp-sr">Remove</span>
                         </a>
                     <?php endforeach; ?>
                 <?php else: ?>
-                    <span class="rp-chips__label"><i class="bi bi-info-circle" aria-hidden="true"></i> No filters applied — showing <?= $isBoss ? 'every contact' : 'all your contacts' ?>. Dates filter by enrolment date; the placement trend uses the placement date.</span>
+                    <span class="rp-chips__label">No filters applied — showing <?= $isBoss ? 'every contact' : 'all your contacts' ?>. Dates filter by enrolment date; the placement trend uses the placement date.</span>
                 <?php endif; ?>
             </div>
         </form>
@@ -370,10 +369,9 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
 
     <!-- KPIs -->
     <section class="rp-kpis" aria-label="Key figures">
-        <?php foreach ($kpiCards as [$label, $value, $icon, $tone, $sub, $tab]): ?>
+        <?php foreach ($kpiCards as [$label, $value, $tone, $sub, $tab]): ?>
             <?php $tag = $tab ? 'a' : 'div'; ?>
             <<?= $tag ?> class="rp-kpi rp-kpi--<?= $e($tone) ?>"<?= $tab ? ' href="#attention" data-open-tab="' . $e($tab) . '"' : '' ?>>
-                <span class="rp-kpi__icon"><i class="bi <?= $e($icon) ?>" aria-hidden="true"></i></span>
                 <span class="rp-kpi__body">
                     <span class="rp-kpi__label"><?= $e($label) ?></span>
                     <span class="rp-kpi__value"><?= $e($value) ?></span>
@@ -422,7 +420,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
                     </table>
                 </div>
             <?php else: ?>
-                <div class="rp-empty"><i class="bi bi-inbox" aria-hidden="true"></i> No contacts match these filters.</div>
+                <div class="rp-empty">No contacts match these filters.</div>
             <?php endif; ?>
         </article>
     </section>
@@ -476,16 +474,16 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
             <table class="rp-table rp-table--sortable" id="rpStaffTable">
                 <thead>
                 <tr>
-                    <th data-sort="text" aria-sort="none"><button type="button">Staff member <i class="bi bi-sort-down" aria-hidden="true"></i></button></th>
+                    <th data-sort="text" aria-sort="none"><button type="button">Staff member</button></th>
                     <?php if ($deptAvailable): ?>
-                    <th data-sort="text" aria-sort="none"><button type="button">Department <i class="bi bi-sort-down" aria-hidden="true"></i></button></th>
+                    <th data-sort="text" aria-sort="none"><button type="button">Department</button></th>
                     <?php endif; ?>
-                    <th data-sort="num" class="num" aria-sort="descending"><button type="button">Contacts <i class="bi bi-sort-down" aria-hidden="true"></i></button></th>
-                    <th data-sort="num" class="num" aria-sort="none"><button type="button">Active <i class="bi bi-sort-down" aria-hidden="true"></i></button></th>
-                    <th data-sort="num" class="num" aria-sort="none"><button type="button">Placed <i class="bi bi-sort-down" aria-hidden="true"></i></button></th>
-                    <th data-sort="num" class="num" aria-sort="none"><button type="button">Placement rate <i class="bi bi-sort-down" aria-hidden="true"></i></button></th>
-                    <th data-sort="num" class="num" aria-sort="none"><button type="button">Opted out <i class="bi bi-sort-down" aria-hidden="true"></i></button></th>
-                    <th data-sort="num" aria-sort="none"><button type="button">Avg. progress <i class="bi bi-sort-down" aria-hidden="true"></i></button></th>
+                    <th data-sort="num" class="num" aria-sort="descending"><button type="button">Contacts</button></th>
+                    <th data-sort="num" class="num" aria-sort="none"><button type="button">Active</button></th>
+                    <th data-sort="num" class="num" aria-sort="none"><button type="button">Placed</button></th>
+                    <th data-sort="num" class="num" aria-sort="none"><button type="button">Placement rate</button></th>
+                    <th data-sort="num" class="num" aria-sort="none"><button type="button">Opted out</button></th>
+                    <th data-sort="num" aria-sort="none"><button type="button">Avg. progress</button></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -516,7 +514,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
             </table>
         </div>
         <?php else: ?>
-            <div class="rp-empty"><i class="bi bi-inbox" aria-hidden="true"></i> No contacts match these filters.</div>
+            <div class="rp-empty">No contacts match these filters.</div>
         <?php endif; ?>
     </section>
 
@@ -529,16 +527,16 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
             </div>
         </div>
         <div class="rp-tabs" role="tablist" aria-label="Needs attention lists">
-            <?php $first = true; foreach ($listMeta as $key => [$label, $icon]): ?>
+            <?php $first = true; foreach ($listMeta as $key => [$label]): ?>
                 <button type="button" role="tab" class="rp-tab<?= $first ? ' is-active' : '' ?>" id="tab-<?= $key ?>"
                         aria-controls="panel-<?= $key ?>" aria-selected="<?= $first ? 'true' : 'false' ?>" data-tab="<?= $key ?>">
-                    <i class="bi <?= $icon ?>" aria-hidden="true"></i><span><?= $e($label) ?></span>
+                    <span><?= $e($label) ?></span>
                     <span class="rp-count<?= $listCounts[$key] > 0 ? ' rp-count--alert' : '' ?>"><?= $num($listCounts[$key]) ?><?= $listCounts[$key] >= RP_LIST_LIMIT ? '+' : '' ?></span>
                 </button>
             <?php $first = false; endforeach; ?>
         </div>
 
-        <?php $first = true; foreach ($listMeta as $key => [$label, $icon, $desc]): $rows = $lists[$key]; ?>
+        <?php $first = true; foreach ($listMeta as $key => [$label, $desc]): $rows = $lists[$key]; ?>
             <div class="rp-panel" role="tabpanel" id="panel-<?= $key ?>" aria-labelledby="tab-<?= $key ?>"<?= $first ? '' : ' hidden' ?>>
                 <div class="rp-panel__bar">
                     <p class="rp-muted"><?= $e($desc) ?><?= count($rows) >= RP_LIST_LIMIT ? ' Showing the first ' . RP_LIST_LIMIT . ' — export for the full list.' : '' ?></p>
@@ -591,14 +589,14 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
                     </table>
                 </div>
                 <?php else: ?>
-                    <div class="rp-empty rp-empty--good"><i class="bi bi-check-circle" aria-hidden="true"></i> Nothing here — all clear.</div>
+                    <div class="rp-empty rp-empty--good">Nothing here — all clear.</div>
                 <?php endif; ?>
             </div>
         <?php $first = false; endforeach; ?>
     </section>
 
     <?php if (!$canExport): ?>
-        <p class="rp-footnote"><i class="bi bi-lock" aria-hidden="true"></i> Excel export is turned off for your account. Ask a manager to enable staff exports in Settings.</p>
+        <p class="rp-footnote">Excel export is turned off for your account. Ask a manager to enable staff exports in Settings.</p>
     <?php endif; ?>
 </main>
 
