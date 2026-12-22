@@ -11,6 +11,8 @@ test("the app names its publisher (shown in Windows file details and Apps list)"
   // uninstall entry's Publisher.
   assert.equal(pkg.author?.name, PUBLISHER);
   assert.match(pkg.build.copyright, new RegExp(PUBLISHER));
+  // electron-builder can't expand ${...} macros in the copyright (the build fails).
+  assert.doesNotMatch(pkg.build.copyright, /\$\{/);
 });
 
 test("auto-update is not tied to a signing name while installers may be unsigned", () => {

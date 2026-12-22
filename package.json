@@ -21,7 +21,7 @@
   "build": {
     "appId": "com.itolrecruitment.crm",
     "productName": "ITOL Recruitment CRM",
-    "copyright": "Copyright © ${currentYear} Darren van der velde",
+    "copyright": "Copyright © 2026 Darren van der velde",
     "asar": true,
     "directories": {
       "output": "release"

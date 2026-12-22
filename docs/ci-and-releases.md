@@ -173,7 +173,7 @@ Installed apps never downgrade by themselves. To move everyone back, publish a n
 
 The app's publisher is **Darren van der velde**.
 - `author.name` in `package.json` becomes the Windows *Company* in the `.exe` file details and the *Publisher* in Settings → Apps / Programs and Features.
-- `build.copyright` adds "Copyright © <year> Darren van der velde".
+- `build.copyright` adds "Copyright © 2026 Darren van der velde". Write the year out: electron-builder can't expand `${...}` placeholders here, and the build fails if you use one.
 - `tests/desktop/publisher.test.js` checks both.
 
 This does **not** remove the blue SmartScreen "Unknown publisher" warning. Only signing the installer with a code-signing certificate does that (below). The certificate must be issued to the publisher name you want Windows to show: an individual certificate in your own name, or an organisation certificate in the company's name. If that name differs from `author.name`, change `author.name` to match.
