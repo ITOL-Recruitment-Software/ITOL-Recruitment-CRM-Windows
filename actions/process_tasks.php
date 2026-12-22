@@ -33,6 +33,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/departments.php';
 require_once __DIR__ . '/../includes/tasks.php';
+require_once __DIR__ . '/../includes/notifications.php';
 
 function tasks_respond(int $code, array $body): never
 {
@@ -44,6 +45,39 @@ function tasks_respond(int $code, array $body): never
 function tasks_fail(int $code, string $message, array $extra = []): never
 {
     tasks_respond($code, ['success' => false, 'message' => $message] + $extra);
+}
+
+/**
+ * Tell people about a task change (does nothing if notifications aren't set up).
+ *  assigned: a task was given to someone else → tell them;
+ *  done:     someone completed a task another person gave them → tell the giver.
+ */
+function tasks_notify(mysqli $conn, string $event, array $task, string $actor): void
+{
+    if (!function_exists('notify')) {
+        return;
+    }
+    $title = (string) ($task['title'] ?? '');
+    $contactId = isset($task['contact_id']) && (int) $task['contact_id'] > 0 ? (int) $task['contact_id'] : null;
+    if ($event === 'assigned') {
+        $bits = [];
+        if (!empty($task['due_date'])) {
+            $bits[] = 'Due ' . date('D j M', strtotime((string) $task['due_date']));
+        }
+        if (($task['priority'] ?? 'normal') !== 'normal') {
+            $bits[] = tasks_label(tasks_priorities(), (string) $task['priority']) . ' priority';
+        }
+        if ($contactId !== null && isset($task['c_id'])) {
+            $bits[] = 'Student: ' . tasks_contact_name($task['c_name'] ?? null, $task['c_surname'] ?? null, $contactId);
+        }
+        notify($conn, (string) $task['assigned_to'], 'task_assigned', $actor . ' gave you a task: ' . $title,
+            $bits ? implode(' · ', $bits) : null, 'tasks.php', $contactId, $actor);
+    } elseif ($event === 'done') {
+        $creator = (string) ($task['created_by'] ?? '');
+        if ($creator !== '' && $creator !== (string) $task['assigned_to']) {
+            notify($conn, $creator, 'task_completed', $actor . ' completed: ' . $title, null, 'tasks.php', $contactId, $actor);
+        }
+    }
 }
 
 /** 422 with per-field errors, for the popup. */
@@ -151,6 +185,9 @@ try {
                 [$val['title'], $val['notes'], $val['assigned_to'], $username, $val['contact_id'], $val['due_date'], $val['priority']]
             );
             $task = tasks_fetch($conn, $id);
+            if ($task && $val['assigned_to'] !== $username) {
+                tasks_notify($conn, 'assigned', $task, $username);
+            }
             tasks_respond(201, [
                 'success' => true,
                 'message' => $val['assigned_to'] === $username ? 'Task added.' : 'Task added to ' . $val['assigned_to'] . '’s list.',
@@ -189,6 +226,9 @@ try {
                     [$status, $completedAt, $id]
                 );
                 $fresh = tasks_fetch($conn, $id) ?? $task;
+                if ($status === 'done' && $task['status'] !== 'done') {
+                    tasks_notify($conn, 'done', $fresh, $username);
+                }
                 $messages = ['done' => 'Task completed.', 'todo' => 'Task reopened.', 'in_progress' => 'Marked as in progress.'];
                 tasks_respond(200, [
                     'success' => true,
@@ -207,6 +247,9 @@ try {
                 [$val['title'], $val['notes'], $val['assigned_to'], $val['contact_id'], $val['due_date'], $val['priority'], $id]
             );
             $fresh = tasks_fetch($conn, $id) ?? $task;
+            if ($val['assigned_to'] !== (string) $task['assigned_to'] && $val['assigned_to'] !== $username) {
+                tasks_notify($conn, 'assigned', $fresh, $username);
+            }
             tasks_respond(200, ['success' => true, 'message' => 'Task saved.', 'task' => tasks_out($fresh, $today)]);
         }
 

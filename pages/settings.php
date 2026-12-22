@@ -76,7 +76,7 @@ $userData = $s->get_result()->fetch_assoc() ?: [];
 $s->close();
 
 $current_role = strtolower((string) ($userData['role'] ?? 'staff'));
-$profile_pic  = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
+$profile_pic  = !empty($userData['profile_pic']) ? (string) $userData['profile_pic'] : '../assets/img/ProfileLogo.jpg';
 $user_id      = (int) ($userData['id'] ?? 0);
 
 // Boss only
@@ -583,6 +583,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         </a>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?= $h($username) ?></strong></span>
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?= $h($profile_pic) ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">

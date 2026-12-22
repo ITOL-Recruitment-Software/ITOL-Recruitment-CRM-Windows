@@ -1,0 +1,109 @@
+name: Update release notes
+
+# After every pull request merged into main, refresh the "What's changed" part
+# of the next release's notes (.github/release-notes/v<version>.md) with all
+# pull requests merged since the last release tag. Text written by people in
+# that file is kept (tools/release-notes.js). The tag build then uses the file
+# as the GitHub Release text (windows-desktop.yml).
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+# One run at a time, in merge order, so two quick merges don't race.
+concurrency:
+  group: release-notes
+  cancel-in-progress: false
+
+jobs:
+  update-notes:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main with tags
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The notes belong to the version in package.json until it is tagged;
+      # after that, to the next patch version (until someone bumps package.json).
+      - name: Work out the next version and the last release
+        id: version
+        shell: bash
+        run: |
+          current="v$(node -p "require('./package.json').version")"
+          if git rev-parse -q --verify "refs/tags/${current}" >/dev/null; then
+            IFS=. read -r major minor patch <<< "${current#v}"
+            next="v${major}.${minor}.$((patch + 1))"
+          else
+            next="$current"
+          fi
+          previous=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$next" | head -n 1 || true)
+          since=""
+          if [ -n "$previous" ]; then since=$(git log -1 --format=%cI "$previous"); fi
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "since=$since" >> "$GITHUB_OUTPUT"
+          echo "Next version: $next, previous release: ${previous:-none} (${since:-start})"
+
+      - name: List merged pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          echo "[" > "$RUNNER_TEMP/prs.json"
+          for page in $(seq 1 10); do
+            body=$(gh api "repos/${REPO}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=${page}")
+            [ "$body" = "[]" ] && break
+            [ "$page" -gt 1 ] && echo "," >> "$RUNNER_TEMP/prs.json"
+            echo "$body" >> "$RUNNER_TEMP/prs.json"
+          done
+          echo "]" >> "$RUNNER_TEMP/prs.json"
+
+      - name: Update the notes file
+        run: >
+          node tools/release-notes.js
+          --prs "$RUNNER_TEMP/prs.json"
+          --version "${{ steps.version.outputs.next }}"
+          --previous "${{ steps.version.outputs.previous }}"
+          --since "${{ steps.version.outputs.since }}"
+          --repo "${{ github.repository }}"
+
+      # Committed as the person who merged the pull request (or ran the
+      # workflow), so no bot account is added to the project's contributors.
+      - name: Commit the notes
+        env:
+          NEXT: ${{ steps.version.outputs.next }}
+          COMMITTER_LOGIN: ${{ github.event.pull_request.merged_by.login || github.actor }}
+          COMMITTER_ID: ${{ github.event.pull_request.merged_by.id || github.actor_id }}
+        shell: bash
+        run: |
+          file=".github/release-notes/${NEXT}.md"
+          if git diff --quiet -- "$file" && [ -z "$(git ls-files --others --exclude-standard -- "$file")" ]; then
+            echo "Release notes already up to date."
+            exit 0
+          fi
+          git config user.name "$COMMITTER_LOGIN"
+          git config user.email "${COMMITTER_ID}+${COMMITTER_LOGIN}@users.noreply.github.com"
+          git add "$file"
+          git commit -m "Update release notes for ${NEXT} [skip ci]"
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            echo "main moved on; retrying ($attempt)"
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push the release notes to main"
+          exit 1

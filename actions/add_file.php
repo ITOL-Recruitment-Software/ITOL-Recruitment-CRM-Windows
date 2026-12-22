@@ -58,6 +58,20 @@ if ($contact_id <= 0 || !$contactExists) {
     echo json_encode(['success' => false, 'error' => 'Contact not found']);
     exit;
 }
+// Staff can only add files to contacts assigned to them (same rule as delete_file.php)
+if (($_SESSION['role'] ?? 'staff') === 'staff') {
+    $username = $_SESSION['username'];
+    $check = $conn->prepare("SELECT id FROM contacts WHERE id = ? AND assigned_user = ?");
+    $check->bind_param("is", $contact_id, $username);
+    $check->execute();
+    $check->store_result();
+    if ($check->num_rows === 0) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Access denied']);
+        exit;
+    }
+    $check->close();
+}
 // ==========================================
 // CHECK FILE UPLOAD STATUS
 // ==========================================

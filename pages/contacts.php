@@ -113,23 +113,23 @@ $userData     = $role_stmt->get_result()->fetch_assoc();
 $role_stmt->close();
 $current_role = $userData['role']        ?? 'staff';
 $canExport    = crm_can_export((string) $current_role);
-$profile_pic  = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
+$profile_pic  = !empty($userData['profile_pic']) ? (string) $userData['profile_pic'] : '../assets/img/ProfileLogo.jpg';
 
 // 5. Filter inputs
-$search          = trim($_GET['search']        ?? '');
-$filter_user     = ($current_role === 'boss') ? trim($_GET['assigned_user'] ?? '') : '';
-$status_filter   = $_GET['status_filter']      ?? '';
-$course_filter   = $_GET['course_filter']      ?? '';
-$placed_filter   = $_GET['placed_filter']      ?? '';
-$package_filter  = $_GET['package_filter']     ?? '';
-$date_from       = $_GET['date_from']          ?? '';
-$date_to         = $_GET['date_to']            ?? '';
-$refund_filter   = $_GET['refund_filter']      ?? '';   // for guarantee tab
+$search          = trim((is_string($_GET['search'] ?? null) ? $_GET['search'] : ''));
+$filter_user     = ($current_role === 'boss') ? trim((is_string($_GET['assigned_user'] ?? null) ? $_GET['assigned_user'] : '')) : '';
+$status_filter   = (is_string($_GET['status_filter'] ?? null) ? $_GET['status_filter'] : '');
+$course_filter   = (is_string($_GET['course_filter'] ?? null) ? $_GET['course_filter'] : '');
+$placed_filter   = (is_string($_GET['placed_filter'] ?? null) ? $_GET['placed_filter'] : '');
+$package_filter  = (is_string($_GET['package_filter'] ?? null) ? $_GET['package_filter'] : '');
+$date_from       = (is_string($_GET['date_from'] ?? null) ? $_GET['date_from'] : '');
+$date_to         = (is_string($_GET['date_to'] ?? null) ? $_GET['date_to'] : '');
+$refund_filter   = (is_string($_GET['refund_filter'] ?? null) ? $_GET['refund_filter'] : '');   // for guarantee tab
 // No-guarantee tab filters
 $ng_completed      = in_array($_GET['ng_completed'] ?? '', ['yes', 'no'], true) ? $_GET['ng_completed'] : '';
 $ng_payment_missed = in_array($_GET['ng_payment_missed'] ?? '', ['yes', 'no'], true) ? $_GET['ng_payment_missed'] : '';
 $ng_failed_exam    = in_array($_GET['ng_failed_exam'] ?? '', ['yes', 'no'], true) ? $_GET['ng_failed_exam'] : '';
-$active_tab      = $_GET['tab'] ?? 'contacts';
+$active_tab      = (is_string($_GET['tab'] ?? null) ? $_GET['tab'] : 'contacts');
 
 // 6. All Contacts Query
 $sql    = "SELECT * FROM contacts WHERE 1=1";
@@ -424,6 +424,7 @@ function getGuaranteeStatus($row) {
 <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ABS Logo"></a>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?php echo htmlspecialchars($username); ?></strong></span>
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?php echo htmlspecialchars($profile_pic); ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
@@ -598,16 +599,16 @@ function getGuaranteeStatus($row) {
                             $isPlaced = ($row['placed_transitioned'] === 'Placed');
                     ?>
                         <tr class="<?= $rowClass ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
-                            <td><?= htmlspecialchars($row['profile_id']) ?></td>
+                            <td><?= htmlspecialchars($row['profile_id'] ?? '') ?></td>
                             <td>
                                 <?= htmlspecialchars($row['name'] . ' ' . $row['surname']) ?>
                                 <?php if ($isPlaced): ?><span class="placed-badge">Placed</span><?php endif; ?>
                             </td>
-                            <td><?= htmlspecialchars($row['start_date']) ?></td>
-                            <td><?= htmlspecialchars($row['course']) ?></td>
+                            <td><?= htmlspecialchars($row['start_date'] ?? '') ?></td>
+                            <td><?= htmlspecialchars($row['course'] ?? '') ?></td>
                             <td><?= htmlspecialchars($row['package'] ?? '—') ?></td>
-                            <td><?= htmlspecialchars($row['company']) ?></td>
-                            <td><?= htmlspecialchars($row['assigned_user']) ?></td>
+                            <td><?= htmlspecialchars($row['company'] ?? '') ?></td>
+                            <td><?= htmlspecialchars($row['assigned_user'] ?? '') ?></td>
                             <td>
                                 <?php
                                 $badges = [];
@@ -782,15 +783,15 @@ function getGuaranteeStatus($row) {
                             $refundGiven = (int)($row['refund_given'] ?? 0);
                     ?>
                         <tr class="<?= $rowClass ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
-                            <td><?= htmlspecialchars($row['profile_id']) ?></td>
+                            <td><?= htmlspecialchars($row['profile_id'] ?? '') ?></td>
                             <td>
                                 <?= htmlspecialchars($row['name'] . ' ' . $row['surname']) ?>
                                 <?php if ($isPlaced): ?><span class="placed-badge">Placed</span><?php endif; ?>
                             </td>
-                            <td><?= htmlspecialchars($row['start_date']) ?></td>
-                            <td><?= htmlspecialchars($row['course']) ?></td>
+                            <td><?= htmlspecialchars($row['start_date'] ?? '') ?></td>
+                            <td><?= htmlspecialchars($row['course'] ?? '') ?></td>
                             <td><?= htmlspecialchars($row['package'] ?? '—') ?></td>
-                            <td><?= htmlspecialchars($row['assigned_user']) ?></td>
+                            <td><?= htmlspecialchars($row['assigned_user'] ?? '') ?></td>
                             <td><?= $isPlaced ? '<span class="placed-badge">Placed</span>' : '<span style="color:#888;">Not Placed</span>' ?></td>
                             <td><span class="<?= $status['class'] ?>"><?= htmlspecialchars($status['label']) ?></span></td>
                             <td onclick="event.stopPropagation()">

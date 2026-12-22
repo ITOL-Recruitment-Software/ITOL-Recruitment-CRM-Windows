@@ -100,9 +100,9 @@ $userData = $role_stmt->get_result()->fetch_assoc();
 $role_stmt->close();
 
 $current_role = $userData['role'] ?? 'staff';
-$profile_pic  = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
+$profile_pic  = !empty($userData['profile_pic']) ? (string) $userData['profile_pic'] : '../assets/img/ProfileLogo.jpg';
 
-if (!in_array(strtolower($current_role), ['boss', 'staff'])) {
+if (!in_array(strtolower($current_role), ['boss', 'manager', 'developer', 'staff'], true)) {
     header("Location: Login.php");
     exit();
 }
@@ -157,6 +157,7 @@ $s->close();
         <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ITOL" onerror="this.style.display='none'"></a>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username ?? '') ?></strong></span>
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?= htmlspecialchars($profile_pic ?? '../assets/img/ProfileLogo.jpg') ?>" alt="Profile" class="nav-profile-pic"
                      onclick="toggleProfileMenu()"

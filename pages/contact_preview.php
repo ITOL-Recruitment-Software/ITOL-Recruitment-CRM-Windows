@@ -111,7 +111,7 @@ $role_stmt->execute();
 $userData     = $role_stmt->get_result()->fetch_assoc();
 $role_stmt->close();
 $current_role = $userData['role']        ?? 'staff';
-$profile_pic  = $userData['profile_pic'] ?? '../assets/img/ProfileLogo.jpg';
+$profile_pic  = !empty($userData['profile_pic']) ? (string) $userData['profile_pic'] : '../assets/img/ProfileLogo.jpg';
 
 // Contact
 $stmt = $conn->prepare("SELECT * FROM contacts WHERE id = ?");
@@ -440,6 +440,7 @@ usort($timeline, function ($a, $b) {
         </a>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?php echo htmlspecialchars($username); ?></strong></span>
+            <?= crm_notification_bell() ?>
             <div class="profile-menu-container">
                 <img src="<?php echo htmlspecialchars($profile_pic); ?>"
                      alt="Profile"
@@ -866,10 +867,10 @@ usort($timeline, function ($a, $b) {
                                    <?php echo crm_upload_is_inline((string) $file['file_name']) ? 'target="_blank" rel="noopener noreferrer"' : 'download'; ?>
                                    style="text-decoration:none;color:#333;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px;">
                                     <i class="bi bi-file-earmark" style="margin-right:6px;"></i>
-                                    <?php echo htmlspecialchars($file['file_name']); ?>
+                                    <?php echo htmlspecialchars((string) ($file['file_name'] ?? '')); ?>
                                 </a>
                                 <button class="edit-btn"
-                                        onclick="deleteFile(<?php echo $file['id']; ?>, '<?php echo addslashes($file['file_name']); ?>')"
+                                        onclick="deleteFile(<?php echo $file['id']; ?>, '<?php echo htmlspecialchars(addslashes((string) ($file['file_name'] ?? '')), ENT_QUOTES); ?>')"
                                         style="flex-shrink:0;padding:3px 10px;font-size:0.78rem;">
                                     Delete
                                 </button>
@@ -905,7 +906,7 @@ usort($timeline, function ($a, $b) {
                                         </span>
                                     <?php endif; ?>
                                     <br>
-                                    <?php echo nl2br(htmlspecialchars($note['content'])); ?>
+                                    <?php echo nl2br(htmlspecialchars($note['content'] ?? '')); ?>
                                 </div>
                                 <button class="edit-btn" onclick="deleteNote(<?php echo $note['id']; ?>)" style="flex-shrink:0;">
                                     Delete
