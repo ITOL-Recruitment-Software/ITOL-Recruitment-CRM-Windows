@@ -216,7 +216,7 @@ if (!function_exists('notify_types')) {
             return '';
         }
         $value = trim($value);
-        return ($value !== '' && strlen($value) <= 50 && preg_match('/^[^\s<>"\'\\\\]+$/u', $value)) ? $value : '';
+        return ($value !== '' && strlen($value) <= 50 && preg_match('/^[^\s<>"\'\\\\](?:[^\t\r\n\x00-\x1f<>"\'\\\\]*[^\s<>"\'\\\\])?$/u', $value)) ? $value : '';
     }
 
     /**
