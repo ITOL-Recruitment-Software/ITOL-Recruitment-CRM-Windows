@@ -99,7 +99,11 @@ jobs:
           git config user.name "$COMMITTER_LOGIN"
           git config user.email "${COMMITTER_ID}+${COMMITTER_LOGIN}@users.noreply.github.com"
           git add "$file"
-          git commit -m "Update release notes for ${NEXT} [skip ci]"
+          # No "[skip ci]": main's newest commit is usually this one, and GitHub
+          # also skips tag builds when the tagged commit says "[skip ci]", so a
+          # release tag on it would never build the installer. Pushes made with
+          # github.token don't start other workflows anyway.
+          git commit -m "Update release notes for ${NEXT}"
           for attempt in 1 2 3; do
             git push origin HEAD:main && exit 0
             echo "main moved on; retrying ($attempt)"

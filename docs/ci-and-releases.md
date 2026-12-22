@@ -71,7 +71,7 @@ The **Update release notes** workflow runs after every pull request merged into 
 - **Which file:** the version in `package.json`, e.g. `v1.1.0.md`. If that version is already tagged, the next patch version gets the notes instead, until someone bumps `package.json`. A missing file is created.
 - **Wording:** a pull request's `## Release notes` section, else its title. Titles starting with "Fix" go under Fixes. Version pull requests ("Release v1.2.3") are left out.
 - **Your own text is kept:** anything outside the markers stays as written, such as the **For staff** summary. Write that summary before tagging.
-- **Commit:** "Update release notes for vX.Y.Z [skip ci]", committed under the name of the person who merged the pull request (or ran the workflow), so no bot account appears among the contributors.
+- **Commit:** "Update release notes for vX.Y.Z" (no `[skip ci]`: a tag on a commit that says `[skip ci]` never builds), committed under the name of the person who merged the pull request (or ran the workflow), so no bot account appears among the contributors.
 - **Run it by hand:** Actions → Update release notes → Run workflow.
 
 The generator is `tools/release-notes.js`, tested in `tests/release-notes/`. `.github/release-notes/README.md` has a short version of this section.
@@ -122,7 +122,11 @@ git tag v1.1.0
 git push origin v1.1.0
 ```
 
-The tag starts the **Build Windows Desktop Installer** workflow. It fails if the tag doesn't match `package.json`. The workflow artifact contains:
+The tag starts the **Build Windows Desktop Installer** workflow. It fails if the tag doesn't match `package.json`.
+
+Tag from the command line, not from **Releases → Draft a new release → Create new tag**. A release you publish yourself has no installer attached, and it becomes the "latest" release, so the website's download link breaks until the build is attached. The tag build makes the draft release for you.
+
+If no build starts (Actions shows no run for the tag), check that the version pull request was merged and that the tagged commit's message doesn't contain `[skip ci]`. The workflow artifact contains:
 
 - `ITOL-Recruitment-CRM-Setup-1.1.0.exe`
 - `SHA256SUMS.txt`
