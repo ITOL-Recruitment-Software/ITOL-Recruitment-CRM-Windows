@@ -65,6 +65,9 @@ jobs:
       - name: Run Notifications unit tests
         run: php tests/notifications/notifications_test.php
 
+      - name: Run GitHub unit tests
+        run: php tests/github/github_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

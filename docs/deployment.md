@@ -1,0 +1,117 @@
+# Deploying the CRM (PHP) to the live server
+
+The live CRM is on cPanel hosting (Apache, PHP 8.1 through the `ea-php81` handler set in `.htaccess`) at `crm.itonlinelearning.com`. The repository folder is the site's document root: `.htaccess` points error pages at `/pages/errors/…` and `index.html` redirects to `pages/Login.php`.
+
+The Windows app and the download website are released separately: see [ci-and-releases.md](ci-and-releases.md) and [download-website.md](download-website.md). A PHP change goes live as soon as its files are on the server; the Windows app picks it up on the next page load.
+
+## Before you deploy
+
+1. The change is merged into `main` through an approved pull request, and **CI result** is green.
+2. Note the commit you are deploying (`git log -1 --format=%h`) and the one currently live, so you can go back.
+3. **Back up** the database (cPanel → Backup, or phpMyAdmin → Export) and the server files, including `actions/uploads/` and `config/`.
+4. Deploy to a staging copy first if you have one, and click through the pages you changed.
+
+## Order of work
+
+1. **Run new migrations first.** Check `database/migrations/` for files added since the last deployment and run them in date order ([database.md → Migrations](database.md#migrations)). They are safe to repeat. Running them first means new code never meets a missing table. The newer features also cope with a missing table ("not set up yet"), but older code does not.
+2. **Put the files on the server** (either way below).
+3. **Check** the pages you changed, while signed in as a boss and as a staff member. Then look at the error log (below) for new entries.
+4. If you changed CSS or JavaScript, there is nothing to clear: pages add `?v=<file modified time>` to their own assets. Ask users to press F5 if something looks stale.
+
+### Option A: git pull on the server
+
+If the cPanel account uses **Git Version Control** (or SSH) with a clone of the repository, pull `main` there. This is the safest way, because it brings every new file.
+
+### Option B: upload files
+
+Upload changed and **new** files with cPanel File Manager or SFTP, keeping the folder structure. Most live 500 errors so far came from a page being uploaded without the new `includes/` file it needs. When uploading by hand:
+
+- Get the full list of changed and added files for the range you are deploying:
+  ```bash
+  git diff --name-status <live commit> <new commit>
+  ```
+  `A` lines are new files: these are the ones most often forgotten.
+- Upload `includes/` and `assets/` before `pages/` and `actions/`.
+- Delete files marked `D` from the server too.
+
+### Never overwrite on the server
+
+| Path | Why |
+|---|---|
+| `config/.env` | Live database password and keys. Not in git. |
+| `config/data/settings.json` | The live Settings switches (maintenance mode, staff exports, who's online, audit log). This file **is** in the repository with default values, so a `git pull` or an upload of the whole `config/` folder resets the live switches. After deploying, check **Settings → System** and **Security**. Consider removing the file from git and keeping it server-only. |
+| `actions/uploads/` | Candidate files (personal data). Only `actions/uploads/.htaccess` comes from git. |
+| `error_log` files | Server logs |
+
+### Files added in recent releases
+
+If the live server was last updated before these changes, these files must exist there (in addition to the changed ones):
+
+| Change | New files the code needs |
+|---|---|
+| Settings, departments, Reports, Support, dark mode, icons | `includes/app_settings.php`, `includes/departments.php`, `includes/reports_data.php`, `includes/support.php`, `includes/ui.php`, `pages/ReportsExport.php`, `assets/css/icons.css`, `assets/css/theme.css`, `assets/css/support.css`, `assets/js/theme.js`, migration `2026_12_22_…` |
+| Support upgrade | migration `2026_12_23_…` |
+| Dashboard redesign, Tasks, Calendar, News | `includes/nav.php`, `includes/tasks.php`, `includes/calendar.php`, `includes/bank_holidays.php`, `includes/news.php`, `actions/process_tasks.php`, `pages/tasks.php`, `pages/calendar.php`, `pages/news.php`, `assets/css/home.css`, `tasks.css`, `calendar.css`, `news.css`, migration `2026_12_24_tasks.sql` |
+| Notifications | `includes/notifications.php`, `actions/process_notifications.php`, `pages/notifications.php`, `assets/js/notifications.js`, `assets/css/notifications.css`, `assets/css/notify-bell.css`, `assets/img/ProfileLogo.jpg`, migration `2026_12_25_notifications.sql` |
+| GitHub students | `includes/github.php`, `actions/github_profile.php`, `assets/css/github.css`, `assets/js/github.js`. `pages/contacts.php` and `pages/contact_preview.php` load `includes/github.php`, so uploading those pages without it breaks both. |
+
+`includes/ui.php` loads `includes/notifications.php`, `nav.php`, `app_settings.php` and `profile_modal.php` on every page, so if any of those is missing **every** page fails.
+
+The desktop debug window's **Server** tab ([debug-window.md](debug-window.md)) checks for required files and for retired files that should have been deleted.
+
+## Rollback
+
+1. Put back the previous commit's files: `git checkout <previous commit>` on the server (option A), or re-upload the files from that commit (option B). Remove files that the new release added if they cause trouble; files that nothing loads are harmless.
+2. Migrations normally don't need undoing: they only add tables and columns, and older code ignores them. Each migration's header has its rollback SQL if you really need it (it deletes the data in those tables).
+3. Restore the database backup only if data was damaged, and only after copying anything entered since the backup.
+4. Check `config/data/settings.json` and Settings after rolling back.
+
+## Logs: where to look when something breaks
+
+| Log | Where |
+|---|---|
+| PHP errors | cPanel writes an `error_log` file in the folder of the script that failed: `error_log` (root), `pages/error_log`, `actions/error_log`, `includes/error_log`, `api/error_log`. Open them in File Manager. They can't be read from the web (`.htaccess`). cPanel → Metrics → Errors shows the latest Apache errors too. |
+| Last lines of those logs | Desktop app debug window → **Server** tab (developer role) |
+| Sign-ins | `login_logs` table, or Settings → Security |
+| Settings changes | `audit_log` table, or Settings → Security |
+| Windows app | `%APPDATA%\ITOL Recruitment CRM\logs\itol-crm.log` on the user's PC ([debug-window.md](debug-window.md#log-file)) |
+
+Code writes its own messages with `error_log()`, for example "Dashboard widgets failed: …", "CRM DB connection failed: …", "[CSRF] Rejected …", "notify_sweep: …".
+
+Keep `display_errors` **off** on live (users would see paths and SQL) and `APP_DEBUG=false` in `config/.env`.
+
+## .htaccess rules
+
+Root `.htaccess`:
+
+| Rule | Purpose |
+|---|---|
+| `Options -Indexes` | No folder listings |
+| `<FilesMatch "^\.env">` deny | `.env` files can't be downloaded |
+| `<FilesMatch "^(error_log|php_errors?\.log)$">` deny | Logs can't be read from the web |
+| `RedirectMatch 302 … /download/windows/app` | The Windows installer link (newest published GitHub Release). Handled by Apache, so desktop-only mode never blocks it. |
+| `ErrorDocument 400…503` | Branded error pages in `pages/errors/`. If the CRM ever moves into a subfolder, change these paths (there's a commented example). |
+| Force HTTPS (commented out) | Uncomment on a server where HTTPS isn't already forced |
+| cPanel PHP handler block | Sets PHP 8.1. Managed by cPanel's MultiPHP Manager; don't edit by hand. |
+
+`actions/uploads/.htaccess` denies all direct access to uploaded files (they are served only through `actions/download_file.php` to signed-in users), blocks server-side scripts, and forces HTML/SVG/XML to download. Never delete it.
+
+## Folder permissions
+
+| Path | Needs | Why |
+|---|---|---|
+| `actions/uploads/` | Writable by PHP | `actions/add_file.php` creates `contact_<id>/` folders (0755) and saves files there |
+| `config/data/` | Writable by PHP | Settings saves `settings.json`; otherwise Settings says "Could not save: the server can't write to config/data/" |
+| PHP's temp folder | Writable | News and bank-holiday caches (`abs_dash_cache/`), sessions |
+| Everything else | Readable (files 644, folders 755 is the cPanel norm) | |
+
+PHP upload limits: the CRM accepts files up to 500 MB (`$maxSize` in `actions/add_file.php`), but PHP's `upload_max_filesize` and `post_max_size` (cPanel → MultiPHP INI Editor) set the real limit. The Server tab of the debug window shows the current values.
+
+## The live 500 error on the dashboard (December 2026)
+
+For the record, the earlier `GET /pages/Boss_dashboard.php 500`:
+
+- The dashboard runs with `declare(strict_types=1)`, so an empty database value passed to a string function (a student with no start date or advisor, a note with no text) stopped the page. Fixed in the debug review ([DEBUG_REVIEW_2026-12-22.md](DEBUG_REVIEW_2026-12-22.md)).
+- Pages had also been uploaded without the new `includes/` files they needed. The dashboard now loads its optional helpers only if the files exist and logs "Dashboard: includes/… is missing on the server" instead of failing.
+
+If it happens again, see [troubleshooting.md](troubleshooting.md#a-page-shows-a-500-error-or-a-blank-page).

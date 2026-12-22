@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/uploads.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
+require_once __DIR__ . '/../includes/github.php';
 
 $csrfToken = CsrfToken::generate();
 $timeout   = 7200;
@@ -318,8 +319,8 @@ usort($timeline, function ($a, $b) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? '')) ?> | ABS Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="../assets/css/contact.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/contact.css'); ?>">
+    <link rel="stylesheet" href="<?= crm_asset_url('css/github.css') ?>">
     <style>
         .info-badge {
             display: inline-flex;
@@ -423,6 +424,32 @@ usort($timeline, function ($a, $b) {
         }
         .link-row a:hover { text-decoration: underline; }
 
+        /* Page header card (name, badges, actions, notes + status switches) */
+        .glass-card.contact-header-card {
+            background: #ffffff !important;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+            overflow: visible;
+        }
+        .contact-header__top { margin-bottom: 0 !important; align-items: flex-start; }
+        .contact-header__who { min-width: 0; flex: 1 1 auto; }
+        .contact-header__who h1 { overflow-wrap: anywhere; }
+        .contact-header__who .top-meta-row { margin-bottom: 0; }
+        .contact-header__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+        .contact-header__controls {
+            margin-top: 16px; padding-top: 16px;
+            border-top: 1px solid rgba(15, 23, 42, 0.08);
+            row-gap: 10px;
+        }
+        html[data-theme="dark"] .glass-card.contact-header-card { background: #111827 !important; }
+        html[data-theme="dark"] .contact-header__controls { border-top-color: rgba(255, 255, 255, 0.08); }
+        @media (max-width: 900px) {
+            .contact-header__actions { justify-content: flex-start; width: 100%; }
+        }
+        @media (max-width: 600px) {
+            .glass-card.contact-header-card { padding: 16px; }
+        }
+
         .placement-card {
             border: 1px solid rgba(26,127,90,0.25);
             background: linear-gradient(135deg, rgba(26,127,90,0.06), rgba(37,176,125,0.08));
@@ -447,8 +474,8 @@ usort($timeline, function ($a, $b) {
                      class="nav-profile-pic"
                      id="profilePicTrigger">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -492,9 +519,10 @@ usort($timeline, function ($a, $b) {
 <main class="dashboard-container">
     <div class="main-content">
 
-        <!-- Top bar -->
-        <div class="header-row" style="margin-bottom:12px;flex-wrap:wrap;gap:12px;">
-            <div>
+        <!-- Page header card: name + badges, actions, then notes and status switches -->
+        <div class="glass-card contact-header-card">
+        <div class="header-row contact-header__top">
+            <div class="contact-header__who">
                 <h1 style="margin:0;font-size:1.5rem;font-weight:800;">
                     <?= htmlspecialchars(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? '')) ?>
                 </h1>
@@ -513,9 +541,24 @@ usort($timeline, function ($a, $b) {
                 </div>
             </div>
 
-            <div class="top-bar-buttons">
+            <div class="contact-header__actions">
+                <a href="contacts.php" class="edit-btn">
+                    Back
+                </a>
+                <a href="ATS_dashboard.php?contact_id=<?= (int)$id ?>" class="edit-btn" title="Check this candidate's CV against a job">
+                    <i class="bi bi-file-earmark-check"></i> ATS check
+                </a>
+                <?php if ($current_role === 'boss'): ?>
+                <a href="editContact.php?id=<?= (int)$id ?>" class="edit-btn">
+                    <i class="bi bi-pencil"></i> Edit
+                </a>
+                <?php endif; ?>
+            </div>
+        </div>
+
+            <div class="top-bar-buttons contact-header__controls">
                 <button class="btn glass-btn" onclick="openForm('note')">
-                    <i class="bi bi-journal-text"></i> Notes
+                    Notes
                 </button>
                 <?php
                 function renderToggle($label, $className, $contactId, $isActive, $trackClass) {
@@ -538,17 +581,6 @@ usort($timeline, function ($a, $b) {
                 echo renderToggle('Defaulter',  'defaulter-toggle',  $contact['id'], !empty($contact['defaulter']),  'defaulter');
                 echo renderToggle('No Contact', 'NoContact-toggle',  $contact['id'], !empty($contact['NoContact']),  'NoContact');
                 ?>
-                <a href="contacts.php" class="edit-btn">
-                    <i class="bi bi-arrow-left"></i> Back
-                </a>
-                <a href="ATS_dashboard.php?contact_id=<?= (int)$id ?>" class="edit-btn" title="Check this candidate's CV against a job">
-                    <i class="bi bi-file-earmark-check"></i> ATS check
-                </a>
-                <?php if ($current_role === 'boss'): ?>
-                <a href="editContact.php?id=<?= (int)$id ?>" class="edit-btn">
-                    <i class="bi bi-pencil"></i> Edit
-                </a>
-                <?php endif; ?>
             </div>
         </div>
 
@@ -560,7 +592,7 @@ usort($timeline, function ($a, $b) {
                 <!-- Contact Information -->
                 <div class="glass-card">
                     <div class="section-title">
-                        <h3><i class="bi bi-person-vcard"></i> Contact Information</h3>
+                        <h3>Contact Information</h3>
                     </div>
                     <div class="form-grid">
                         <?php
@@ -597,18 +629,18 @@ usort($timeline, function ($a, $b) {
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                                 <label style="margin:0;font-weight:bold;width:130px;">Social Profiles</label>
                                 <button class="btn glass-btn" onclick="openSocialModal()" style="padding:5px 10px;font-size:0.8em;">
-                                    <i class="bi bi-pencil"></i> Edit
+                                    Edit
                                 </button>
                             </div>
                             <div style="display:flex;gap:20px;align-items:center;padding-top:5px;">
                                 <?php if (!empty($contact['linkedin'])): ?>
-                                    <a href="<?php echo htmlspecialchars($contact['linkedin']); ?>" target="_blank" style="color:#0077b5;font-size:24px;" title="LinkedIn"><i class="fab fa-linkedin"></i></a>
+                                    <a href="<?php echo htmlspecialchars($contact['linkedin']); ?>" target="_blank" rel="noopener noreferrer" style="color:#0077b5;font-size:24px;" title="LinkedIn" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
                                 <?php endif; ?>
                                 <?php if (!empty($contact['github'])): ?>
-                                    <a href="<?php echo htmlspecialchars($contact['github']); ?>" target="_blank" style="color:#333;font-size:24px;" title="GitHub"><i class="fab fa-github"></i></a>
+                                    <a href="<?php echo htmlspecialchars($contact['github']); ?>" target="_blank" rel="noopener noreferrer" class="social-github" style="font-size:24px;" title="GitHub" aria-label="GitHub"><i class="bi bi-github"></i></a>
                                 <?php endif; ?>
                                 <?php if (!empty($contact['portfolio'])): ?>
-                                    <a href="<?php echo htmlspecialchars($contact['portfolio']); ?>" target="_blank" style="color:#ff5722;font-size:24px;" title="Portfolio"><i class="fas fa-globe"></i></a>
+                                    <a href="<?php echo htmlspecialchars($contact['portfolio']); ?>" target="_blank" rel="noopener noreferrer" style="color:#ff5722;font-size:24px;" title="Portfolio" aria-label="Portfolio"><i class="bi bi-globe"></i></a>
                                 <?php endif; ?>
                                 <?php if (empty($contact['linkedin']) && empty($contact['github']) && empty($contact['portfolio'])): ?>
                                     <p style="margin:0;color:#888;">N/A</p>
@@ -618,10 +650,44 @@ usort($timeline, function ($a, $b) {
                     </div>
                 </div>
 
+                <!-- GitHub (tech students, or anyone with a GitHub link) -->
+                <?php
+                $ghLink = trim((string) ($contact['github'] ?? ''));
+                $ghUser = github_username_from_url($ghLink);
+                if ($ghLink !== '' || github_is_tech_course($contact['course'] ?? null)):
+                ?>
+                <div class="glass-card gh-panel gh-scope" id="github"<?php if ($ghUser !== null): ?> data-gh-preview data-contact-id="<?= (int) $id ?>" data-gh-user="<?= htmlspecialchars($ghUser) ?>" data-csrf="<?= htmlspecialchars($csrfToken) ?>"<?php endif; ?>>
+                    <div class="section-title">
+                        <h3><i class="bi bi-github"></i> GitHub</h3>
+                        <?php if ($ghUser !== null): ?>
+                        <div class="gh-panel__actions">
+                            <span class="gh-updated" data-gh-updated aria-live="polite"></span>
+                            <button type="button" class="gh-btn" data-gh-refresh>Refresh</button>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                    <div data-gh-body aria-live="polite">
+                        <?php if ($ghUser === null && $ghLink === ''): ?>
+                        <div class="gh-state">
+                            <strong>No GitHub link yet</strong>
+                            <p>Add <?= htmlspecialchars((string) ($contact['name'] ?? 'the student')) ?>’s GitHub profile to see their contributions, languages and latest projects here.</p>
+                            <button type="button" class="gh-btn" onclick="openGithubLink()">Add GitHub link</button>
+                        </div>
+                        <?php elseif ($ghUser === null): ?>
+                        <div class="gh-state gh-state--invalid">
+                            <strong>Invalid GitHub link</strong>
+                            <p>“<?= htmlspecialchars(mb_strimwidth($ghLink, 0, 80, '…')) ?>” isn’t a GitHub profile address. Use a link like https://github.com/username.</p>
+                            <button type="button" class="gh-btn" onclick="openGithubLink()">Fix the link</button>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
                 <!-- Dates, Package & Guarantee -->
                 <div class="glass-card">
                     <div class="section-title">
-                        <h3><i class="bi bi-calendar3"></i> Dates, Package & Guarantee</h3>
+                        <h3>Dates, Package & Guarantee</h3>
                     </div>
                     <div class="form-grid">
                         <div class="form-group">
@@ -672,7 +738,7 @@ usort($timeline, function ($a, $b) {
                 <!-- No-Guarantee Details -->
                 <div class="glass-card">
                     <div class="section-title">
-                        <h3><i class="bi bi-shield-x"></i> No-Guarantee Details</h3>
+                        <h3>No-Guarantee Details</h3>
                         <?php if (strtolower($current_role) === 'boss'): ?>
                             <a href="editContact.php?id=<?= (int) $contact['id'] ?>" class="btn glass-btn" style="padding:5px 10px;font-size:0.8em;text-decoration:none;">
                                 <i class="bi bi-pencil"></i> Edit
@@ -721,7 +787,7 @@ usort($timeline, function ($a, $b) {
                 <!-- Placement Details -->
                 <div class="glass-card placement-card">
                     <div class="section-title">
-                        <h3><i class="bi bi-trophy"></i> Placement Details</h3>
+                        <h3>Placement Details</h3>
                     </div>
                     <div class="form-grid">
                         <div class="form-group">
@@ -730,12 +796,12 @@ usort($timeline, function ($a, $b) {
                                 <?php if (!empty($contact['placement_date'])): ?>
                                     <p id="placementDateText"><?= htmlspecialchars(date('d M Y', strtotime($contact['placement_date']))) ?></p>
                                     <button type="button" class="placement-date-btn" data-open-placement="change">
-                                        <i class="bi bi-pencil" aria-hidden="true"></i> Change date
+                                        Change date
                                     </button>
                                 <?php else: ?>
                                     <p id="placementDateText" class="placement-date-missing"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Not set</p>
                                     <button type="button" class="placement-date-btn placement-date-btn--warn" data-open-placement="change">
-                                        <i class="bi bi-calendar-plus" aria-hidden="true"></i> Add date
+                                        Add date
                                     </button>
                                 <?php endif; ?>
                             </div>
@@ -789,7 +855,7 @@ usort($timeline, function ($a, $b) {
                 <!-- Activity Timeline -->
                 <div class="glass-card">
                     <div class="section-title">
-                        <h3><i class="bi bi-clock-history"></i> Activity Timeline</h3>
+                        <h3>Activity Timeline</h3>
                     </div>
                     <?php if (!empty($timeline)): ?>
                         <?php foreach (array_slice($timeline, 0, 20) as $item):
@@ -881,7 +947,7 @@ usort($timeline, function ($a, $b) {
                         <?php endif; ?>
                     </ul>
                     <button class="btn glass-btn" onclick="CrmModal.open('fileModal')">
-                        <i class="bi bi-upload"></i> Upload File
+                        Upload File
                     </button>
                 </div>
 
@@ -922,7 +988,7 @@ usort($timeline, function ($a, $b) {
                 <!-- Calls -->
                 <div class="glass-card" style="margin-bottom:20px;">
                     <div class="section-title">
-                        <h3><i class="bi bi-telephone"></i> Calls</h3>
+                        <h3>Calls</h3>
                     </div>
                     <?php if (!empty($calls)): ?>
                         <?php foreach ($calls as $call): ?>
@@ -952,7 +1018,7 @@ usort($timeline, function ($a, $b) {
                 <!-- Emails -->
                 <div class="glass-card" style="margin-bottom:20px;">
                     <div class="section-title">
-                        <h3><i class="bi bi-envelope"></i> Emails</h3>
+                        <h3>Emails</h3>
                     </div>
                     <?php if (!empty($emails)): ?>
                         <?php foreach ($emails as $email): ?>
@@ -977,7 +1043,7 @@ usort($timeline, function ($a, $b) {
                 <!-- Job Links -->
                 <div class="glass-card" style="margin-bottom:20px;">
                     <div class="section-title">
-                        <h3><i class="bi bi-link-45deg"></i> Job Links</h3>
+                        <h3>Job Links</h3>
                     </div>
                     <?php if (!empty($links)): ?>
                         <?php foreach ($links as $link):
@@ -1247,6 +1313,14 @@ function openSocialModal() {
     showModalError('socialError', '');
     CrmModal.open('socialModal');
 }
+/** Socials popup with the GitHub field focused (GitHub card, and contacts.php?tab=github "Add one"). */
+function openGithubLink() {
+    openSocialModal();
+    setTimeout(() => document.getElementById('editGithub')?.focus(), 60);
+}
+if (new URLSearchParams(location.search).get('add') === 'github') {
+    document.addEventListener('DOMContentLoaded', openGithubLink);
+}
 document.getElementById('socialForm').addEventListener('submit', function (e) {
     e.preventDefault();
     saveSocials();
@@ -1416,5 +1490,6 @@ async function toggleStep(contactId, stepName, currentStatus) {
     }
 })();
 </script>
+<script src="<?= crm_asset_url('js/github.js') ?>"></script>
 </body>
 </html>

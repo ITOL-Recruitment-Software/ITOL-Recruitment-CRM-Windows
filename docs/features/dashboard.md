@@ -1,0 +1,66 @@
+# Dashboard
+
+The first page after signing in, for every role. The file is still called `pages/Boss_dashboard.php` for historical reasons.
+
+## What users see
+
+From top to bottom:
+
+| Section | What it shows | Who |
+|---|---|---|
+| **Welcome strip** | Today's date, a greeting, a one-line summary, and quick buttons: New task (`tasks.php?new=1`), New contact (`contacts.php?new=1`, opens the Add form for bosses), ATS check, Calendar | Everyone |
+| **Summary cards** | Active students (→ Contacts), Placed (→ Reports), Deadlines in 14 days (→ Calendar), My open tasks (→ Tasks; shows "Added this month" instead if the `tasks` table is missing) | Everyone |
+| **My tasks** | The user's next six open tasks with priority and due label ("Today", "3 days late") | Everyone (empty with a hint if the `tasks` table is missing) |
+| **Coming up this week** | Deadlines, tasks and bank holidays in the next 7 days (up to 8) | Everyone |
+| **Needs attention** | Links: students with no workflow steps done, active students with no notes, placed students with no placement date | Everyone |
+| **UK job boards** | A scrolling strip of job sites (opens in a new tab) | Everyone |
+| **Job market headlines** | Top three stories from the News cache; "See all" opens News | Everyone |
+| **Headline numbers** | Total, Active, Inactive, Opted Out, Defaulters, No Contact, Added This Month, Deadlines Hit, Placed. Most link to Contacts with the matching filter. | Everyone |
+| **Charts** (Chart.js) | Placements and new contacts over the last 6 months, contact status, contacts by course, contacts by package | Everyone |
+| **Workflow completion** | Percentage of steps done per workflow step, plus 1st/2nd/3rd notice counts | Everyone |
+| **Deadlines in the next 14 days**, **Recently placed**, **Recent notes**, **Recently added contacts** | Short lists linking to the student page | Everyone |
+| **Staff Online Now** | Users with a page load in the last 15 minutes (developers left out) | Everyone, when Settings → *Show who is online* is on |
+| **Staff Leaderboard** | Top 10 advisors by placements, then active students | Bosses only |
+
+**Scope:** bosses see the whole team's numbers. Everyone else (staff, managers, developers) sees only the students assigned to them. In the code this is `$isBoss`, `$whereC` and `$whereJ` (search for `SCOPING CLAUSES`).
+
+## Files
+
+| File | Role |
+|---|---|
+| `pages/Boss_dashboard.php` | Everything: queries at the top (blocks marked `STATS BLOCK 1…4` and `HOME WIDGETS`), HTML below, chart scripts at the end |
+| `assets/css/dashboard.css` | Shared layout (also used by most other pages) |
+| `assets/css/home.css` | The welcome strip, cards and home widgets |
+| `includes/bank_holidays.php`, `includes/news.php`, `includes/departments.php` | Optional helpers: loaded only if present, so a missing file empties a widget instead of breaking the page |
+| `includes/app_settings.php` | `crm_setting('show_online_status')` |
+
+## Data it reads and writes
+
+- Reads `contacts`, `workflow`, `notes`, `users`, `tasks` (if present), the news cache and bank holidays.
+- **Writes on every load:**
+  - `users.last_login_time`, `last_ip_address`, `last_page_visited` for the current user;
+  - `contacts.active = 0` for every placed, opted-out, defaulter, No Contact or deadline-reached contact (search for `$updateSql`). A second query (`$updateContactIfZero`) was meant to re-activate contacts but its condition only matches rows that are already active, so it never changes anything.
+- The home widgets are inside a `try { … } catch (Throwable $e)` block: if anything fails there, the error is logged as "Dashboard widgets failed: …" and the widgets show empty, but the rest of the page still loads.
+
+## Common edits
+
+| To change… | Edit |
+|---|---|
+| The job boards in the strip | The `$job_sites` array: `[url, short label, colour, monogram, full name]` |
+| Which stat cards appear | The `stat-grid` block in the HTML; numbers come from `$stats` (`STATS BLOCK 1`) |
+| How many days "Deadlines" looks ahead | `INTERVAL 14 DAY` in the `$deadlineSoon` query |
+| How long someone counts as "online" | `INTERVAL 15 MINUTE` in the `$onlineUsers` query |
+| How many tasks show in My tasks | `count($myTasks) < 6` |
+| The week-ahead length | `$weekEndYmd = date('Y-m-d', strtotime('+7 days'))` |
+| The workflow step order in the completion chart | The `ORDER BY FIELD(w.step_name, …)` list (keep it the same as the step list on the student page; see [how-to.md](../how-to.md#change-the-workflow-steps)) |
+| The colours or layout | `assets/css/home.css` and `assets/css/dashboard.css`; dark mode rules at the end of each |
+
+After editing, sign in as a boss **and** as a staff member, because the two see different queries.
+
+## Known limits and notes
+
+- The page runs with `declare(strict_types=1)`. Wrap database values in `(string)` or `?? ''` before passing them to string functions: an empty value otherwise causes a 500 error (this caused the December 2026 live error).
+- Several queries build SQL with `$conn->real_escape_string($username)` instead of prepared statements (`$whereC`). It is escaped, but new queries should use prepared statements.
+- **Weekly notice:** the page still has a handler for bosses to save a weekly notice (`update_quote`, table `weekly_quotes`) and reads the latest one into `$quote`, but there is no form or display for it on the page. Either add them back or remove the handler.
+- Because the dashboard changes `contacts.active` on load, numbers can change after someone simply opens it.
+- History: the December 2026 redesign removed the Candidate resources and Quick links boxes; the useful links moved to the [News page](news.md).
