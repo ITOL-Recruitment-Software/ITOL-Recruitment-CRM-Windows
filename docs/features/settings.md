@@ -33,6 +33,7 @@ Three switches, saved in `config/data/settings.json` (`includes/app_settings.php
 | **Maintenance mode** | `maintenance_mode` | off | Everyone except bosses gets a 503 "The CRM is closed for maintenance" page on every CRM page (`crm_enforce_maintenance()`, run by `includes/ui.php`). Sign-in and sign-out stay open so a boss can still sign in. JSON actions that don't load `includes/ui.php` aren't blocked. |
 | **Allow staff exports** | `allow_staff_exports` | off | Non-bosses can export their own contacts and reports (`crm_can_export()`). Bosses can always export everything. |
 | **Show who is online** | `show_online_status` | on | Shows or hides "Staff Online Now" on the dashboard and in Settings |
+| **Festive themes** | `festive_theme` | on | Christmas (1–27 Dec) and New Year (28 Dec – 3 Jan) look for everyone. Off: nothing festive loads. See [festive-themes.md](festive-themes.md) |
 
 If the server can't write to `config/data/`, saving says "Could not save: the server can't write to config/data/". Fix the folder permissions ([deployment.md](../deployment.md#folder-permissions)).
 

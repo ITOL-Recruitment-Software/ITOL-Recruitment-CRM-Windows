@@ -445,6 +445,11 @@ $todayYmd   = date('Y-m-d');
 $weekEndYmd = date('Y-m-d', strtotime('+7 days'));
 $hour       = (int) date('G');
 $greeting   = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+// Festive greeting on Christmas Eve/Day/Boxing Day and New Year's Eve/Day (Settings → Festive themes).
+$festiveOn  = function_exists('crm_season') && crm_season() !== '';
+if ($festiveOn && ($fg = crm_festive_greeting($todayYmd)) !== null) {
+    $greeting = $fg;
+}
 
 // Safe defaults, so the page still renders if anything below fails
 $tasksReady   = false;
@@ -848,6 +853,12 @@ $job_sites = [
             <i class="bi bi-list"></i>
         </button>
         <a href="Boss_dashboard.php" class="brand-logo"><img src="../assets/img/ITOL_logo.png" alt="ABS Logo"></a>
+        <nav class="top-quick" aria-label="Quick actions">
+            <a href="tasks.php?new=1" class="top-quick__btn top-quick__btn--primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New task</a>
+            <a href="contacts.php?new=1" class="top-quick__btn">New contact</a>
+            <a href="ATS_dashboard.php" class="top-quick__btn">ATS check</a>
+            <a href="calendar.php" class="top-quick__btn">Calendar</a>
+        </nav>
         <div class="user-actions">
             <span class="welcome-text">Welcome back, <strong><?= htmlspecialchars($username) ?></strong></span>
             <?= crm_notification_bell() ?>
@@ -868,7 +879,25 @@ $job_sites = [
 <main class="dashboard-container">
 <div class="main-content">
 
-    <!-- TAB BAR -->
+    <!-- TAB BAR (tabs on the left, greeting on the right) -->
+    <?php
+                    $bits = [];
+                    if ($tasksReady) {
+                        $bits[] = $taskToday . ' task' . ($taskToday === 1 ? '' : 's') . ' due today';
+                        if ($taskOverdue) $bits[] = $taskOverdue . ' overdue';
+                    }
+                    $dl7 = count(array_filter($deadlineSoon, fn($d) => $d['end_date'] <= $weekEndYmd));
+                    $bits[] = $dl7 . ' deadline' . ($dl7 === 1 ? '' : 's') . ' this week';
+                    if ($nextHoliday) {
+                        $hk = array_key_first($nextHoliday);
+                        $bits[] = 'next bank holiday ' . date('j M', strtotime($hk));
+                    }
+                    if ($festiveOn && ($xmas = crm_christmas_countdown($todayYmd)) !== null) {
+                        $bits[] = $xmas;
+                    }
+                    $dashSummary = ucfirst(implode(' · ', $bits));
+                    ?>
+    <div class="dash-bar">
     <div class="dash-tabs" role="tablist">
         <button type="button" class="dash-tab active" data-tab="dashboard">Dashboard</button>
         <button type="button" class="dash-tab" data-tab="overview">Overview</button>
@@ -878,39 +907,21 @@ $job_sites = [
         <button type="button" class="dash-tab" data-tab="team">Team</button>
         <?php endif; ?>
     </div>
+    <div class="dash-greet">
+        <p class="dash-greet__line"><span class="dash-greet__date"><?= date('l j F') ?></span> <strong><?= htmlspecialchars($greeting) ?>, <?= htmlspecialchars($username) ?></strong></p>
+        <p class="dash-greet__summary"><?= htmlspecialchars($dashSummary) ?></p>
+    </div>
+    </div>
+    <nav class="dash-quick" aria-label="Quick actions">
+        <a href="tasks.php?new=1" class="top-quick__btn top-quick__btn--primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New task</a>
+        <a href="contacts.php?new=1" class="top-quick__btn">New contact</a>
+        <a href="ATS_dashboard.php" class="top-quick__btn">ATS check</a>
+        <a href="calendar.php" class="top-quick__btn">Calendar</a>
+    </nav>
     
     <!-- ══════════ TAB: DASHBOARD ══════════ -->
     <div class="tab-panel active" id="tab-dashboard">
 
-        <!-- Greeting and quick actions -->
-        <section class="home-hero">
-            <div class="home-hero__text">
-                <p class="home-hero__date"><?= date('l j F Y') ?></p>
-                <h1><?= $greeting ?>, <?= htmlspecialchars($username) ?></h1>
-                <p class="home-hero__summary">
-                    <?php
-                    $bits = [];
-                    if ($tasksReady) {
-                        $bits[] = $taskToday . ' task' . ($taskToday === 1 ? '' : 's') . ' due today';
-                        if ($taskOverdue) $bits[] = $taskOverdue . ' overdue';
-                    }
-                    $dl7 = count(array_filter($deadlineSoon, fn($d) => $d['end_date'] <= $weekEndYmd));
-                    $bits[] = $dl7 . ' deadline' . ($dl7 === 1 ? '' : 's') . ' this week';
-                    if ($nextHoliday) {
-                        $hk = array_key_first($nextHoliday);
-                        $bits[] = 'next bank holiday ' . date('j M', strtotime($hk));
-                    }
-                    echo htmlspecialchars(ucfirst(implode(' · ', $bits)));
-                    ?>
-                </p>
-            </div>
-            <div class="home-actions">
-                <a href="tasks.php?new=1" class="home-action home-action--primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> New task</a>
-                <a href="contacts.php?new=1" class="home-action">New contact</a>
-                <a href="ATS_dashboard.php" class="home-action">ATS check</a>
-                <a href="calendar.php" class="home-action">Calendar</a>
-            </div>
-        </section>
 
         <!-- Key numbers -->
         <div class="snap-grid">

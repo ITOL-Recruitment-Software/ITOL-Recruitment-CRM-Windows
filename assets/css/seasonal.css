@@ -1,0 +1,150 @@
+/*
+ * Festive themes (see includes/seasonal.php).
+ * <html data-season="christmas|newyear"> is set before the page draws;
+ * assets/js/seasonal.js adds the lights, the snow / sparkle layer and the
+ * on/off button. Everything here is decoration: no layout changes.
+ */
+
+/* ── On/off button in the top bar (matches the light/dark button) ─────── */
+.festive-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin: 0 4px 0 0;
+    padding: 0;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.7);
+    color: #334155;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+.festive-toggle:hover { background: rgba(0, 178, 169, 0.1); color: #00807a; }
+.festive-toggle:focus-visible { outline: 2px solid #00b2a9; outline-offset: 2px; }
+.festive-toggle[aria-pressed="true"] { color: #c81e3a; }
+html[data-season="newyear"] .festive-toggle[aria-pressed="true"] { color: #b7791f; }
+html[data-theme="dark"] .festive-toggle {
+    background: #1f2937;
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #94a3b8;
+}
+html[data-theme="dark"] .festive-toggle:hover { background: #374151; }
+html[data-theme="dark"] .festive-toggle[aria-pressed="true"] { color: #f87171; }
+html[data-theme="dark"][data-season="newyear"] .festive-toggle[aria-pressed="true"] { color: #fcd34d; }
+.festive-toggle--floating {
+    position: fixed;
+    top: 18px;
+    right: 66px;
+    z-index: 4000;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+
+/* ── Fairy lights hanging under the top bar (Christmas) ───────────────── */
+.season-lights {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -9px;
+    height: 16px;
+    display: flex;
+    justify-content: space-around;
+    pointer-events: none;
+    z-index: 2;
+    overflow: hidden;
+}
+.season-lights::before {           /* the wire */
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2px;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, rgba(30, 41, 59, .45) 0 30px, rgba(30, 41, 59, .25) 30px 34px);
+}
+html[data-theme="dark"] .season-lights::before {
+    background: repeating-linear-gradient(90deg, rgba(148, 163, 184, .35) 0 30px, rgba(148, 163, 184, .18) 30px 34px);
+}
+.season-bulb {
+    position: relative;
+    top: 3px;
+    width: 7px;
+    height: 11px;
+    border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+    background: var(--bulb);
+    box-shadow: 0 0 8px 2px var(--bulb-glow);
+    animation: season-twinkle 2.4s ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+}
+.season-bulb::before {             /* the cap */
+    content: "";
+    position: absolute;
+    top: -2px;
+    left: 1px;
+    width: 5px;
+    height: 3px;
+    border-radius: 1px;
+    background: #475569;
+}
+.season-bulb--red    { --bulb: #ef4444; --bulb-glow: rgba(239, 68, 68, .55); }
+.season-bulb--green  { --bulb: #22c55e; --bulb-glow: rgba(34, 197, 94, .5); }
+.season-bulb--gold   { --bulb: #fbbf24; --bulb-glow: rgba(251, 191, 36, .55); }
+.season-bulb--blue   { --bulb: #38bdf8; --bulb-glow: rgba(56, 189, 248, .5); }
+@keyframes season-twinkle {
+    0%, 100% { opacity: 1; filter: saturate(1.1); }
+    50%      { opacity: .35; box-shadow: 0 0 2px 0 var(--bulb-glow); }
+}
+
+/* ── New Year: gold shimmer line under the top bar ────────────────────── */
+.season-shimmer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    pointer-events: none;
+    z-index: 2;
+    background: linear-gradient(90deg, transparent, #f59e0b 20%, #fde68a 35%, #e5e7eb 50%, #fde68a 65%, #f59e0b 80%, transparent);
+    background-size: 200% 100%;
+    animation: season-shimmer 6s linear infinite;
+    opacity: .9;
+}
+@keyframes season-shimmer {
+    from { background-position: 200% 0; }
+    to   { background-position: 0 0; }
+}
+
+/* ── Snow / sparkle layer ─────────────────────────────────────────────── */
+.season-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 950;          /* above page content, below the top bar and popups */
+}
+
+/* ── Festive touches on the dashboard greeting ────────────────────────── */
+html[data-season="christmas"] .dash-greet__date { color: #c81e3a; }
+html[data-season="newyear"] .dash-greet__date { color: #b7791f; }
+html[data-theme="dark"][data-season="christmas"] .dash-greet__date { color: #fca5a5; }
+html[data-theme="dark"][data-season="newyear"] .dash-greet__date { color: #fcd34d; }
+html[data-season] .dash-greet__line strong::after {
+    display: inline-block;
+    margin-left: 6px;
+    font-weight: 400;
+}
+html[data-season="christmas"] .dash-greet__line strong::after { content: "\1F384"; }  /* tree */
+html[data-season="newyear"] .dash-greet__line strong::after { content: "\2728"; }      /* sparkles */
+
+/* People who prefer less motion get the look without the movement */
+@media (prefers-reduced-motion: reduce) {
+    .season-bulb, .season-shimmer { animation: none; }
+    .season-canvas { display: none; }
+}
+@media print {
+    .season-lights, .season-shimmer, .season-canvas, .festive-toggle { display: none !important; }
+}

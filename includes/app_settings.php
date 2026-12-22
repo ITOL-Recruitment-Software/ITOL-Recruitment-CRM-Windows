@@ -12,6 +12,7 @@ if (!function_exists('crm_settings_defaults')) {
             'allow_staff_exports' => false, // staff may export their own contacts and reports
             'show_online_status'  => true,  // show who is online in Settings
             'audit_log_enabled'   => true,  // record user and settings changes
+            'festive_theme'       => true,  // Christmas / New Year look in December and early January
         ];
     }
 

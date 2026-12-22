@@ -365,7 +365,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $scope = (string) ($_POST['scope'] ?? 'system');
         $keys  = $scope === 'security'
             ? ['audit_log_enabled']
-            : ['maintenance_mode', 'allow_staff_exports', 'show_online_status'];
+            : ['maintenance_mode', 'allow_staff_exports', 'show_online_status', 'festive_theme'];
         $redirectTab = $scope === 'security' ? 'security' : 'system';
         $before = crm_settings();
         $after  = $before;
@@ -980,6 +980,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                 <?php settings_switch('show_online_status', 'Show who is online',
                     'Shows staff who were active in the last 15 minutes on the dashboard and in Settings.',
                     $settings['show_online_status'], 'bi-activity'); ?>
+                <?php settings_switch('festive_theme', 'Festive themes',
+                    'Christmas (1–27 Dec) and New Year (28 Dec – 3 Jan) look: snow, lights and festive greetings. Everyone can still turn it off for themselves with the button in the top bar.',
+                    $settings['festive_theme'], 'bi-snowflake'); ?>
                 <div class="set-actions">
                     <button type="submit" class="set-btn set-btn--primary">Save settings</button>
                 </div>

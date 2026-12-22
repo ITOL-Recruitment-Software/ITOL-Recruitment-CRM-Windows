@@ -10,12 +10,17 @@
  *  - the shared popup style and script (crm-modal);
  *  - the notifications bell style and script (see crm_notification_bell()).
  * assets/js/theme.js adds the sun/moon switch to the top bar.
+ *  - in December / early January, the festive theme (includes/seasonal.php,
+ *    assets/css/seasonal.css, assets/js/seasonal.js).
  */
 
 require_once __DIR__ . '/profile_modal.php';
 require_once __DIR__ . '/app_settings.php';
 require_once __DIR__ . '/nav.php';
 require_once __DIR__ . '/notifications.php';
+if (is_file(__DIR__ . '/seasonal.php')) {
+    require_once __DIR__ . '/seasonal.php'; // Christmas / New Year themes
+}
 
 if (!function_exists('crm_asset_url')) {
     /** ../assets/<path>?v=<modified time>, so browsers pick up changes. */
@@ -41,12 +46,25 @@ if (!function_exists('crm_head_assets')) {
               . "if(t!=='dark'&&t!=='light'){t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}"
               . "document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>\n";
 
+        // Festive theme: the server decides the season; each person can turn it
+        // off on their device (localStorage crm-festive = off).
+        $season = function_exists('crm_season') ? crm_season() : '';
+        $festive = '';
+        if ($season !== '') {
+            $init .= "<script>(function(){var r=document.documentElement;r.setAttribute('data-season-available','" . $season . "');"
+                   . "try{if(localStorage.getItem('crm-festive')==='off'&&!/[?&]season=/.test(location.search))return;}catch(e){}"
+                   . "r.setAttribute('data-season','" . $season . "');})();</script>\n";
+            $festive = '<link rel="stylesheet" href="' . crm_asset_url('css/seasonal.css') . '">' . "\n"
+                     . '<script src="' . crm_asset_url('js/seasonal.js') . '" defer></script>' . "\n";
+        }
+
         return $init
             . '<link rel="stylesheet" href="' . crm_asset_url('css/icons.css') . '">' . "\n"
             . '<link rel="stylesheet" href="' . crm_asset_url('css/theme.css') . '">' . "\n"
             . '<script src="' . crm_asset_url('js/theme.js') . '" defer></script>' . "\n"
             . '<link rel="stylesheet" href="' . crm_asset_url('css/notify-bell.css') . '">' . "\n"
             . '<script src="' . crm_asset_url('js/notifications.js') . '" defer></script>' . "\n"
+            . $festive
             . crm_modal_assets();
     }
 }
