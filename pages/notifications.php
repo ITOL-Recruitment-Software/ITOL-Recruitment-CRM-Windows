@@ -162,7 +162,7 @@ $pageConfig = [
         <div class="nt-header__text">
             <h1 class="nt-header__title">Notifications</h1>
             <p class="nt-header__sub">
-                Student reminders, tasks and support replies in one place. New ones also show on the bell at the top of every page.
+                Student reminders, tasks and support replies in one place. New ones also show under Alerts at the top of every page.
             </p>
         </div>
         <?php if ($ready): ?>
