@@ -6,6 +6,14 @@
 
 Bosses only. Everyone else is sent back to `contacts.php`. The role is read from the database.
 
+## Layout
+
+The same layout as the student page (`contact.css`):
+
+- **Header card:** the student's name with profile ID, course, package and assigned user badges, plus **Back to contact** and **Save changes**.
+- **Left column:** Personal information, Professional details, Course & package, Dates.
+- **Right column:** No-guarantee details (only when Guarantee is No), Social profiles, and a Save card that stays in view while scrolling.
+
 ## What it edits
 
 Name, surname, profile ID, company, phone, email, enrolled date, start date, deadline (`end_date`), guarantee, certificate, course, package, assigned user, LinkedIn, GitHub, portfolio, address, job title, and the [no-guarantee details](contacts.md#no-guarantee-tracking) (exam passed date, payment missed, failed exam, other reason).
@@ -24,7 +32,7 @@ On save it runs one `UPDATE contacts …` and goes back to the student page. Err
 | `pages/editContact.php` | Form and save handler (one file; the save code is near the top, under `Handle form submission`) |
 | `includes/no_guarantee.php` | `ng_values_from_input()` validation |
 | `assets/js/no-guarantee.js` | Shows the no-guarantee card when Guarantee is No; live time taken |
-| `assets/css/dashboard.css` | Styles |
+| `assets/css/contact.css` | Styles (shared with the student page); page-only rules are in the `<style>` block |
 
 ## Common edits
 

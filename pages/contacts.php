@@ -468,6 +468,63 @@ function getGuaranteeStatus($row) {
             .stat-grid, .dashboard-row, .dash-grid { grid-template-columns: 1fr !important; }
         }
 
+/* Select and delete (boss) */
+.contacts-table .sel-col { width: 40px; padding-left: 14px !important; padding-right: 4px !important; cursor: default; }
+.contacts-table .sel-col input { width: 16px; height: 16px; accent-color: var(--color-vibrant-teal, #00b2a9); cursor: pointer; vertical-align: middle; }
+.contacts-table tr.is-selected > td { background: rgba(0, 178, 169, 0.12) !important; }
+.row-actions { white-space: nowrap; }
+.row-actions .edit-btn { display: inline-flex; font: inherit; font-size: .8rem; cursor: pointer; }
+.row-actions .row-delete { margin-left: 6px; color: #dc2626 !important; }
+.row-actions .row-delete:hover { background: rgba(220, 38, 38, .1) !important; border-color: rgba(220, 38, 38, .35) !important; }
+html[data-theme="dark"] .row-actions .row-delete { color: #f87171 !important; }
+.sel-bar { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 900; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; border-radius: 14px; background: #0f172a; color: #fff; box-shadow: 0 12px 32px rgba(15, 23, 42, .35); font-size: .9rem; }
+.sel-bar[hidden] { display: none; }
+.sel-bar__count { font-weight: 700; margin-right: 8px; }
+.sel-bar__btn { height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.sel-bar__btn:hover { background: rgba(255,255,255,.1); }
+.sel-bar__btn--danger { background: #dc2626; border-color: #dc2626; }
+.sel-bar__btn--danger:hover { background: #b91c1c; }
+html[data-theme="dark"] .sel-bar { background: #1f2937; border: 1px solid rgba(255,255,255,.1); }
+.crm-modal .crm-btn--danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+.crm-modal .crm-btn--danger:hover { background: #b91c1c; }
+.crm-modal .crm-btn--danger:disabled { opacity: .6; cursor: wait; }
+.dc-text { margin: 0 0 8px; font-weight: 600; }
+.dc-names { margin: 0 0 12px; padding-left: 18px; max-height: 160px; overflow: auto; font-size: .9rem; }
+.dc-note { margin: 0; font-size: .82rem; color: var(--crm-text-muted, #64748b); }
+/* New contact popup: white fields with black text in light and dark mode */
+.ac-modal .crm-modal__body { gap: 22px; }
+.ac-section { display: flex; flex-direction: column; gap: 12px; }
+.ac-section[hidden] { display: none; }
+.ac-section + .ac-section { padding-top: 18px; border-top: 1px solid rgba(15, 23, 42, .07); }
+.ac-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.ac-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ac-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ac-field--wide { grid-column: 1 / -1; }
+.ac-field label { font-size: .82rem; font-weight: 600; color: #334155; }
+.ac-modal .ac-field input,
+.ac-modal .ac-field select {
+    width: 100%; height: 42px; box-sizing: border-box; margin: 0; padding: 0 12px;
+    border: 1.5px solid #cbd5e1; border-radius: 10px;
+    background: #ffffff !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a;
+    color-scheme: light; font: inherit; font-size: .92rem; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+}
+.ac-modal .ac-field input::placeholder { color: #94a3b8; -webkit-text-fill-color: #94a3b8; }
+.ac-modal .ac-field select option { background: #ffffff; color: #0f172a; }
+.ac-modal .ac-field input:focus,
+.ac-modal .ac-field select:focus { border-color: var(--color-vibrant-teal, #00b2a9); box-shadow: 0 0 0 3px rgba(0, 178, 169, .18); }
+.ac-modal .ac-field .is-invalid { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
+.ac-hint { margin: 0; font-size: .76rem; color: #64748b; }
+.ac-duration { margin: 0; font-weight: 600; color: #0369a1; font-size: .9rem; }
+.ac-section--ng { padding: 16px !important; border: 1px solid rgba(3, 105, 161, .2) !important; border-radius: 14px; background: rgba(14, 165, 233, .05); }
+.ac-section--ng:not([hidden]) + .ac-section { border-top: 0; padding-top: 0; }
+.ac-modal .crm-btn--primary:disabled { opacity: .7; cursor: wait; }
+html[data-theme="dark"] .ac-field label { color: #e2e8f0; }
+html[data-theme="dark"] .ac-section + .ac-section { border-top-color: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .ac-hint { color: #94a3b8; }
+html[data-theme="dark"] .ac-duration { color: #7dd3fc; }
+html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25) !important; background: rgba(14, 165, 233, .08); }
+@media (max-width: 720px) { .ac-grid, .ac-grid--3 { grid-template-columns: 1fr; } }
 </style>
 <?= crm_head_assets() ?>
 </head>
@@ -627,7 +684,7 @@ function getGuaranteeStatus($row) {
                 <table class="contacts-table">
                     <thead>
                         <tr>
-                            <th>Profile ID</th><th>Name</th><th>Start Date</th><th>Course</th>
+                            <?php if ($current_role === 'boss'): ?><th class="sel-col"><input type="checkbox" class="sel-all" aria-label="Select all contacts on this page"></th><?php endif; ?><th>Profile ID</th><th>Name</th><th>Start Date</th><th>Course</th>
                             <th>Package</th><th>Company</th><th>Assigned User</th><th>Status</th>
                             <?php if ($current_role === 'boss'): ?><th>Actions</th><?php endif; ?>
                         </tr>
@@ -639,7 +696,8 @@ function getGuaranteeStatus($row) {
                             $rowClass = getCourseColorClass($row['course']);
                             $isPlaced = ($row['placed_transitioned'] === 'Placed');
                     ?>
-                        <tr class="<?= $rowClass ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
+                        <tr class="<?= $rowClass ?>" data-contact-id="<?= (int)$row['id'] ?>" data-contact-name="<?= htmlspecialchars(trim(($row['name'] ?? '') . ' ' . ($row['surname'] ?? ''))) ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
+                            <?php if ($current_role === 'boss'): ?><td class="sel-col" onclick="event.stopPropagation()"><input type="checkbox" class="sel-row" value="<?= (int)$row['id'] ?>" aria-label="Select <?= htmlspecialchars(trim(($row['name'] ?? '') . ' ' . ($row['surname'] ?? ''))) ?>"></td><?php endif; ?>
                             <td><?= htmlspecialchars($row['profile_id'] ?? '') ?></td>
                             <td>
                                 <?= htmlspecialchars($row['name'] . ' ' . $row['surname']) ?>
@@ -664,11 +722,11 @@ function getGuaranteeStatus($row) {
                                 <?php endforeach; ?>
                             </td>
                             <?php if ($current_role === 'boss'): ?>
-                            <td><a href="editContact.php?id=<?= (int)$row['id'] ?>" class="edit-btn" onclick="event.stopPropagation()">Edit</a></td>
+                            <td class="row-actions" onclick="event.stopPropagation()"><a href="editContact.php?id=<?= (int)$row['id'] ?>" class="edit-btn">Edit</a><button type="button" class="edit-btn row-delete" data-delete-one="<?= (int)$row['id'] ?>">Delete</button></td>
                             <?php endif; ?>
                         </tr>
                     <?php endwhile; else: ?>
-                        <tr><td colspan="9" style="text-align:center;padding:20px;">No contacts found.</td></tr>
+                        <tr><td colspan="10" style="text-align:center;padding:20px;">No contacts found.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
@@ -887,7 +945,7 @@ function getGuaranteeStatus($row) {
                 <table class="contacts-table">
                     <thead>
                         <tr>
-                            <th>Profile ID</th><th>Name</th><th>Start Date</th><th>Course</th>
+                            <?php if ($current_role === 'boss'): ?><th class="sel-col"><input type="checkbox" class="sel-all" aria-label="Select all contacts on this page"></th><?php endif; ?><th>Profile ID</th><th>Name</th><th>Start Date</th><th>Course</th>
                             <th>Package</th><th>Assigned User</th><th>Placement</th>
                             <th>Guarantee Status</th><th>Refund Given</th>
                             <?php if ($current_role === 'boss'): ?><th>Actions</th><?php endif; ?>
@@ -902,7 +960,8 @@ function getGuaranteeStatus($row) {
                             $status      = getGuaranteeStatus($row);
                             $refundGiven = (int)($row['refund_given'] ?? 0);
                     ?>
-                        <tr class="<?= $rowClass ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
+                        <tr class="<?= $rowClass ?>" data-contact-id="<?= (int)$row['id'] ?>" data-contact-name="<?= htmlspecialchars(trim(($row['name'] ?? '') . ' ' . ($row['surname'] ?? ''))) ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
+                            <?php if ($current_role === 'boss'): ?><td class="sel-col" onclick="event.stopPropagation()"><input type="checkbox" class="sel-row" value="<?= (int)$row['id'] ?>" aria-label="Select <?= htmlspecialchars(trim(($row['name'] ?? '') . ' ' . ($row['surname'] ?? ''))) ?>"></td><?php endif; ?>
                             <td><?= htmlspecialchars($row['profile_id'] ?? '') ?></td>
                             <td>
                                 <?= htmlspecialchars($row['name'] . ' ' . $row['surname']) ?>
@@ -925,11 +984,11 @@ function getGuaranteeStatus($row) {
                                 <?php endif; ?>
                             </td>
                             <?php if ($current_role === 'boss'): ?>
-                            <td><a href="editContact.php?id=<?= (int)$row['id'] ?>" class="edit-btn" onclick="event.stopPropagation()">Edit</a></td>
+                            <td class="row-actions" onclick="event.stopPropagation()"><a href="editContact.php?id=<?= (int)$row['id'] ?>" class="edit-btn">Edit</a><button type="button" class="edit-btn row-delete" data-delete-one="<?= (int)$row['id'] ?>">Delete</button></td>
                             <?php endif; ?>
                         </tr>
                     <?php endwhile; else: ?>
-                        <tr><td colspan="10" style="text-align:center;padding:20px;">No guarantee students found.</td></tr>
+                        <tr><td colspan="11" style="text-align:center;padding:20px;">No guarantee students found.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
@@ -1084,7 +1143,7 @@ function getGuaranteeStatus($row) {
                 <table class="contacts-table">
                     <thead>
                         <tr>
-                            <th>Profile ID</th><th>Name</th><th>Enrolled</th><th>Course</th>
+                            <?php if ($current_role === 'boss'): ?><th class="sel-col"><input type="checkbox" class="sel-all" aria-label="Select all contacts on this page"></th><?php endif; ?><th>Profile ID</th><th>Name</th><th>Enrolled</th><th>Course</th>
                             <th>Assigned User</th><th>Exam Passed</th><th>Time Taken</th>
                             <th>Payment Missed</th><th>Failed Exam</th><th>Other Reason</th>
                             <?php if ($current_role === 'boss'): ?><th>Actions</th><?php endif; ?>
@@ -1106,7 +1165,8 @@ function getGuaranteeStatus($row) {
                                 ? '<span class="ng-flag-yes">Yes</span>'
                                 : (($v === null || $v === '') ? '<span style="color:#888;">—</span>' : 'No');
                     ?>
-                        <tr class="<?= $rowClass ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
+                        <tr class="<?= $rowClass ?>" data-contact-id="<?= (int)$row['id'] ?>" data-contact-name="<?= htmlspecialchars(trim(($row['name'] ?? '') . ' ' . ($row['surname'] ?? ''))) ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
+                            <?php if ($current_role === 'boss'): ?><td class="sel-col" onclick="event.stopPropagation()"><input type="checkbox" class="sel-row" value="<?= (int)$row['id'] ?>" aria-label="Select <?= htmlspecialchars(trim(($row['name'] ?? '') . ' ' . ($row['surname'] ?? ''))) ?>"></td><?php endif; ?>
                             <td><?= htmlspecialchars((string) $row['profile_id']) ?></td>
                             <td>
                                 <?= htmlspecialchars($row['name'] . ' ' . $row['surname']) ?>
@@ -1129,11 +1189,11 @@ function getGuaranteeStatus($row) {
                             <td><?= $yesNo($failedExam) ?></td>
                             <td class="ng-reason" title="<?= htmlspecialchars($reason) ?>"><?= $reason !== '' ? htmlspecialchars($reason) : '<span style="color:#888;">—</span>' ?></td>
                             <?php if ($current_role === 'boss'): ?>
-                            <td><a href="editContact.php?id=<?= (int)$row['id'] ?>" class="edit-btn" onclick="event.stopPropagation()">Edit</a></td>
+                            <td class="row-actions" onclick="event.stopPropagation()"><a href="editContact.php?id=<?= (int)$row['id'] ?>" class="edit-btn">Edit</a><button type="button" class="edit-btn row-delete" data-delete-one="<?= (int)$row['id'] ?>">Delete</button></td>
                             <?php endif; ?>
                         </tr>
                     <?php endwhile; else: ?>
-                        <tr><td colspan="11" style="text-align:center;padding:20px;">No no-guarantee students found.</td></tr>
+                        <tr><td colspan="12" style="text-align:center;padding:20px;">No no-guarantee students found.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
@@ -1144,98 +1204,147 @@ function getGuaranteeStatus($row) {
 </main>
 
 <?php if ($current_role === 'boss'): ?>
-<div id="contactModal" class="glass-modal">
-    <div class="glass-modal-content">
-        <span class="glass-close-modal" id="closeModalBtn">&times;</span>
-        <h3 class="full-width">Add New Contact</h3>
-        <form id="addContactForm" data-no-guarantee onsubmit="event.preventDefault(); submitContact();">
+<div id="contactModal" class="crm-modal ac-modal" hidden role="dialog" aria-modal="true" aria-labelledby="acTitle" style="--crm-modal-width:760px;">
+    <form class="crm-modal__dialog" id="addContactForm" data-no-guarantee novalidate>
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="acTitle">New contact</h2>
+                <p class="crm-modal__subtitle">Add a student to the CRM. Fields marked * are required.</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <p class="crm-modal__error" id="acError" role="alert" hidden></p>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-            <div class="form-grid">
-                <div><label>Name</label><input type="text" name="name" required placeholder="First Name"></div>
-                <div><label>Surname</label><input type="text" name="surname" required placeholder="Last Name"></div>
-                <div><label>Profile ID</label><input type="text" name="profile_id" required></div>
-                <div><label>Company</label>
-                    <select name="company">
-                        <option value="Career Smarter">Career Smarter</option>
-                        <option value="ITOL Recruit">ITOL Recruit</option>
-                        <option value="ITonlinelearning">ITonlinelearning</option>
-                    </select>
+
+            <section class="ac-section">
+                <h3 class="crm-modal__section-title">Student</h3>
+                <div class="ac-grid">
+                    <div class="ac-field"><label for="acName">First name *</label><input id="acName" type="text" name="name" required autocomplete="off"></div>
+                    <div class="ac-field"><label for="acSurname">Surname *</label><input id="acSurname" type="text" name="surname" required autocomplete="off"></div>
+                    <div class="ac-field"><label for="acEmail">Email</label><input id="acEmail" type="email" name="email" autocomplete="off"></div>
+                    <div class="ac-field"><label for="acPhone">Phone</label><input id="acPhone" type="tel" name="phone" autocomplete="off"></div>
                 </div>
-                <div><label>Phone</label><input type="text" name="phone"></div>
-                <div><label>Email</label><input type="email" name="email"></div>
-                <div><label>Start Date</label><input type="date" name="start_date" id="start_date" required></div>
-                <div><label>Deadline Date</label><input type="date" name="end_date" id="end_date" required></div>
-                <div><label>Guarantee</label>
-                    <select name="guaranteed">
-                        <option value="0">No</option>
-                        <option value="1">Yes</option>
-                    </select>
-                </div>
-                <div><label>Certificate</label>
-                    <select name="certificate">
-                        <option value="no">No</option>
-                        <option value="yes">Yes</option>
-                    </select>
-                </div>
-                <div><label>Course</label>
-                    <select name="course">
+            </section>
+
+            <section class="ac-section">
+                <h3 class="crm-modal__section-title">Course and package</h3>
+                <div class="ac-grid ac-grid--3">
+                    <div class="ac-field"><label for="acProfile">Profile ID *</label><input id="acProfile" type="text" name="profile_id" required autocomplete="off"></div>
+                    <div class="ac-field"><label for="acCourse">Course</label><select id="acCourse" name="course">
                         <option value="None">None</option>
                         <?php foreach ($courses as $c): ?>
                             <option value="<?= htmlspecialchars($c, ENT_QUOTES) ?>"><?= htmlspecialchars($c) ?></option>
                         <?php endforeach; ?>
-                    </select>
-                </div>
-                <div><label>Package</label>
-                    <select name="package" required>
+                    </select></div>
+                    <div class="ac-field"><label for="acPackage">Package *</label><select id="acPackage" name="package" required>
                         <?php foreach ($packages as $p): ?>
                             <option value="<?= htmlspecialchars($p, ENT_QUOTES) ?>"><?= htmlspecialchars($p) ?></option>
                         <?php endforeach; ?>
-                    </select>
-                </div>
-                <!-- No-guarantee details: shown only when Guarantee = No (issues #10, #12) -->
-                <div class="full-width ng-heading" data-ng>
-                    <h4>No-guarantee details</h4>
-                    <p>Recorded for students without a guarantee. The exam and reason fields can be filled in later from Edit Contact.</p>
-                </div>
-                <div data-ng><label>Enrolled Date</label><input type="date" name="enrolled_date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required></div>
-                <div data-ng><label>Exam Passed Date</label><input type="date" name="exams_passed_date" max="<?= date('Y-m-d') ?>"></div>
-                <div data-ng><label>Payment Missed</label>
-                    <select name="payment_missed">
-                        <option value="0">No</option>
-                        <option value="1">Yes</option>
-                    </select>
-                </div>
-                <div data-ng><label>Failed Exam</label>
-                    <select name="failed_exam">
-                        <option value="0">No</option>
-                        <option value="1">Yes</option>
-                    </select>
-                </div>
-                <div class="full-width" data-ng><label>Other Reason</label><input type="text" name="guarantee_other_reason" maxlength="50" placeholder="Optional, up to 50 characters"></div>
-                <div class="full-width ng-duration" data-ng><label>Time Taken to Complete the Course</label><p data-ng-duration></p></div>
-
-                <div class="full-width"><label>Assigned User</label>
-                    <select name="assigned_user" required>
+                    </select></div>
+                    <div class="ac-field"><label for="acCompany">Company</label><select id="acCompany" name="company">
+                        <option value="Career Smarter">Career Smarter</option>
+                        <option value="ITOL Recruit">ITOL Recruit</option>
+                        <option value="ITonlinelearning">ITonlinelearning</option>
+                    </select></div>
+                    <div class="ac-field"><label for="acUser">Assigned user *</label><select id="acUser" name="assigned_user" required>
                         <option value="">Select User</option>
                         <?php $users_result->data_seek(0); while ($u = $users_result->fetch_assoc()): ?>
                         <option value="<?= htmlspecialchars($u['username']) ?>"><?= htmlspecialchars($u['username']) ?></option>
                         <?php endwhile; ?>
-                    </select>
+                    </select></div>
+                    <div class="ac-field"><label for="acCert">Certificate</label><select id="acCert" name="certificate">
+                        <option value="no">No</option>
+                        <option value="yes">Yes</option>
+                    </select></div>
                 </div>
-                <div><label>LinkedIn</label><input type="url" name="linkedin" placeholder="https://linkedin.com/in/username"></div>
-                <div><label>GitHub</label><input type="url" name="github" placeholder="https://github.com/username"></div>
-                <div><label>Portfolio</label><input type="url" name="portfolio" placeholder="https://yourwebsite.com"></div>
-                <!-- Used instead of the Enrolled Date field while it is hidden (Guarantee = Yes) -->
-                <input type="hidden" name="enrolled_date" value="<?= date('Y-m-d') ?>" data-ng-hidden-enrolled>
-                <input type="hidden" name="rr_received" value="0">
-                <input type="hidden" name="placed_transitioned" value="0">
-            </div>
-            <button type="submit" class="cta-button full-width" style="margin-top:25px;">Save Contact</button>
-        </form>
-    </div>
+            </section>
+
+            <section class="ac-section">
+                <h3 class="crm-modal__section-title">Dates and guarantee</h3>
+                <div class="ac-grid ac-grid--3">
+                    <div class="ac-field"><label for="start_date">Start date *</label><input type="date" name="start_date" id="start_date" required></div>
+                    <div class="ac-field"><label for="end_date">Deadline date *</label><input type="date" name="end_date" id="end_date" required><span class="ac-hint">Set to a year after the start date. You can change it.</span></div>
+                    <div class="ac-field"><label for="acGuarantee">Guarantee</label><select id="acGuarantee" name="guaranteed">
+                        <option value="0">No</option>
+                        <option value="1">Yes</option>
+                    </select></div>
+                </div>
+            </section>
+
+            <!-- No-guarantee details: shown only when Guarantee = No (issues #10, #12) -->
+            <section class="ac-section ac-section--ng" data-ng>
+                <h3 class="crm-modal__section-title">No-guarantee details</h3>
+                <p class="ac-hint">For students without a guarantee. The exam and reason can be filled in later from Edit contact.</p>
+                <div class="ac-grid">
+                    <div class="ac-field"><label for="acEnrolled">Enrolled date *</label><input id="acEnrolled" type="date" name="enrolled_date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required></div>
+                    <div class="ac-field"><label for="acExam">Exam passed date</label><input id="acExam" type="date" name="exams_passed_date" max="<?= date('Y-m-d') ?>"></div>
+                    <div class="ac-field"><label for="acPay">Payment missed</label><select id="acPay" name="payment_missed">
+                        <option value="0">No</option>
+                        <option value="1">Yes</option>
+                    </select></div>
+                    <div class="ac-field"><label for="acFailed">Failed exam</label><select id="acFailed" name="failed_exam">
+                        <option value="0">No</option>
+                        <option value="1">Yes</option>
+                    </select></div>
+                    <div class="ac-field ac-field--wide"><label for="acReason">Other reason</label><input id="acReason" type="text" name="guarantee_other_reason" maxlength="50" placeholder="Optional, up to 50 characters"></div>
+                    <div class="ac-field ac-field--wide"><label>Time taken to complete the course</label><p class="ac-duration" data-ng-duration></p></div>
+                </div>
+            </section>
+
+            <section class="ac-section">
+                <h3 class="crm-modal__section-title">Social profiles</h3>
+                <div class="ac-grid ac-grid--3">
+                    <div class="ac-field"><label for="acLinkedin">LinkedIn</label><input id="acLinkedin" type="url" name="linkedin" placeholder="https://linkedin.com/in/…"></div>
+                    <div class="ac-field"><label for="acGithub">GitHub</label><input id="acGithub" type="url" name="github" placeholder="https://github.com/…"></div>
+                    <div class="ac-field"><label for="acPortfolio">Portfolio</label><input id="acPortfolio" type="url" name="portfolio" placeholder="https://…"></div>
+                </div>
+            </section>
+
+            <!-- Used instead of the Enrolled Date field while it is hidden (Guarantee = Yes) -->
+            <input type="hidden" name="enrolled_date" value="<?= date('Y-m-d') ?>" data-ng-hidden-enrolled>
+            <input type="hidden" name="rr_received" value="0">
+            <input type="hidden" name="placed_transitioned" value="0">
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="crm-btn crm-btn--primary" id="acSubmit">Save contact</button>
+        </div>
+    </form>
 </div>
 <?php endif; ?>
 
+<?php if ($current_role === 'boss'): ?>
+<!-- Selected contacts: a bar at the bottom of the screen, and the delete confirmation -->
+<div class="sel-bar" id="selBar" hidden role="region" aria-label="Selected contacts">
+    <span class="sel-bar__count" id="selCount" aria-live="polite">0 selected</span>
+    <button type="button" class="sel-bar__btn" id="selClear">Clear</button>
+    <button type="button" class="sel-bar__btn sel-bar__btn--danger" id="selDelete">Delete</button>
+</div>
+
+<div id="deleteContactsModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="dcTitle" style="--crm-modal-width:460px;" data-csrf="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+    <div class="crm-modal__dialog">
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="dcTitle">Delete contact</h2>
+                <p class="crm-modal__subtitle">This can't be undone.</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <p class="crm-modal__error" id="dcError" role="alert" hidden></p>
+            <p class="dc-text" id="dcText"></p>
+            <ul class="dc-names" id="dcNames"></ul>
+            <p class="dc-note">Their notes, uploaded files, calls, emails, workflow steps, ATS reports and alerts are deleted too. Tasks about them are kept, without the link.</p>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="button" class="crm-btn crm-btn--danger" id="dcConfirm">Delete</button>
+        </div>
+    </div>
+</div>
+<script src="<?= crm_asset_url('js/contact-select.js') ?>"></script>
+<?php endif; ?>
 <script src="../assets/js/no-guarantee.js?v=<?= filemtime(__DIR__ . '/../assets/js/no-guarantee.js') ?>"></script>
 <?php if ($active_tab === 'github'): ?><script src="<?= crm_asset_url('js/github.js') ?>"></script><?php endif; ?>
 <script>
@@ -1253,13 +1362,13 @@ function toggleGuaranteeFilters() {
 document.addEventListener('DOMContentLoaded', function () {
     const modal = document.getElementById('contactModal');
     const openBtn = document.getElementById('openModalBtn');
-    const closeBtn = document.getElementById('closeModalBtn');
-    if (openBtn) openBtn.onclick = () => modal.style.display = 'flex';
+    if (openBtn && modal) openBtn.onclick = () => CrmModal.open(modal);
     // contacts.php?new=1 (from the dashboard's "New contact" button) opens the form straight away
     if (openBtn && modal && new URLSearchParams(location.search).get('new') === '1') {
-        modal.style.display = 'flex';
+        CrmModal.open(modal);
     }
-    if (closeBtn) closeBtn.onclick = () => modal.style.display = 'none';
+    const addForm = document.getElementById('addContactForm');
+    if (addForm) addForm.addEventListener('submit', (e) => { e.preventDefault(); submitContact(); });
 
     const startInput = document.getElementById('start_date');
     const endInput = document.getElementById('end_date');
@@ -1281,26 +1390,42 @@ function toggleProfileMenu() {
 
 
 function submitContact() {
-    const formData = new FormData(document.getElementById('addContactForm'));
+    const form = document.getElementById('addContactForm');
+    const errorEl = document.getElementById('acError');
+    const btn = document.getElementById('acSubmit');
+    const showError = (msg) => { errorEl.textContent = msg; errorEl.hidden = false; errorEl.scrollIntoView({ block: 'nearest' }); };
+    errorEl.hidden = true;
+    // Check the visible required fields (hidden no-guarantee fields are skipped).
+    const missing = Array.from(form.querySelectorAll('[required]')).filter((f) => f.offsetParent !== null && !f.value.trim());
+    form.querySelectorAll('.is-invalid').forEach((f) => f.classList.remove('is-invalid'));
+    if (missing.length) {
+        missing.forEach((f) => f.classList.add('is-invalid'));
+        missing[0].focus();
+        return showError('Please fill in the required fields.');
+    }
+    const bad = Array.from(form.querySelectorAll('input')).find((f) => f.offsetParent !== null && !f.checkValidity());
+    if (bad) { bad.classList.add('is-invalid'); bad.focus(); return showError(bad.validationMessage); }
+
+    btn.disabled = true; btn.textContent = 'Saving…';
     fetch('../actions/save_contact.php', {
         method: 'POST', credentials: 'include',
-        headers: { 'X-CSRF-Token': csrfToken }, body: formData,
+        headers: { 'X-CSRF-Token': csrfToken }, body: new FormData(form),
     })
     .then(async r => {
         const text = await r.text();
         try { return JSON.parse(text); }
-        catch { throw new Error('Bad server response'); }
+        catch { throw new Error('Unexpected reply from the server'); }
     })
     .then(data => {
-        if (data.success) {
-            alert('Contact added successfully!');
-            document.getElementById('contactModal').style.display = 'none';
-            location.reload();
-        } else alert('Error: ' + data.message);
+        if (!data.success) throw new Error(data.message || 'Could not save the contact');
+        // Reload without ?new=1 so the form doesn't open again.
+        const next = new URL(location.href);
+        next.searchParams.delete('new');
+        location.replace(next.toString());
     })
     .catch(err => {
-        console.error(err);
-        alert('An error occurred while saving the contact.');
+        btn.disabled = false; btn.textContent = 'Save contact';
+        showError(err.message + '.');
     });
 }
 
@@ -1331,8 +1456,6 @@ function updateRefund(selectEl) {
 window.onclick = function (event) {
     if (!event.target.closest('.profile-menu-container'))
         document.getElementById('profileDropdown')?.classList.remove('show');
-    const modal = document.getElementById('contactModal');
-    if (modal && event.target === modal) modal.style.display = 'none';
 };
 </script>
 
