@@ -115,6 +115,10 @@ try {
     if (!crm_table_exists($conn, 'tasks')) {
         tasks_fail(503, TASKS_NOT_SET_UP, ['not_set_up' => true]);
     }
+    if (!crm_tasks_ready($conn)) {
+        error_log('process_tasks.php: tasks table is missing columns: ' . implode(', ', crm_tasks_missing_columns($conn)));
+        tasks_fail(503, TASKS_OLD_TABLE, ['not_set_up' => true]);
+    }
 
     // 4. Role from the database, never from the browser
     $role = tasks_user_role($conn, $username);

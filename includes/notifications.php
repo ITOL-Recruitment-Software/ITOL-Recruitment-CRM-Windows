@@ -874,7 +874,7 @@ if (!function_exists('notify_types')) {
             }
 
             // Tasks due today and overdue (own list)
-            if (crm_table_exists($conn, 'tasks')) {
+            if (function_exists('crm_tasks_ready') ? crm_tasks_ready($conn) : crm_table_exists($conn, 'tasks')) {
                 $rows = notify_query(
                     $conn,
                     "SELECT id, title, due_date, contact_id FROM tasks

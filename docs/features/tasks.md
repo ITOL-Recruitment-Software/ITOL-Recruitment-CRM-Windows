@@ -4,6 +4,8 @@
 
 **Deploying:** needs `database/migrations/2026_12_24_tasks.sql` (creates `tasks`; safe to repeat). Until it runs, the Tasks page says it isn't set up yet and the dashboard and Calendar show no tasks.
 
+If the database **already had an older `tasks` table** (columns like `task_title`, `task_description`), that migration skips it and the Tasks page used to fail with "Something went wrong on our side" and an empty *Assigned to* list. The page now says "The tasks table needs updating" (bosses also see the missing columns). Fix: run `database/migrations/2026_12_27_tasks_repair.sql` once. It renames the old table to `tasks_legacy_<date>` (nothing is deleted) and creates the new one. The check is `crm_tasks_ready()` in `includes/departments.php`, used by the Tasks page, `actions/process_tasks.php`, the dashboard, the Calendar and notifications. If tasks still fail to load, bosses see the database error under "Tasks couldn't be loaded".
+
 ## What users see
 
 - Open tasks grouped by when they are due: **Overdue**, **Today**, **This week**, **Later**, **No due date**. Done tasks are on their own view, grouped by when they were completed.

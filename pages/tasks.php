@@ -101,17 +101,30 @@ $homeLink    = 'Boss_dashboard.php';
 
 // Tasks
 $ready     = tasks_ready($conn);
+// An older tasks table with a different layout blocks the feature; say so clearly.
+$oldTable  = !$ready && crm_table_exists($conn, 'tasks');
+$missingCols = $oldTable ? crm_tasks_missing_columns($conn) : [];
+if ($oldTable) {
+    error_log('tasks.php: tasks table is missing columns: ' . implode(', ', $missingCols));
+}
 $today     = tasks_today();
 $initial   = ['tasks' => [], 'summary' => [], 'counts' => [], 'today' => $today];
 $users     = [];
 $prefill   = ['open' => false, 'contact' => null, 'notice' => '', 'due' => null];
 $loadError = false;
+$loadErrorDetail = '';
 if ($ready) {
     try {
-        $initial = tasks_list($conn, $username, $isBoss, tasks_filters([], $isBoss), $today);
+        // The assignee list is loaded on its own so a problem with the task
+        // list never leaves the "Assigned to" drop-down empty (and vice versa).
         if ($isBoss) {
-            $users = tasks_assignable_users($conn);
+            try {
+                $users = tasks_assignable_users($conn);
+            } catch (Throwable $ex) {
+                error_log('tasks.php (users): ' . $ex->getMessage());
+            }
         }
+        $initial = tasks_list($conn, $username, $isBoss, tasks_filters([], $isBoss), $today);
         $prefillId = tasks_id($_GET['contact_id'] ?? null);
         if ($prefillId > 0) {
             $prefill['open'] = true;
@@ -130,6 +143,7 @@ if ($ready) {
     } catch (Throwable $ex) {
         error_log('tasks.php: ' . $ex->getMessage());
         $loadError = true;
+        $loadErrorDetail = mb_substr($ex->getMessage(), 0, 300);
     }
 }
 $summary = $initial['summary'] + ['overdue' => 0, 'today' => 0, 'week' => 0, 'done_week' => 0];
@@ -214,17 +228,30 @@ $pageConfig = [
         <section class="tk-card tk-setup" role="status">
             <span class="tk-setup__icon"><i class="bi bi-list-check" aria-hidden="true"></i></span>
             <div>
+                <?php if ($oldTable): ?>
+                <h2 class="tk-setup__title">The tasks table needs updating</h2>
+                <p>The database has an older <code>tasks</code> table with a different layout, so the new Tasks page can't use it.
+                   An admin needs to run <code>database/migrations/2026_12_27_tasks_repair.sql</code> once.
+                   It keeps the old table as a dated backup (<code>tasks_legacy_…</code>) and creates the new one.</p>
+                <?php if ($isBoss && $missingCols): ?>
+                <p class="tk-setup__detail">Missing columns: <code><?= htmlspecialchars(implode(', ', $missingCols), ENT_QUOTES, 'UTF-8') ?></code></p>
+                <?php endif; ?>
+                <?php else: ?>
                 <h2 class="tk-setup__title">Tasks aren't set up yet</h2>
                 <p>An admin needs to run the database update once:
                    <code>database/migrations/2026_12_24_tasks.sql</code>.
                    After that, everyone gets their own to-do list here, and bosses can give tasks to the team.</p>
+                <?php endif; ?>
             </div>
         </section>
     <?php else: ?>
         <?php if ($loadError): ?>
             <div class="tk-notice tk-notice--error" role="alert">
                 <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                <div><strong>Tasks couldn't be loaded.</strong> Refresh the page to try again.</div>
+                <div><strong>Tasks couldn't be loaded.</strong> Refresh the page to try again.
+                    <?php if ($isBoss && $loadErrorDetail !== ''): ?>
+                        <br><small>Details for an admin: <code><?= htmlspecialchars($loadErrorDetail, ENT_QUOTES, 'UTF-8') ?></code></small>
+                    <?php endif; ?></div>
             </div>
         <?php endif; ?>
 

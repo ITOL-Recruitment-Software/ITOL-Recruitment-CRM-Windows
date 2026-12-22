@@ -347,7 +347,7 @@ if (!function_exists('cal_event_types')) {
         }
 
         // Tasks
-        if (function_exists('crm_table_exists') && crm_table_exists($conn, 'tasks')) {
+        if (function_exists('crm_tasks_ready') && crm_tasks_ready($conn)) {
             $taskUserSql = $user === null ? '' : ' AND t.assigned_to = ?';
             foreach (cal_fetch($conn,
                 "SELECT t.id, t.title, t.due_date AS d, t.priority, t.status, t.assigned_to,

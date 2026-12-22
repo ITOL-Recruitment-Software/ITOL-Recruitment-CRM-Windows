@@ -44,6 +44,7 @@ Most pages allow 100 page loads a minute per user (`rate_limit_`). Wait a minute
 | Message on | Migration to run |
 |---|---|
 | Tasks page (and no tasks on the dashboard or Calendar) | `2026_12_24_tasks.sql` |
+| Tasks page: "The tasks table needs updating" | `2026_12_27_tasks_repair.sql` (an older `tasks` table was in the way) |
 | Notifications page / the bell | `2026_12_25_notifications.sql` |
 | Support page | `2026_12_22_departments_support_audit.sql` |
 | ATS: "Saving is not set up yet" | `2026_12_17_create_ats_reports.sql` |

@@ -30,6 +30,9 @@ if (!function_exists('tasks_priorities')) {
     /** Message shown when the migration has not been run on this database. */
     define('TASKS_NOT_SET_UP', "Tasks aren't set up yet — ask an admin to run the database update.");
 
+    /** Message shown when an older tasks table with a different layout is in the way. */
+    define('TASKS_OLD_TABLE', "The tasks table in the database is an older version — ask an admin to run database/migrations/2026_12_27_tasks_repair.sql.");
+
     /** priority key => label, lowest first */
     function tasks_priorities(): array
     {
@@ -451,7 +454,7 @@ if (!function_exists('tasks_priorities')) {
 
     function tasks_ready(mysqli $conn): bool
     {
-        return function_exists('crm_table_exists') && crm_table_exists($conn, 'tasks');
+        return function_exists('crm_tasks_ready') && crm_tasks_ready($conn);
     }
 
     function tasks_today(): string
