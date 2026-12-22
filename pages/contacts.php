@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/app_settings.php';
+require_once __DIR__ . '/../includes/github.php';
 
 // 1. Session Timeout
 $timeout = 7200;
@@ -275,6 +276,61 @@ $ng_stmt->execute();
 $ng_result = $ng_stmt->get_result();
 $ng_total  = $ng_result->num_rows;
 
+// 7c. GitHub students (Data Analysis, Coding, AI Engineering) — same staff scope as the tabs above
+$gh_course = (is_string($_GET['gh_course'] ?? null) && isset(github_course_labels()[$_GET['gh_course']])) ? $_GET['gh_course'] : '';
+$gh_link   = in_array($_GET['gh_link'] ?? '', ['yes', 'no'], true) ? $_GET['gh_link'] : '';
+$gh_where  = " WHERE course IN (" . implode(',', array_fill(0, count(github_course_db_values()), '?')) . ")";
+$gh_params = github_course_db_values();
+$gh_types  = str_repeat('s', count($gh_params));
+if ($current_role === 'staff') {
+    $gh_where   .= " AND assigned_user = ?";
+    $gh_params[] = $username;
+    $gh_types   .= "s";
+} elseif ($current_role === 'boss' && $filter_user !== '') {
+    $gh_where   .= " AND assigned_user = ?";
+    $gh_params[] = $filter_user;
+    $gh_types   .= "s";
+}
+if ($search !== '') {
+    $gh_where   .= " AND (profile_id LIKE ? OR name LIKE ? OR surname LIKE ? OR CONCAT(name, ' ', surname) LIKE ? OR email LIKE ? OR github LIKE ?)";
+    $gh_params   = array_merge($gh_params, array_fill(0, 6, "%$search%"));
+    $gh_types   .= "ssssss";
+}
+// Per-course counts (tab badge and the course switch), before the course / link filters
+$gh_counts = array_fill_keys(array_keys(github_course_labels()), 0);
+$ghc_stmt = $conn->prepare("SELECT course, COUNT(*) AS n FROM contacts" . $gh_where . " GROUP BY course");
+$ghc_stmt->bind_param($gh_types, ...$gh_params);
+$ghc_stmt->execute();
+foreach ($ghc_stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $ghc) {
+    $code = github_course_code($ghc['course']);
+    if ($code !== null) $gh_counts[$code] += (int) $ghc['n'];
+}
+$ghc_stmt->close();
+$gh_total_all = array_sum($gh_counts);
+
+$gh_students = [];
+if ($active_tab === 'github') {
+    $gh_sql_where = $gh_where;
+    $gh_list_params = $gh_params;
+    $gh_list_types  = $gh_types;
+    if ($gh_course !== '') {
+        $variants = array_values(array_filter(github_course_db_values(), fn($v) => github_course_code($v) === $gh_course));
+        $gh_sql_where   .= " AND course IN (" . implode(',', array_fill(0, count($variants), '?')) . ")";
+        $gh_list_params  = array_merge($gh_list_params, $variants);
+        $gh_list_types  .= str_repeat('s', count($variants));
+    }
+    if ($gh_link === 'yes') {
+        $gh_sql_where .= " AND github IS NOT NULL AND TRIM(github) <> ''";
+    } elseif ($gh_link === 'no') {
+        $gh_sql_where .= " AND (github IS NULL OR TRIM(github) = '')";
+    }
+    $ghl_stmt = $conn->prepare("SELECT id, name, surname, course, assigned_user, github FROM contacts" . $gh_sql_where . " ORDER BY name ASC, surname ASC");
+    $ghl_stmt->bind_param($gh_list_types, ...$gh_list_params);
+    $ghl_stmt->execute();
+    $gh_students = $ghl_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $ghl_stmt->close();
+}
+
 // 8. Users dropdown
 $users_result = $conn->query(
     "SELECT username FROM users WHERE LOWER(role) NOT IN ('developer','boss') ORDER BY username ASC"
@@ -329,6 +385,7 @@ function getGuaranteeStatus($row) {
     <title>Contacts | ABS Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/contact.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/contact.css'); ?>">
+    <?php if ($active_tab === 'github'): ?><link rel="stylesheet" href="<?= crm_asset_url('css/github.css') ?>"><?php endif; ?>
     <style>
         .course-ba{background-color:#FFEBEE!important}.course-cipd{background-color:#FCE4EC!important}
         .course-coding{background-color:#F3E5F5!important}.course-css{background-color:#EDE7F6!important}
@@ -428,8 +485,8 @@ function getGuaranteeStatus($row) {
             <div class="profile-menu-container">
                 <img src="<?php echo htmlspecialchars($profile_pic); ?>" alt="Profile" class="nav-profile-pic" onclick="toggleProfileMenu()">
                 <div id="profileDropdown" class="profile-dropdown">
-                    <a href="javascript:void(0)" onclick="openProfilePopup()"><i class="bi bi-person"></i> My Profile</a>
-                    <a href="logout.php"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                    <a href="javascript:void(0)" onclick="openProfilePopup()">My Profile</a>
+                    <a href="logout.php">Logout</a>
                 </div>
             </div>
         </div>
@@ -453,6 +510,10 @@ function getGuaranteeStatus($row) {
                 <a href="<?= filterUrl(['tab' => 'no_guarantee'], []) ?>" class="contacts-tab <?= $active_tab === 'no_guarantee' ? 'active' : '' ?>">
                     <i class="bi bi-shield-x"></i> No-Guarantee Students
                     <?php if ($ng_total > 0): ?><span class="tab-count"><?= $ng_total ?></span><?php endif; ?>
+                </a>
+                <a href="<?= filterUrl(['tab' => 'github'], []) ?>" class="contacts-tab <?= $active_tab === 'github' ? 'active' : '' ?>">
+                    <i class="bi bi-github"></i> GitHub Students
+                    <?php if ($gh_total_all > 0): ?><span class="tab-count"><?= $gh_total_all ?></span><?php endif; ?>
                 </a>
             </div>
             <?php if ($current_role === 'boss'): ?>
@@ -478,10 +539,10 @@ function getGuaranteeStatus($row) {
                             <option value="<?= htmlspecialchars($c, ENT_QUOTES) ?>" <?= ($course_filter === $c) ? 'selected' : '' ?>><?= htmlspecialchars($c) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <button type="submit" class="cta-button search-btn"><i class="bi bi-search"></i> Search</button>
+                    <button type="submit" class="cta-button search-btn">Search</button>
                     <?php if (in_array($current_role, ['boss', 'staff'], true)): ?>
                     <button type="button" class="filter-toggle-btn" onclick="toggleFilters()">
-                        <i class="bi bi-sliders"></i> Filters
+                        Filters
                         <?php if ($activeFilters > 0): ?><span class="filter-badge"><?= $activeFilters ?></span><?php endif; ?>
                     </button>
                     <?php endif; ?>
@@ -501,7 +562,7 @@ function getGuaranteeStatus($row) {
                 <div class="filter-panel <?= $activeFilters > 0 ? 'open' : '' ?>" id="filterPanel">
                     <div class="filter-panel-header">
                         <span><i class="bi bi-funnel"></i> Advanced Filters</span>
-                        <a href="contacts.php?tab=contacts" class="clear-filters-link"><i class="bi bi-x-circle"></i> Clear all</a>
+                        <a href="contacts.php?tab=contacts" class="clear-filters-link">Clear all</a>
                     </div>
                     <div class="filter-grid">
                         <?php if ($current_role === 'boss'): ?>
@@ -554,7 +615,7 @@ function getGuaranteeStatus($row) {
                         </div>
                     </div>
                     <div class="filter-actions">
-                        <button type="submit" class="cta-button apply-btn"><i class="bi bi-check2"></i> Apply Filters</button>
+                        <button type="submit" class="cta-button apply-btn">Apply Filters</button>
                     </div>
                 </div>
 
@@ -633,6 +694,87 @@ function getGuaranteeStatus($row) {
                 </table>
             </div>
 
+            <?php elseif ($active_tab === 'github'): ?>
+            <!-- ===================== GITHUB STUDENTS ===================== -->
+            <div class="gh-scope">
+            <form method="GET" action="contacts.php" id="githubFilterForm">
+                <input type="hidden" name="tab" value="github">
+                <?php if ($gh_course !== ''): ?><input type="hidden" name="gh_course" value="<?= htmlspecialchars($gh_course) ?>"><?php endif; ?>
+                <div class="filter-top-row">
+                    <div class="search-group">
+                        <i class="bi bi-search search-icon"></i>
+                        <input type="text" name="search" class="glass-input search-input" aria-label="Search students"
+                               placeholder="Search by name, email or GitHub…"
+                               value="<?= htmlspecialchars($search) ?>">
+                    </div>
+                    <select name="gh_link" class="glass-input course-select" aria-label="GitHub link" onchange="this.form.submit()">
+                        <option value="">Any GitHub link</option>
+                        <option value="yes" <?= $gh_link === 'yes' ? 'selected' : '' ?>>Has GitHub</option>
+                        <option value="no" <?= $gh_link === 'no' ? 'selected' : '' ?>>No GitHub link</option>
+                    </select>
+                    <?php if ($current_role === 'boss'): ?>
+                    <select name="assigned_user" class="glass-input course-select" aria-label="Advisor" onchange="this.form.submit()">
+                        <option value="">All advisors</option>
+                        <?php $users_result->data_seek(0); while ($u = $users_result->fetch_assoc()): ?>
+                        <option value="<?= htmlspecialchars($u['username']) ?>" <?= ($filter_user === $u['username']) ? 'selected' : '' ?>><?= htmlspecialchars($u['username']) ?></option>
+                        <?php endwhile; ?>
+                    </select>
+                    <?php endif; ?>
+                    <button type="submit" class="cta-button search-btn">Search</button>
+                    <div class="result-count"><?= count($gh_students) ?> student<?= count($gh_students) !== 1 ? 's' : '' ?></div>
+                </div>
+            </form>
+
+            <div class="gh-filters">
+                <nav class="gh-segment" aria-label="Course">
+                    <a href="<?= htmlspecialchars(filterUrl(['tab' => 'github'], ['gh_course'])) ?>" aria-current="<?= $gh_course === '' ? 'true' : 'false' ?>">All <span class="gh-segment__n"><?= $gh_total_all ?></span></a>
+                    <?php foreach (github_course_labels() as $code => $label): ?>
+                    <a href="<?= htmlspecialchars(filterUrl(['tab' => 'github', 'gh_course' => $code])) ?>" aria-current="<?= $gh_course === $code ? 'true' : 'false' ?>"><?= htmlspecialchars($label) ?> <span class="gh-segment__n"><?= $gh_counts[$code] ?></span></a>
+                    <?php endforeach; ?>
+                </nav>
+                <?php if ($search !== '' || $gh_link !== '' || $filter_user !== '' || $gh_course !== ''): ?>
+                <a href="contacts.php?tab=github" class="clear-filters-link">Clear filters</a>
+                <?php endif; ?>
+            </div>
+
+            <?php if (!$gh_students): ?>
+                <p class="gh-empty-list">No Data Analysis, Coding or AI Engineering students match these filters.</p>
+            <?php else: ?>
+            <div class="gh-cards" data-gh-cards>
+                <?php foreach ($gh_students as $st):
+                    $stId     = (int) $st['id'];
+                    $stName   = trim(($st['name'] ?? '') . ' ' . ($st['surname'] ?? ''));
+                    $stLink   = trim((string) ($st['github'] ?? ''));
+                    $stUser   = github_username_from_url($stLink);
+                    $stCode   = github_course_code($st['course']);
+                    $stClass  = ['Data' => 'data', 'Coding' => 'coding', 'AI_Engineer' => 'ai'][$stCode] ?? 'data';
+                    $stInit   = strtoupper(mb_substr((string) ($st['name'] ?? ''), 0, 1) . mb_substr((string) ($st['surname'] ?? ''), 0, 1)) ?: '?';
+                ?>
+                <article class="gh-card<?= $stUser !== null ? ' is-loading' : '' ?>" data-gh-card data-contact-id="<?= $stId ?>"<?= $stUser !== null ? ' data-gh-user="' . htmlspecialchars($stUser) . '"' : '' ?>>
+                    <div class="gh-card__head">
+                        <span class="gh-avatar" data-gh-avatar aria-hidden="true"><?= htmlspecialchars($stInit) ?></span>
+                        <div class="gh-card__who">
+                            <a class="gh-card__name" href="contact_preview.php?id=<?= $stId ?>"><?= htmlspecialchars($stName !== '' ? $stName : 'Contact #' . $stId) ?></a>
+                            <div class="gh-card__meta">
+                                <span class="gh-course gh-course--<?= $stClass ?>"><?= htmlspecialchars(github_course_label($st['course'])) ?></span>
+                                <span><?= htmlspecialchars((string) ($st['assigned_user'] ?? '')) ?></span>
+                            </div>
+                        </div>
+                    </div>
+                    <?php if ($stUser !== null): ?>
+                        <a class="gh-card__user" href="https://github.com/<?= htmlspecialchars(rawurlencode($stUser)) ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i> <?= htmlspecialchars($stUser) ?><span class="gh-sr"> on GitHub (opens in a new tab)</span></a>
+                        <div class="gh-card__body" data-gh-body aria-live="polite"></div>
+                    <?php elseif ($stLink === ''): ?>
+                        <div class="gh-card__empty"><strong>No GitHub link</strong><a href="contact_preview.php?id=<?= $stId ?>&amp;add=github">Add one</a></div>
+                    <?php else: ?>
+                        <div class="gh-card__empty"><strong>GitHub link isn’t a profile address</strong><a href="contact_preview.php?id=<?= $stId ?>&amp;add=github">Fix the link</a></div>
+                    <?php endif; ?>
+                </article>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+            </div>
+
             <?php elseif ($active_tab !== 'no_guarantee'): ?>
             <!-- ===================== GUARANTEE STUDENTS ===================== -->
             <form method="GET" action="contacts.php" id="guaranteeFilterForm">
@@ -653,11 +795,11 @@ function getGuaranteeStatus($row) {
                         <?php endforeach; ?>
                     </select>
 
-                    <button type="submit" class="cta-button search-btn"><i class="bi bi-search"></i> Search</button>
+                    <button type="submit" class="cta-button search-btn">Search</button>
 
                     <?php if (in_array($current_role, ['boss', 'staff'], true)): ?>
                     <button type="button" class="filter-toggle-btn" onclick="toggleGuaranteeFilters()">
-                        <i class="bi bi-sliders"></i> Filters
+                        Filters
                         <?php if ($activeFilters > 0): ?><span class="filter-badge"><?= $activeFilters ?></span><?php endif; ?>
                     </button>
                     <?php endif; ?>
@@ -679,7 +821,7 @@ function getGuaranteeStatus($row) {
                 <div class="filter-panel <?= $activeFilters > 0 ? 'open' : '' ?>" id="guaranteeFilterPanel">
                     <div class="filter-panel-header">
                         <span><i class="bi bi-funnel"></i> Advanced Filters</span>
-                        <a href="contacts.php?tab=guarantee" class="clear-filters-link"><i class="bi bi-x-circle"></i> Clear all</a>
+                        <a href="contacts.php?tab=guarantee" class="clear-filters-link">Clear all</a>
                     </div>
                     <div class="filter-grid">
                         <?php if ($current_role === 'boss'): ?>
@@ -734,7 +876,7 @@ function getGuaranteeStatus($row) {
                         </div>
                     </div>
                     <div class="filter-actions">
-                        <button type="submit" class="cta-button apply-btn"><i class="bi bi-check2"></i> Apply Filters</button>
+                        <button type="submit" class="cta-button apply-btn">Apply Filters</button>
                     </div>
                 </div>
 
@@ -834,10 +976,10 @@ function getGuaranteeStatus($row) {
                         <?php endforeach; ?>
                     </select>
 
-                    <button type="submit" class="cta-button search-btn"><i class="bi bi-search"></i> Search</button>
+                    <button type="submit" class="cta-button search-btn">Search</button>
 
                     <button type="button" class="filter-toggle-btn" onclick="document.getElementById('noGuaranteeFilterPanel')?.classList.toggle('open')">
-                        <i class="bi bi-sliders"></i> Filters
+                        Filters
                         <?php if ($activeFilters > 0): ?><span class="filter-badge"><?= $activeFilters ?></span><?php endif; ?>
                     </button>
 
@@ -858,7 +1000,7 @@ function getGuaranteeStatus($row) {
                 <div class="filter-panel <?= $activeFilters > 0 ? 'open' : '' ?>" id="noGuaranteeFilterPanel">
                     <div class="filter-panel-header">
                         <span><i class="bi bi-funnel"></i> Advanced Filters</span>
-                        <a href="contacts.php?tab=no_guarantee" class="clear-filters-link"><i class="bi bi-x-circle"></i> Clear all</a>
+                        <a href="contacts.php?tab=no_guarantee" class="clear-filters-link">Clear all</a>
                     </div>
                     <div class="filter-grid">
                         <?php if ($current_role === 'boss'): ?>
@@ -931,7 +1073,7 @@ function getGuaranteeStatus($row) {
                         </div>
                     </div>
                     <div class="filter-actions">
-                        <button type="submit" class="cta-button apply-btn"><i class="bi bi-check2"></i> Apply Filters</button>
+                        <button type="submit" class="cta-button apply-btn">Apply Filters</button>
                     </div>
                 </div>
 
@@ -1075,7 +1217,7 @@ function getGuaranteeStatus($row) {
                 </div>
                 <!-- No-guarantee details: shown only when Guarantee = No (issues #10, #12) -->
                 <div class="full-width ng-heading" data-ng>
-                    <h4><i class="bi bi-shield-x"></i> No-guarantee details</h4>
+                    <h4>No-guarantee details</h4>
                     <p>Recorded for students without a guarantee. The exam and reason fields can be filled in later from Edit Contact.</p>
                 </div>
                 <div data-ng><label>Enrolled Date</label><input type="date" name="enrolled_date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required></div>
@@ -1118,6 +1260,7 @@ function getGuaranteeStatus($row) {
 <?php endif; ?>
 
 <script src="../assets/js/no-guarantee.js?v=<?= filemtime(__DIR__ . '/../assets/js/no-guarantee.js') ?>"></script>
+<?php if ($active_tab === 'github'): ?><script src="<?= crm_asset_url('js/github.js') ?>"></script><?php endif; ?>
 <script>
 const csrfToken = <?= json_encode($csrfToken) ?>;
 const userProfileData = <?= json_encode($userData) ?>;
