@@ -34,6 +34,7 @@ $check(cal_parse_view('month') === 'month' && cal_parse_view('agenda') === 'agen
 $check(cal_parse_view('week') === null && cal_parse_view(null) === null && cal_parse_view(['month']) === null, 'bad views');
 $check(cal_parse_staff('advisor1') === 'advisor1' && cal_parse_staff(' jo.smith@x ') === 'jo.smith@x', 'valid staff');
 $check(cal_parse_staff("a' OR 1=1") === '' && cal_parse_staff(str_repeat('a', 51)) === '' && cal_parse_staff(['x']) === '' && cal_parse_staff(null) === '', 'bad staff');
+$check(cal_parse_staff('Darren van der velde') === 'Darren van der velde' && cal_parse_staff("a\nb") === '' && cal_parse_staff('<x>') === '', 'staff names with spaces accepted');
 
 // Month navigation and labels
 $check(cal_shift_month('2026-12', 1) === '2027-01' && cal_shift_month('2026-01', -1) === '2025-12', 'shift across years');
