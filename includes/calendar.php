@@ -70,7 +70,10 @@ if (!function_exists('cal_event_types')) {
             return '';
         }
         $value = trim($value);
-        return preg_match('/^[A-Za-z0-9._@-]{1,50}$/', $value) ? $value : '';
+        // Same rule as tasks_clean_username(): spaces inside a name are fine
+        // ("Darren van der velde"); the caller also checks it is a real user.
+        return (strlen($value) <= 50
+            && preg_match('/^[^\s<>"\'\\\\](?:[^\t\r\n\x00-\x1f<>"\'\\\\]*[^\s<>"\'\\\\])?$/u', $value)) ? $value : '';
     }
 
     /** "2026-12" moved by $delta months. */
