@@ -1,6 +1,6 @@
 {
   "name": "itol-recruitment-crm-desktop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Windows desktop application for the ITOL Recruitment CRM",
   "author": {
     "name": "Darren van der velde"
@@ -23,7 +23,7 @@
   "build": {
     "appId": "com.itolrecruitment.crm",
     "productName": "ITOL Recruitment CRM",
-    "copyright": "Copyright \u00a9 2026 Darren van der velde",
+    "copyright": "Copyright © 2026 Darren van der velde",
     "asar": true,
     "directories": {
       "output": "release"
