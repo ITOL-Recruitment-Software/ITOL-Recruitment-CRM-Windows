@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, shell, screen, session } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, Notification, dialog, ipcMain, shell, screen, session } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { DiagnosticLogger, sanitizeUrl } = require("./debug/logger.js");
@@ -7,6 +7,7 @@ const { createDebugController } = require("./debug/debug-window.js");
 const { APP_KEY_HEADER, PROTOCOL, loadAppKey, findProtocolLink, crmUrlFromProtocolLink } = require("./app-access.js");
 const { createUpdater } = require("./updater.js");
 const { sanitizeNotification, createRateLimiter } = require("./notify.js");
+const { THEMES, getTheme, isThemeId, loadThemeId, saveThemeId, publicTheme } = require("./themes.js");
 
 const DEFAULT_CRM_URL = "https://crm.itonlinelearning.com";
 const APP_TITLE = "ITOL Recruitment CRM";
@@ -49,6 +50,12 @@ const crmConfig = resolveCrmConfig();
 const CRM_URL = crmConfig.url;
 const crmOrigin = crmConfig.origin;
 const WINDOW_STATE_PATH = path.join(app.getPath("userData"), "window-state.json");
+const THEME_PATH = path.join(app.getPath("userData"), "window-theme.json");
+
+// The window has its own title bar (desktop/titlebar.html, in the window's own
+// web contents) with the CRM shown underneath it in a separate view (crmView).
+const TITLEBAR_HEIGHT = 36;
+let themeId = loadThemeId(THEME_PATH);
 
 // Diagnostics: recent events/console/network for the developer debug window,
 // plus a rotating log file in the user-data folder (logs/itol-crm.log).
@@ -57,6 +64,8 @@ let debugController = null;
 let updater = null;
 
 let mainWindow = null;
+let crmView = null; // the CRM pages; mainWindow.webContents is the title bar
+let titleBarReady = false;
 let splashWindow = null;
 let isQuitting = false;
 let loadErrorDialogOpen = false;
@@ -100,13 +109,20 @@ app.on("open-url", (event, link) => {
   }
 });
 
+/** The web contents showing the CRM, or null once the window is gone. */
+function crmContents() {
+  if (!mainWindow || mainWindow.isDestroyed() || !crmView) return null;
+  const wc = crmView.webContents;
+  return wc && !wc.isDestroyed() ? wc : null;
+}
+
 /** Open the CRM page named by an itol-crm:// link in the main window. */
 function openProtocolLink(link) {
   if (!link || !crmConfig.url || !mainWindow || mainWindow.isDestroyed()) return;
   const target = crmUrlFromProtocolLink(link, crmConfig.url);
   if (!target) return;
   logger.event("info", "navigation", `Opened from a browser link: ${sanitizeUrl(target)}`);
-  mainWindow.webContents.loadURL(target).catch(() => {});
+  crmContents()?.loadURL(target).catch(() => {});
 }
 
 function isCrmUrl(url) {
@@ -185,18 +201,32 @@ function saveWindowState() {
 
 function buildApplicationMenu() {
   const viewMenu = [
-    { role: "reload", accelerator: "CmdOrCtrl+R" },
-    { role: "forceReload", accelerator: "CmdOrCtrl+Shift+R" },
+    {
+      label: "Back",
+      accelerator: "Alt+Left",
+      click: () => { const h = crmContents()?.navigationHistory; if (h?.canGoBack()) h.goBack(); }
+    },
+    {
+      label: "Forward",
+      accelerator: "Alt+Right",
+      click: () => { const h = crmContents()?.navigationHistory; if (h?.canGoForward()) h.goForward(); }
+    },
     { type: "separator" },
-    { role: "resetZoom" },
-    { role: "zoomIn", accelerator: "CmdOrCtrl+=" },
-    { role: "zoomOut" },
+    { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => reloadCrm() },
+    { label: "Force reload", accelerator: "CmdOrCtrl+Shift+R", click: () => crmContents()?.reloadIgnoringCache() },
+    { type: "separator" },
+    // Zoom acts on the CRM page, not the title bar.
+    { label: "Actual size", accelerator: "CmdOrCtrl+0", click: () => crmContents()?.setZoomLevel(0) },
+    { label: "Zoom in", accelerator: "CmdOrCtrl+=", click: () => { const wc = crmContents(); if (wc) wc.setZoomLevel(Math.min(wc.getZoomLevel() + 0.5, 4)); } },
+    { label: "Zoom out", accelerator: "CmdOrCtrl+-", click: () => { const wc = crmContents(); if (wc) wc.setZoomLevel(Math.max(wc.getZoomLevel() - 0.5, -3)); } },
+    { type: "separator" },
+    { label: "Theme", submenu: themeMenuItems() },
     { type: "separator" },
     { role: "togglefullscreen", accelerator: "F11" }
   ];
 
   if (!app.isPackaged) {
-    viewMenu.push({ type: "separator" }, { role: "toggleDevTools", accelerator: "Ctrl+Shift+I" });
+    viewMenu.push({ type: "separator" }, { label: "Developer tools", accelerator: "Ctrl+Shift+I", click: () => crmContents()?.toggleDevTools() });
   }
 
   const template = [
@@ -258,6 +288,12 @@ function closeSplash() {
   splashWindow = null;
 }
 
+/** The splash screen in the colours of the chosen window theme. */
+function splashThemeCss(t) {
+  return `body{background:${t.window};color:${t.text}}p{color:${t.muted}}.foot{color:${t.muted}}`
+    + `.track{background:${t.border}}.track::after{background:linear-gradient(90deg,${t.accent},${t.accent2})}`;
+}
+
 function createSplashWindow() {
   splashWindow = new BrowserWindow({
     width: 460,
@@ -268,7 +304,7 @@ function createSplashWindow() {
     show: false,
     frame: false,
     transparent: false,
-    backgroundColor: "#101820",
+    backgroundColor: getTheme(themeId).window,
     title: APP_TITLE,
     icon: APP_ICON,
     alwaysOnTop: true,
@@ -283,6 +319,9 @@ function createSplashWindow() {
     splashWindow = null;
   });
   const splash = splashWindow;
+  splash.webContents.on("dom-ready", () => {
+    if (!splash.isDestroyed()) splash.webContents.insertCSS(splashThemeCss(getTheme(themeId))).catch(() => {});
+  });
   splash.loadFile(path.join(__dirname, "splash.html")).catch((error) => {
     // Expected when the CRM is ready before the splash finishes loading.
     if (!splash.isDestroyed()) console.error("Unable to load splash screen:", error);
@@ -291,11 +330,12 @@ function createSplashWindow() {
 }
 
 function reloadCrm() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const current = mainWindow.webContents.getURL();
+  const wc = crmContents();
+  if (!wc) return;
+  const current = wc.getURL();
   // After a failed load the page URL may be empty or a non-CRM address.
   if (isCrmUrl(current)) {
-    mainWindow.webContents.reload();
+    wc.reload();
   } else {
     loadCrm();
   }
@@ -320,7 +360,9 @@ async function loadCrmUntilDone() {
     try {
       const url = startUrl;
       startUrl = CRM_URL; // only the first load follows a browser link
-      await mainWindow.loadURL(url);
+      const wc = crmContents();
+      if (!wc) return false;
+      await wc.loadURL(url);
       return true;
     } catch (error) {
       if (error && error.errno === ERR_ABORTED) {
@@ -527,6 +569,7 @@ async function setupDebugWindow() {
     logger,
     pinGuard,
     getMainWindow: () => mainWindow,
+    getCrmContents: crmContents,
     crmUrl: CRM_URL,
     isCrmUrl,
     appIcon: APP_ICON,
@@ -539,32 +582,159 @@ function isDebugShortcut(input) {
   return input.type === "keyDown" && input.control && input.shift && input.alt && !input.meta && String(input.key).toLowerCase() === "d";
 }
 
+const CRM_WEB_PREFERENCES = Object.freeze({
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  webviewTag: false,
+  // window.itolDesktop: Windows notifications and update status for the CRM pages
+  preload: path.join(__dirname, "crm-preload.js")
+});
+
+/** Windows draws its own minimise / maximise / close buttons over our title bar in these colours. */
+function titleBarOverlayFor(theme) {
+  return { color: theme.bar, symbolColor: theme.text, height: TITLEBAR_HEIGHT };
+}
+
+/** Put the CRM under the title bar (or over the whole window in full screen). */
+function layoutViews() {
+  if (!mainWindow || mainWindow.isDestroyed() || !crmView) return;
+  const { width, height } = mainWindow.getContentBounds();
+  const top = mainWindow.isFullScreen() ? 0 : TITLEBAR_HEIGHT;
+  crmView.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) });
+}
+
+/** Send the title bar what it shows: theme, page title, loading, back/forward. */
+function sendTitleBarState(extra = {}) {
+  if (!titleBarReady || !mainWindow || mainWindow.isDestroyed()) return;
+  const wc = crmContents();
+  const history = wc?.navigationHistory;
+  mainWindow.webContents.send("itol-tb:state", {
+    theme: publicTheme(getTheme(themeId)),
+    title: wc ? (wc.getTitle() || "").replace(/\s+/g, " ").trim().slice(0, 140) : "",
+    loading: wc ? wc.isLoading() : false,
+    canGoBack: Boolean(history?.canGoBack()),
+    canGoForward: Boolean(history?.canGoForward()),
+    focused: mainWindow.isFocused(),
+    ...extra
+  });
+}
+
+/** Change the window theme everywhere and remember it. */
+function setTheme(id) {
+  if (!isThemeId(id)) return;
+  themeId = id;
+  saveThemeId(THEME_PATH, id);
+  const theme = getTheme(id);
+  logger.event("info", "app", `Window theme: ${theme.name}`);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setBackgroundColor(theme.window);
+    if (typeof mainWindow.setTitleBarOverlay === "function") {
+      try { mainWindow.setTitleBarOverlay(titleBarOverlayFor(theme)); } catch { /* not supported on this system */ }
+    }
+  }
+  buildApplicationMenu();
+  sendTitleBarState();
+}
+
+function themeMenuItems() {
+  return THEMES.map((t) => ({
+    label: t.name,
+    type: "radio",
+    checked: t.id === themeId,
+    click: () => setTheme(t.id)
+  }));
+}
+
+/** Messages from the title bar page only. */
+function isTitleBarSender(event) {
+  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return false;
+  const frameUrl = event.senderFrame?.url || event.sender.getURL();
+  return frameUrl.startsWith("file:") && frameUrl.endsWith("/titlebar.html");
+}
+
+function setupTitleBarBridge() {
+  ipcMain.handle("itol-tb:menu", (event, name, x, y) => {
+    if (!isTitleBarSender(event)) return;
+    const item = Menu.getApplicationMenu()?.items.find((i) => i.label === name);
+    if (!item?.submenu) return;
+    return new Promise((resolve) => item.submenu.popup({ window: mainWindow, x, y, callback: resolve }));
+  });
+  ipcMain.handle("itol-tb:theme-menu", (event, x, y) => {
+    if (!isTitleBarSender(event)) return;
+    return new Promise((resolve) => Menu.buildFromTemplate(themeMenuItems()).popup({ window: mainWindow, x, y, callback: resolve }));
+  });
+  ipcMain.on("itol-tb:nav", (event, action) => {
+    if (!isTitleBarSender(event)) return;
+    const history = crmContents()?.navigationHistory;
+    if (action === "back" && history?.canGoBack()) history.goBack();
+    else if (action === "forward" && history?.canGoForward()) history.goForward();
+    else if (action === "reload") reloadCrm();
+  });
+  ipcMain.on("itol-tb:maximize", (event) => {
+    if (!isTitleBarSender(event)) return;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize(); else mainWindow.maximize();
+  });
+  ipcMain.on("itol-tb:ready", (event) => {
+    if (!isTitleBarSender(event)) return;
+    titleBarReady = true;
+    sendTitleBarState();
+  });
+}
+
 async function createWindow() {
   const { isMaximized, ...savedBounds } = readWindowState();
+  const theme = getTheme(themeId);
+  titleBarReady = false;
   mainWindow = new BrowserWindow({
     ...savedBounds,
     minWidth: 1100,
     minHeight: 720,
     show: false,
-    backgroundColor: "#101820",
+    backgroundColor: theme.window,
     title: APP_TITLE,
     icon: APP_ICON,
-    autoHideMenuBar: false,
+    // Our own title bar (titlebar.html); Windows still draws the window buttons.
+    titleBarStyle: "hidden",
+    titleBarOverlay: titleBarOverlayFor(theme),
+    autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
       webviewTag: false,
-      // window.itolDesktop: Windows notifications and update status for the CRM pages
-      preload: path.join(__dirname, "crm-preload.js")
+      preload: path.join(__dirname, "titlebar-preload.js")
     }
+  });
+  // The menu lives in the title bar; its keyboard shortcuts still work.
+  mainWindow.setMenuBarVisibility(false);
+
+  crmView = new WebContentsView({ webPreferences: { ...CRM_WEB_PREFERENCES } });
+  crmView.setBackgroundColor("#ffffff");
+  mainWindow.contentView.addChildView(crmView);
+  layoutViews();
+  const crm = crmView.webContents;
+
+  for (const evt of ["resize", "maximize", "unmaximize", "enter-full-screen", "leave-full-screen", "restore"]) {
+    mainWindow.on(evt, layoutViews);
+  }
+  mainWindow.on("focus", () => { sendTitleBarState(); crmContents()?.focus(); });
+  mainWindow.on("blur", () => sendTitleBarState());
+  crm.on("page-title-updated", () => sendTitleBarState());
+  crm.on("did-start-loading", () => sendTitleBarState({ loading: true }));
+  crm.on("did-stop-loading", () => sendTitleBarState({ loading: false }));
+  crm.on("did-navigate", () => sendTitleBarState());
+  crm.on("did-navigate-in-page", () => sendTitleBarState());
+
+  mainWindow.loadFile(path.join(__dirname, "titlebar.html")).catch((error) => {
+    logger.event("error", "app", `Title bar failed to load: ${error?.message || error}`);
   });
 
   // Keep the application name in the title bar rather than each page title.
   mainWindow.on("page-title-updated", (event) => event.preventDefault());
 
   // Hidden shortcut for the developer debug window (PIN protected).
-  mainWindow.webContents.on("before-input-event", (event, input) => {
+  crm.on("before-input-event", (event, input) => {
     if (isDebugShortcut(input) && debugController) {
       event.preventDefault();
       debugController.open();
@@ -573,34 +743,40 @@ async function createWindow() {
 
   // Page loads, failures and hangs for the debug window and log file.
   const navStarted = new Map();
-  mainWindow.webContents.on("did-start-navigation", (event, legacyUrl, _inPlace, legacyMainFrame) => {
+  crm.on("did-start-navigation", (event, legacyUrl, _inPlace, legacyMainFrame) => {
     const isMainFrame = event.isMainFrame ?? legacyMainFrame;
     if (isMainFrame && !(event.isSameDocument)) navStarted.set("main", { url: event.url ?? legacyUrl, at: performance.now() });
   });
-  mainWindow.webContents.on("did-finish-load", () => {
+  crm.on("did-finish-load", () => {
     const nav = navStarted.get("main");
-    const url = mainWindow?.webContents.getURL() || "";
+    const url = crm.getURL() || "";
     logger.event("info", "page", `Loaded ${sanitizeUrl(url)}`, nav ? { ms: Math.round(performance.now() - nav.at) } : undefined);
   });
-  mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+  crm.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (errorCode === ERR_ABORTED) return;
     logger.event(isMainFrame ? "error" : "warning", "page", `${isMainFrame ? "Page" : "Frame"} failed to load: ${errorDescription} (${errorCode}) ${sanitizeUrl(validatedURL)}`);
   });
-  mainWindow.webContents.on("render-process-gone", (_event, details) => {
+  crm.on("render-process-gone", (_event, details) => {
     if (details.reason !== "clean-exit") logger.event("error", "page", `CRM page process ended: ${details.reason}`, { exitCode: details.exitCode });
   });
   mainWindow.on("unresponsive", () => logger.event("error", "page", "The CRM window stopped responding"));
   mainWindow.on("responsive", () => logger.event("info", "page", "The CRM window is responding again"));
 
-  mainWindow.once("ready-to-show", () => {
+  // Show the window once the first CRM page has drawn (the splash covers the wait).
+  const showMain = () => {
     closeSplash();
-    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isVisible()) return;
     if (isMaximized) mainWindow.maximize();
     mainWindow.show();
+    crmContents()?.focus();
+  };
+  crm.once("did-finish-load", showMain);
+  crm.once("did-fail-load", (_event, errorCode, _desc, _url, isMainFrame) => {
+    if (isMainFrame && errorCode !== ERR_ABORTED) showMain();
   });
 
   // Loss of connection after start-up: offer to retry instead of leaving a blank page.
-  mainWindow.webContents.on("did-fail-load", async (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+  crm.on("did-fail-load", async (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === ERR_ABORTED || loadErrorDialogOpen || crmLoadInProgress) return;
     if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return; // start-up is handled by loadCrm()
     loadErrorDialogOpen = true;
@@ -616,14 +792,14 @@ async function createWindow() {
         noLink: true
       });
       if (result.response === 0 && mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.loadURL(isCrmUrl(validatedURL) ? validatedURL : CRM_URL).catch(() => {});
+        crm.loadURL(isCrmUrl(validatedURL) ? validatedURL : CRM_URL).catch(() => {});
       }
     } finally {
       loadErrorDialogOpen = false;
     }
   });
 
-  mainWindow.webContents.on("render-process-gone", async (_event, details) => {
+  crm.on("render-process-gone", async (_event, details) => {
     if (details.reason === "clean-exit" || isQuitting) return;
     if (!mainWindow || mainWindow.isDestroyed()) return;
     const result = await showMessage({
@@ -647,6 +823,8 @@ async function createWindow() {
   mainWindow.on("close", saveWindowState);
   mainWindow.on("closed", () => {
     mainWindow = null;
+    crmView = null;
+    titleBarReady = false;
   });
 
   await loadCrm();
@@ -672,7 +850,7 @@ function setupUpdater() {
     currentVersion: app.getVersion(),
     enabled: Boolean(autoUpdater),
     onStatus: (status) => {
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("itol:update-status", status);
+      crmContents()?.send("itol:update-status", status);
     },
     beforeInstall: () => {
       isQuitting = true;
@@ -683,7 +861,8 @@ function setupUpdater() {
 
 /** True only for calls from the main window while it shows a CRM page. */
 function isTrustedSender(event) {
-  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return false;
+  const wc = crmContents();
+  if (!wc || event.sender !== wc) return false;
   const frameUrl = event.senderFrame?.url || event.sender.getURL();
   return isCrmUrl(frameUrl);
 }
@@ -702,7 +881,7 @@ function setupDesktopBridge() {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
       mainWindow.focus();
-      if (note.url) mainWindow.webContents.loadURL(note.url).catch(() => {});
+      if (note.url) crmContents()?.loadURL(note.url).catch(() => {});
     });
     toast.show();
     return true;
@@ -733,6 +912,7 @@ async function startApp() {
   await setupDebugWindow();
   setupUpdater();
   setupDesktopBridge();
+  setupTitleBarBridge();
   buildApplicationMenu();
   createSplashWindow();
   await createWindow();

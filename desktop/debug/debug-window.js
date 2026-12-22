@@ -25,7 +25,7 @@ function stamp() {
   return new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16);
 }
 
-function createDebugController({ logger, pinGuard, getMainWindow, crmUrl, isCrmUrl, appIcon, loadCrm }) {
+function createDebugController({ logger, pinGuard, getMainWindow, getCrmContents, crmUrl, isCrmUrl, appIcon, loadCrm }) {
   let win = null;
   let unlockedUntil = 0;
   let pending = [];
@@ -36,6 +36,8 @@ function createDebugController({ logger, pinGuard, getMainWindow, crmUrl, isCrmU
   const touch = () => { unlockedUntil = Date.now() + IDLE_LOCK_MS; };
   const ses = () => session.defaultSession;
   const crmContents = () => {
+    // The CRM is in its own view under the title bar (desktop/main.js).
+    if (typeof getCrmContents === "function") return getCrmContents();
     const mw = getMainWindow();
     return mw && !mw.isDestroyed() ? mw.webContents : null;
   };

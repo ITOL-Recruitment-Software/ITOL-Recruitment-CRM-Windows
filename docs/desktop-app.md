@@ -13,11 +13,45 @@ The app contains **no CRM code and no data**. The PHP CRM, the database and uplo
 - CRM links that open a new window stay in the app and share the sign-in. Uploaded files Chromium can show (PDF, images, text) open in an app window; others (Word, Excel, zip…) download (`VIEWABLE_EXTENSIONS` in `desktop/main.js`).
 - Links to other websites open in the default browser. Only `https:` and `mailto:` links are handed to Windows (`EXTERNAL_PROTOCOLS`); `file:`, `ms-*`, `search-ms:` and the like are blocked.
 - The CRM page may use clipboard writes, full screen and notifications (`ALLOWED_PERMISSIONS`). Camera, microphone, location and other device permissions are denied.
-- Keyboard: **F5** reloads the CRM (File menu), **Ctrl+R** / **Ctrl+Shift+R** reload / force-reload, **F11** full screen, **Ctrl+Shift+Alt+D** the developer debug window ([debug-window.md](debug-window.md)).
+- Keyboard: **F5** reloads the CRM (File menu), **Ctrl+R** / **Ctrl+Shift+R** reload / force-reload, **Alt+Left** / **Alt+Right** back / forward, **Ctrl+=** / **Ctrl+-** / **Ctrl+0** zoom the CRM page, **F11** full screen (hides the title bar), **Ctrl+Shift+Alt+D** the developer debug window ([debug-window.md](debug-window.md)).
 - **Help → Check for updates…** and **Help → About**.
 - Window size, position and maximised state are saved in `%APPDATA%\ITOL Recruitment CRM\window-state.json`.
 - Activity, JavaScript errors and failed requests are logged to `%APPDATA%\ITOL Recruitment CRM\logs\itol-crm.log` ([debug-window.md](debug-window.md#log-file)).
 - The installer registers the `itol-crm://` link scheme, so a browser page can hand a CRM page to the app (used by [desktop-only mode](desktop-only.md)).
+
+## Title bar and window themes
+
+The window has its own title bar instead of the plain Windows one. From left to right it shows:
+- the ITOL logo;
+- the **File / View / Window / Help** menus;
+- **back**, **forward** and **reload**;
+- the current CRM page name;
+- the **Theme** button.
+
+Windows still draws its own minimise / maximise / close buttons on the right, in the theme's colours. Double-clicking the empty part of the bar maximises or restores the window, and you can drag the bar to move the window. A thin line under the bar shows when a page is loading.
+
+### Window themes
+
+Pick one from the **Theme** button in the title bar, or **View → Theme**. The choice is saved on that computer in `%APPDATA%\ITOL Recruitment CRM\window-theme.json`. A theme colours the title bar, the window buttons, the window background and the splash screen. The CRM pages keep their own light/dark mode.
+
+| Theme | Look |
+|---|---|
+| **ITOL Teal** (default) | Deep navy with the ITOL teal accent |
+| **Midnight** | Near-black with a soft violet accent |
+| **Cloud** | Light and bright, for daytime work |
+| **Forest** | Calm deep green with a mint accent |
+| **Ember** | Warm charcoal with a sunset orange accent |
+
+**To add or change a theme**, edit `THEMES` in `desktop/themes.js`.
+- Colours used by Windows (`bar`, `text`, `window`) must be `#rrggbb`.
+- `tests/desktop/themes.test.js` checks the colours and that the title text is readable (contrast at least 4.5:1). Update the expected list there when you add a theme.
+
+### How it works
+
+- The window's own web contents is the title bar: `desktop/titlebar.html`, `titlebar.css` and `titlebar.js`. Its preload is `titlebar-preload.js`, which exposes `window.itolTitleBar`.
+- The CRM is shown underneath in a separate view (`crmView` in `desktop/main.js`). The CRM pages only get `window.itolDesktop`; they can't use the title bar's bridge, and the title bar's IPC only accepts calls from `titlebar.html`.
+- Title bar height: `TITLEBAR_HEIGHT` (36px) in `desktop/main.js`.
+- The menus in the title bar open the normal application menu, so keyboard shortcuts still work. Zoom and developer tools act on the CRM page.
 
 ## Automatic updates
 
@@ -68,7 +102,9 @@ The main process accepts these calls only from the main window while it shows a 
 | `desktop/updater.js` | Update check, download and prompt (electron-updater) |
 | `desktop/notify.js` | Notification checks |
 | `desktop/crm-preload.js` | `window.itolDesktop` |
-| `desktop/splash.html` | Splash screen |
+| `desktop/splash.html` | Splash screen (coloured by the window theme) |
+| `desktop/themes.js` | The five window themes; load and save the chosen one |
+| `desktop/titlebar.html`, `titlebar.css`, `titlebar.js`, `titlebar-preload.js` | The custom title bar and its locked-down bridge |
 | `desktop/assets/` | Icons and logo |
 | `desktop/debug/` | Developer debug window ([debug-window.md](debug-window.md)) |
 | `package.json` → `build` | electron-builder settings: app id, product name, files to package, `itol-crm` protocol, NSIS installer options, GitHub publish target |
