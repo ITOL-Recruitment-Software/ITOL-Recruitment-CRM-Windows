@@ -196,81 +196,101 @@ function contact_delete_many(mysqli $conn, array $ids, string $deletedBy = ''): 
         return ['deleted' => 0, 'names' => []];
     }
 
+    $moves = []; // [from, to] once the database change is saved
+    $conn->begin_transaction();
+    try {
+        $names = contact_delete_rows($conn, $contacts, $deletedBy, $moves);
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        throw $e;
+    }
+    contact_bin_move_files($moves);
+
+    return ['deleted' => count($names), 'names' => $names];
+}
+
+/**
+ * Save each contact (with its child rows, files and task links) to the bin and
+ * delete it. Runs inside the caller's transaction; the files to move are added
+ * to $moves, for contact_bin_move_files() once the transaction is committed.
+ * $extra is stored with each bin entry (e.g. ['merged_into' => 12]).
+ *
+ * @param array<int, array> $contacts full contacts rows
+ * @return string[] names
+ */
+function contact_delete_rows(mysqli $conn, array $contacts, string $deletedBy, array &$moves, array $extra = []): array
+{
+    contact_bin_ensure($conn);
     $childTables = array_values(array_filter(CONTACT_DELETE_CHILD_TABLES, static fn($t) => contact_delete_table_exists($conn, $t)));
     $dropTables  = array_values(array_filter(CONTACT_DELETE_DROP_TABLES, static fn($t) => contact_delete_table_exists($conn, $t)));
     $hasFiles    = contact_delete_table_exists($conn, 'files');
     $hasTasks    = contact_delete_table_exists($conn, 'tasks');
 
     $names = [];
-    $moves = []; // [from, to] once the database change is saved
-    $conn->begin_transaction();
-    try {
-        foreach ($contacts as $contact) {
-            $id = (int) $contact['id'];
-            $key = bin2hex(random_bytes(8));
-            $data = ['contact' => $contact, 'children' => [], 'files' => [], 'tasks' => []];
+    foreach ($contacts as $contact) {
+        $id = (int) $contact['id'];
+        $key = bin2hex(random_bytes(8));
+        $data = ['contact' => $contact, 'children' => [], 'files' => [], 'tasks' => []] + $extra;
 
-            foreach ($childTables as $table) {
-                $s = contact_delete_exec($conn, "SELECT * FROM `$table` WHERE contact_id = ?", [], 'i', [$id]);
-                $data['children'][$table] = $s->get_result()->fetch_all(MYSQLI_ASSOC);
-                $s->close();
-                contact_delete_exec($conn, "DELETE FROM `$table` WHERE contact_id = ?", [], 'i', [$id])->close();
-            }
-            if ($hasFiles) {
-                $s = contact_delete_exec($conn, 'SELECT * FROM files WHERE contact_id = ?', [], 'i', [$id]);
-                foreach ($s->get_result()->fetch_all(MYSQLI_ASSOC) as $n => $file) {
-                    $physical = crm_upload_physical_path((string) ($file['file_path'] ?? ''));
-                    $from = $physical !== null ? contact_bin_rel($physical) : null;
-                    $to = null;
-                    if ($from !== null) {
-                        $to = 'actions/uploads/.bin/' . $key . '/' . $n . '-' . basename($physical);
-                        $moves[] = [$physical, CRM_ROOT . '/' . $to];
-                    }
-                    $data['files'][] = ['row' => $file, 'from' => $from, 'to' => $to];
-                }
-                $s->close();
-                contact_delete_exec($conn, 'DELETE FROM files WHERE contact_id = ?', [], 'i', [$id])->close();
-            }
-            if ($hasTasks) {
-                $s = contact_delete_exec($conn, 'SELECT id FROM tasks WHERE contact_id = ?', [], 'i', [$id]);
-                $data['tasks'] = array_map('intval', array_column($s->get_result()->fetch_all(MYSQLI_NUM), 0));
-                $s->close();
-                contact_delete_exec($conn, 'UPDATE tasks SET contact_id = NULL WHERE contact_id = ?', [], 'i', [$id])->close();
-            }
-            foreach ($dropTables as $table) {
-                contact_delete_exec($conn, "DELETE FROM `$table` WHERE contact_id = ?", [], 'i', [$id])->close();
-            }
-
-            $json = json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE);
-            if ($json === false) {
-                throw new RuntimeException('could not save contact ' . $id . ' to the bin');
-            }
-            $name = trim(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? ''));
-            contact_delete_exec(
-                $conn,
-                'INSERT INTO contact_bin (contact_id, full_name, profile_id, course, assigned_user, deleted_by, files_key, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [],
-                'isssssss',
-                [$id, $name, (string) ($contact['profile_id'] ?? ''), (string) ($contact['course'] ?? ''),
-                 (string) ($contact['assigned_user'] ?? ''), $deletedBy, $key, $json]
-            )->close();
-            contact_delete_exec($conn, 'DELETE FROM contacts WHERE id = ?', [], 'i', [$id])->close();
-            $names[] = $name;
+        foreach ($childTables as $table) {
+            $s = contact_delete_exec($conn, "SELECT * FROM `$table` WHERE contact_id = ?", [], 'i', [$id]);
+            $data['children'][$table] = $s->get_result()->fetch_all(MYSQLI_ASSOC);
+            $s->close();
+            contact_delete_exec($conn, "DELETE FROM `$table` WHERE contact_id = ?", [], 'i', [$id])->close();
         }
-        $conn->commit();
-    } catch (Throwable $e) {
-        $conn->rollback();
-        throw $e;
-    }
+        if ($hasFiles) {
+            $s = contact_delete_exec($conn, 'SELECT * FROM files WHERE contact_id = ?', [], 'i', [$id]);
+            foreach ($s->get_result()->fetch_all(MYSQLI_ASSOC) as $n => $file) {
+                $physical = crm_upload_physical_path((string) ($file['file_path'] ?? ''));
+                $from = $physical !== null ? contact_bin_rel($physical) : null;
+                $to = null;
+                if ($from !== null) {
+                    $to = 'actions/uploads/.bin/' . $key . '/' . $n . '-' . basename($physical);
+                    $moves[] = [$physical, CRM_ROOT . '/' . $to];
+                }
+                $data['files'][] = ['row' => $file, 'from' => $from, 'to' => $to];
+            }
+            $s->close();
+            contact_delete_exec($conn, 'DELETE FROM files WHERE contact_id = ?', [], 'i', [$id])->close();
+        }
+        if ($hasTasks) {
+            $s = contact_delete_exec($conn, 'SELECT id FROM tasks WHERE contact_id = ?', [], 'i', [$id]);
+            $data['tasks'] = array_map('intval', array_column($s->get_result()->fetch_all(MYSQLI_NUM), 0));
+            $s->close();
+            contact_delete_exec($conn, 'UPDATE tasks SET contact_id = NULL WHERE contact_id = ?', [], 'i', [$id])->close();
+        }
+        foreach ($dropTables as $table) {
+            contact_delete_exec($conn, "DELETE FROM `$table` WHERE contact_id = ?", [], 'i', [$id])->close();
+        }
 
-    // Files move only once the database change has been saved.
+        $json = json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE);
+        if ($json === false) {
+            throw new RuntimeException('could not save contact ' . $id . ' to the bin');
+        }
+        $name = trim(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? ''));
+        contact_delete_exec(
+            $conn,
+            'INSERT INTO contact_bin (contact_id, full_name, profile_id, course, assigned_user, deleted_by, files_key, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [],
+            'isssssss',
+            [$id, $name, (string) ($contact['profile_id'] ?? ''), (string) ($contact['course'] ?? ''),
+             (string) ($contact['assigned_user'] ?? ''), $deletedBy, $key, $json]
+        )->close();
+        contact_delete_exec($conn, 'DELETE FROM contacts WHERE id = ?', [], 'i', [$id])->close();
+        $names[] = $name;
+    }
+    return $names;
+}
+
+/** Move deleted contacts' files into the bin, once the database change is saved. */
+function contact_bin_move_files(array $moves): void
+{
     foreach ($moves as [$from, $to]) {
         if (!is_dir(dirname($to)) && !@mkdir(dirname($to), 0750, true) || !@rename($from, $to)) {
             error_log('contact bin: could not move ' . $from . ' into the bin');
         }
     }
-
-    return ['deleted' => count($names), 'names' => $names];
 }
 
 /**
@@ -281,7 +301,9 @@ function contact_delete_many(mysqli $conn, array $ids, string $deletedBy = ''): 
 function contact_bin_list(mysqli $conn): array
 {
     contact_bin_ensure($conn);
+    // merged_into: set when the contact was merged into another (includes/contact_duplicates.php).
     $res = $conn->query('SELECT id, contact_id, full_name, profile_id, course, assigned_user, deleted_by, deleted_at,
+            CAST(JSON_UNQUOTE(JSON_EXTRACT(data, \'$.merged_into\')) AS UNSIGNED) AS merged_into,
             GREATEST(0, ' . CONTACT_BIN_DAYS . ' - DATEDIFF(NOW(), deleted_at)) AS days_left
         FROM contact_bin ORDER BY deleted_at DESC, id DESC');
     return $res ? $res->fetch_all(MYSQLI_ASSOC) : [];

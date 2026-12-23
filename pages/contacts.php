@@ -7,6 +7,7 @@ require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/github.php';
 require_once __DIR__ . '/../includes/contact_delete.php';
+require_once __DIR__ . '/../includes/contact_duplicates.php';
 require_once __DIR__ . '/../includes/custom_fields.php';
 
 // 1. Session Timeout
@@ -343,6 +344,19 @@ if ($current_role === 'boss') {
     }
 }
 
+// Duplicates (boss only): contacts with the same email, phone, profile ID or name.
+$dup_groups = [];
+$dup_fields = [];
+if ($current_role === 'boss') {
+    try {
+        $dup_groups = dup_groups($conn);
+        $dup_fields = dup_fields($conn);
+    } catch (Throwable $e) {
+        error_log('contacts: duplicates: ' . $e->getMessage());
+    }
+}
+$dup_likely = count(array_filter($dup_groups, static fn($g) => $g['strong']));
+
 $gh_students = [];
 if ($active_tab === 'github') {
     $gh_sql_where = $gh_where;
@@ -532,6 +546,8 @@ html[data-theme="dark"] .sel-bar { background: #1f2937; border: 1px solid rgba(2
 .bin-intro { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .bin-intro__title { margin: 0 0 4px; font-size: 1.1rem; font-weight: 800; }
 .bin-intro__text { margin: 0; font-size: .86rem; color: var(--crm-text-muted, #64748b); max-width: 70ch; }
+.bin-merged { display: block; font-size: .76rem; color: var(--crm-text-muted, #64748b); }
+.bin-merged a { color: var(--color-vibrant-teal, #00b2a9); font-weight: 600; }
 .bin-table tbody tr { cursor: default; }
 .bin-days { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: .74rem; font-weight: 700; background: #f1f5f9; color: #475569; }
 .bin-days--soon { background: #fee2e2; color: #991b1b; }
@@ -603,6 +619,10 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                     <?php if ($gh_total_all > 0): ?><span class="tab-count"><?= $gh_total_all ?></span><?php endif; ?>
                 </a>
                 <?php if ($current_role === 'boss'): ?>
+                <a href="contacts.php?tab=duplicates" class="contacts-tab <?= $active_tab === 'duplicates' ? 'active' : '' ?>">
+                    Duplicates
+                    <?php if ($dup_groups): ?><span class="tab-count<?= $dup_likely > 0 ? ' tab-count--warn' : '' ?>"><?= count($dup_groups) ?></span><?php endif; ?>
+                </a>
                 <a href="contacts.php?tab=bin" class="contacts-tab <?= $active_tab === 'bin' ? 'active' : '' ?>">
                     Recycle bin
                     <?php if ($bin_count > 0): ?><span class="tab-count"><?= $bin_count ?></span><?php endif; ?>
@@ -884,6 +904,60 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
             <?php endif; ?>
             </div>
 
+            <?php elseif ($active_tab === 'duplicates' && $current_role === 'boss'): ?>
+            <!-- ===================== DUPLICATES ===================== -->
+            <div class="bin-intro">
+                <div>
+                    <h2 class="bin-intro__title">Duplicates</h2>
+                    <p class="bin-intro__text">Contacts that look like the same student: the same email, phone number or profile ID, or the same name. Merging keeps one record and moves every note, file, task and ATS report from the others onto it. The others go to the recycle bin for <?= CONTACT_BIN_DAYS ?> days.</p>
+                </div>
+            </div>
+            <?php if (!$dup_groups): ?>
+                <div class="glass-card dup-empty">
+                    <strong>No duplicates found</strong>
+                    <p>Every contact has its own email, phone number, profile ID and name.</p>
+                </div>
+            <?php endif; ?>
+            <div class="dup-list" data-csrf="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+            <?php foreach ($dup_groups as $g):
+                $payload = json_encode(dup_merge_payload($g, $dup_fields), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
+            ?>
+                <section class="glass-card dup-group" data-dup-group="<?= htmlspecialchars((string) $payload, ENT_QUOTES, 'UTF-8') ?>">
+                    <div class="dup-group__head">
+                        <div class="dup-group__why">
+                            <span class="dup-pill <?= $g['strong'] ? 'dup-pill--likely' : 'dup-pill--possible' ?>"><?= $g['strong'] ? 'Likely duplicate' : 'Possible duplicate' ?></span>
+                            <?php foreach ($g['reasons'] as $type => $values): ?>
+                                <span class="dup-reason"><?= htmlspecialchars(DUP_REASONS[$type]) ?><?php if ($type !== 'name'): ?>: <strong><?= htmlspecialchars(implode(', ', array_slice($values, 0, 2))) ?></strong><?php endif; ?></span>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="dup-group__actions">
+                            <button type="button" class="edit-btn" data-dup-ignore>Not duplicates</button>
+                            <button type="button" class="edit-btn edit-btn--primary" data-dup-merge>Merge…</button>
+                        </div>
+                    </div>
+                    <div class="table-container dup-table-wrap">
+                        <table class="contacts-table dup-table">
+                            <thead><tr><th>Name</th><th>Profile ID</th><th>Email</th><th>Phone</th><th>Course</th><th>Assigned User</th><th>Added</th><th>Linked</th></tr></thead>
+                            <tbody>
+                            <?php foreach ($g['contacts'] as $cid => $c): ?>
+                                <tr>
+                                    <td><a class="dup-name" href="contact_preview.php?id=<?= (int) $cid ?>"><?= htmlspecialchars(trim(($c['name'] ?? '') . ' ' . ($c['surname'] ?? '')) ?: 'Contact #' . $cid) ?></a></td>
+                                    <td><?= htmlspecialchars((string) ($c['profile_id'] ?? '')) ?></td>
+                                    <td><?= htmlspecialchars((string) ($c['email'] ?? '')) ?></td>
+                                    <td><?= htmlspecialchars((string) ($c['phone'] ?? '')) ?></td>
+                                    <td><?= htmlspecialchars((string) ($c['course'] ?? '')) ?></td>
+                                    <td><?= htmlspecialchars((string) ($c['assigned_user'] ?? '')) ?></td>
+                                    <td class="dup-nowrap"><?= !empty($c['created_at']) ? htmlspecialchars(date('j M Y', strtotime((string) $c['created_at']))) : '' ?></td>
+                                    <td class="dup-muted"><?= htmlspecialchars(dup_linked_label($c['_linked'] ?? [])) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            <?php endforeach; ?>
+            </div>
+
             <?php elseif ($active_tab === 'bin' && $current_role === 'boss'): ?>
             <!-- ===================== RECYCLE BIN ===================== -->
             <div class="bin-intro">
@@ -909,7 +983,7 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                             <td><?= htmlspecialchars($b['profile_id']) ?></td>
                             <td><?= htmlspecialchars($b['course']) ?></td>
                             <td><?= htmlspecialchars($b['assigned_user']) ?></td>
-                            <td><?= htmlspecialchars($b['deleted_by'] !== '' ? $b['deleted_by'] : '—') ?></td>
+                            <td><?= htmlspecialchars($b['deleted_by'] !== '' ? $b['deleted_by'] : '—') ?><?php if (!empty($b['merged_into'])): ?><span class="bin-merged">Merged into <a href="contact_preview.php?id=<?= (int) $b['merged_into'] ?>">#<?= (int) $b['merged_into'] ?></a></span><?php endif; ?></td>
                             <td><?= htmlspecialchars(date('j M Y, H:i', strtotime((string) $b['deleted_at']))) ?></td>
                             <td><span class="bin-days<?= $daysLeft <= 3 ? ' bin-days--soon' : '' ?>"><?= $daysLeft <= 0 ? 'Today' : 'In ' . $daysLeft . ' day' . ($daysLeft === 1 ? '' : 's') ?></span></td>
                             <td class="row-actions"><button type="button" class="edit-btn" data-bin-restore="<?= (int) $b['id'] ?>">Restore</button><button type="button" class="edit-btn row-delete" data-bin-purge="<?= (int) $b['id'] ?>">Delete forever</button></td>
@@ -1453,6 +1527,31 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
     </div>
 </div>
 <script src="<?= crm_asset_url('js/contact-select.js') ?>"></script>
+<?php if ($active_tab === 'duplicates'): ?>
+<div id="dupModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="dupTitle" style="--crm-modal-width:860px;">
+    <div class="crm-modal__dialog">
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="dupTitle">Merge contacts</h2>
+                <p class="crm-modal__subtitle">Choose the record to keep, then the details to keep where the records differ.</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <p class="crm-modal__error" id="dupError" role="alert" hidden></p>
+            <div class="dup-compare-wrap"><table class="dup-compare" id="dupCompare"></table></div>
+            <p class="dup-same" id="dupSame"></p>
+            <div class="dup-summary" id="dupSummary"></div>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="button" class="crm-btn crm-btn--primary" id="dupConfirm">Merge</button>
+        </div>
+    </div>
+</div>
+<link rel="stylesheet" href="<?= crm_asset_url('css/contact-duplicates.css') ?>">
+<script src="<?= crm_asset_url('js/contact-duplicates.js') ?>"></script>
+<?php endif; ?>
 <?php if ($active_tab === 'bin'): ?>
 <div class="sel-bar" id="binBar" hidden role="region" aria-label="Selected in the recycle bin">
     <span class="sel-bar__count" id="binCount" aria-live="polite">0 selected</span>

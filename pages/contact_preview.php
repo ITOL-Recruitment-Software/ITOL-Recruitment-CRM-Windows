@@ -444,6 +444,9 @@ usort($timeline, function ($a, $b) {
             row-gap: 10px;
         }
         html[data-theme="dark"] .glass-card.contact-header-card { background: #111827 !important; }
+        .merge-notice { margin-bottom: 16px; padding: 12px 16px; border-radius: 14px; background: #e6f7f6; border: 1px solid rgba(0, 178, 169, .45); color: #0f172a; font-size: .9rem; }
+        html[data-theme="dark"] .merge-notice { background: #0f2b2c; color: #e2e8f0; }
+        .merge-notice a { color: var(--color-vibrant-teal, #00b2a9); font-weight: 700; }
         html[data-theme="dark"] .contact-header__controls { border-top-color: rgba(255, 255, 255, 0.08); }
         @media (max-width: 900px) {
             .contact-header__actions { justify-content: flex-start; width: 100%; }
@@ -500,6 +503,11 @@ usort($timeline, function ($a, $b) {
 <!-- MAIN -->
 <main class="dashboard-container">
     <div class="main-content">
+        <?php $mergedCount = (int) ($_GET['merged'] ?? 0); if ($mergedCount > 0): ?>
+        <div class="merge-notice" role="status">
+            Merged <?= $mergedCount ?> other record<?= $mergedCount === 1 ? '' : 's' ?> into this contact. Their notes, files and tasks are here now; the old record<?= $mergedCount === 1 ? ' is' : 's are' ?> in the <a href="contacts.php?tab=bin">recycle bin</a> for 30 days.
+        </div>
+        <?php endif; ?>
 
         <!-- Page header card: name + badges, actions, then notes and status switches -->
         <div class="glass-card contact-header-card">

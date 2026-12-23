@@ -89,7 +89,7 @@ After the transaction:
 
 `contacts.php?tab=bin`, shown as the **Recycle bin** tab with a count.
 
-- **What it shows:** each deleted contact with who deleted it, when, and how many days are left.
+- **What it shows:** each deleted contact with who deleted it, when, and how many days are left. Records removed by a merge say **Merged into #id**, with a link to the kept contact.
 - **Restore:** puts the contact back with the **same id**, so old links still work. Its records and files come back too, and its tasks are linked again. A contact is skipped (and stays in the bin) if its id is somehow in use again.
 - **Delete forever:** removes the entry and its files.
 - **Selecting:** tick several entries to restore or delete them together. Every action is confirmed in a popup and written to `audit_log`.
@@ -97,6 +97,27 @@ After the transaction:
 - **Table:** `contact_bin` is created automatically (`contact_bin_ensure()`); `database/migrations/2026_12_28_contact_bin.sql` is the same table for a manual run.
 
 Actions: `actions/contact_bin.php` (POST, CSRF token, role from the database, `op` = `restore` or `purge`). Script: `assets/js/contact-bin.js`.
+
+### Duplicates (bosses only)
+
+`contacts.php?tab=duplicates`, shown as the **Duplicates** tab with the number of groups (amber when any are likely duplicates). Code: `includes/contact_duplicates.php`.
+
+- **What counts as a match:**
+  - **Likely duplicate:** the same email (capitals and spaces ignored), phone number (spaces, brackets and dashes ignored; `+44` and `0044` read as `0`; the last 10 digits compared) or profile ID (capitals and spaces ignored).
+  - **Possible duplicate:** only the same first name and surname.
+  - **Not a match:** blanks, invalid emails, phone numbers under 7 digits or made of one repeated digit, and placeholder profile IDs (`n/a`, `-`, `0`, `none`, `tbc`, `unknown`). A value shared by more than 25 contacts (`DUP_MAX_BUCKET`) is treated as a placeholder too, e.g. an office email.
+- **Groups:** contacts linked by any match form one group, even through different details: A and B share an email, B and C share a phone, so A, B and C are one group. Likely groups come first, then the newest.
+- **Each group** shows why it matched, and each contact's profile ID, email, phone, course, assigned user, date added and how much is linked to it (notes, files, calls, emails, job links, tasks, ATS reports).
+- **Not duplicates:** hides the group for good. The pairs are saved in `contact_duplicate_ignores`. A new contact that matches still shows up, with the others.
+- **Merge…** opens a comparison:
+  - **Choosing the record to keep:** pick it at the top. The default is the one with the most linked to it, then the oldest. Its id stays, so links to it keep working.
+  - **Choosing the details:** only the details that differ are listed (differences in capitals alone don't count). By default the kept record's value is used, a blank is filled from another record, and a yes/no detail (Guaranteed, Opted out, notices and so on) is Yes if any record says Yes; Active follows the kept record. Changing the kept record updates these defaults, except for any detail picked by hand.
+  - **Merging:** in one transaction (`dup_merge()`), the kept record gets the chosen details, and every note, call, email, job link, file, task, ATS report and alert of the others moves to it. Workflow steps done on any record are marked done. Custom field values fill the kept record's blanks, using the newest value. The other records then go to the recycle bin marked as merged (`merged_into` in the bin data).
+  - **Afterwards:** the boss lands on the kept contact's page with a "Merged" notice. The merge is written to `audit_log` (`merge_contacts`), and so is "Not duplicates" (`ignore_duplicates`).
+- **Undoing a merge:** restoring a merged record from the recycle bin brings back its own details, but not its notes and files, which stay on the kept contact. It then shows up in Duplicates again.
+- **Limits:** 2 to 10 contacts per merge (`DUP_MAX_MERGE`).
+
+Actions: `actions/contact_duplicates.php` (POST, CSRF token, role from the database, `op` = `merge` or `ignore`). Script and styles: `assets/js/contact-duplicates.js`, `assets/css/contact-duplicates.css`.
 
 ## Who can use it
 
@@ -115,6 +136,7 @@ Actions: `actions/contact_bin.php` (POST, CSRF token, role from the database, `o
 | `actions/save_contact.php` | Creates a contact |
 | `actions/delete_contacts.php`, `includes/contact_delete.php` | Moves selected contacts and their records to the recycle bin; restore and purge |
 | `actions/contact_bin.php`, `assets/js/contact-bin.js` | Recycle bin: restore or delete forever |
+| `includes/contact_duplicates.php`, `actions/contact_duplicates.php`, `assets/js/contact-duplicates.js` | Duplicates tab: finding, merging, "Not duplicates" |
 | `assets/js/contact-select.js` | Row checkboxes, the selection bar and the delete popup |
 | `actions/update_refund.php` | Refund Given (bosses; role read from the database) |
 | `includes/no_guarantee.php` | No-guarantee list query (`ng_list_query()`), validation, duration |
