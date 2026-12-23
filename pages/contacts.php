@@ -7,6 +7,7 @@ require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/github.php';
 require_once __DIR__ . '/../includes/contact_delete.php';
+require_once __DIR__ . '/../includes/custom_fields.php';
 
 // 1. Session Timeout
 $timeout = 7200;
@@ -132,6 +133,18 @@ $ng_completed      = in_array($_GET['ng_completed'] ?? '', ['yes', 'no'], true) 
 $ng_payment_missed = in_array($_GET['ng_payment_missed'] ?? '', ['yes', 'no'], true) ? $_GET['ng_payment_missed'] : '';
 $ng_failed_exam    = in_array($_GET['ng_failed_exam'] ?? '', ['yes', 'no'], true) ? $_GET['ng_failed_exam'] : '';
 $active_tab      = (is_string($_GET['tab'] ?? null) ? $_GET['tab'] : 'contacts');
+// Custom field filter (All Contacts tab): one field and the value to match.
+$cf_fields = [];
+try {
+    $cf_fields = cf_fields($conn);
+} catch (Throwable $e) {
+    error_log('contacts: custom fields: ' . $e->getMessage());
+}
+$cf_filter_field = $cf_fields[(int) ($_GET['cf_field'] ?? 0)] ?? null;
+$cf_filter_value = $cf_filter_field ? cf_filter_value($cf_filter_field, is_string($_GET['cf_value'] ?? null) ? $_GET['cf_value'] : '') : '';
+if ($cf_filter_value === '') {
+    $cf_filter_field = null;
+}
 
 // 6. All Contacts Query
 $sql    = "SELECT * FROM contacts WHERE 1=1";
@@ -190,6 +203,12 @@ if ($date_to !== '') {
     $sql     .= " AND start_date <= ?";
     $params[] = $date_to;
     $types   .= "s";
+}
+[$cfSql, $cfTypes, $cfParams] = cf_filter_sql($cf_filter_field, $cf_filter_value, 'contacts.id');
+if ($cfSql !== '') {
+    $sql   .= " AND $cfSql";
+    $params = array_merge($params, $cfParams);
+    $types .= $cfTypes;
 }
 $sql .= " ORDER BY start_date DESC";
 $stmt = $conn->prepare($sql);
@@ -378,6 +397,7 @@ $activeFilters = 0;
 foreach (['assigned_user','status_filter','course_filter','placed_filter','package_filter','date_from','date_to','refund_filter','ng_completed','ng_payment_missed','ng_failed_exam'] as $f) {
     if (!empty($_GET[$f])) $activeFilters++;
 }
+if ($cf_filter_field && $active_tab === 'contacts') $activeFilters++;
 
 function getGuaranteeStatus($row) {
     $start  = $row['start_date'] ?? null;
@@ -428,7 +448,8 @@ function getGuaranteeStatus($row) {
         .clear-filters-link:hover{color:#e74c3c}
         .filter-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;padding:18px 20px}
         .filter-group label{display:block;font-size:.72rem;font-weight:700;color:#666;margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em}
-        .filter-group select,.filter-group input[type=date]{width:100%;padding:8px 12px;border-radius:10px;border:1px solid rgba(0,0,0,.12);background:#fff;font-family:inherit;font-size:.85rem;color:#333;cursor:pointer}
+        .filter-group[hidden]{display:none}
+        .filter-group select,.filter-group input[type=date],.filter-group input[type=text]{width:100%;padding:8px 12px;border-radius:10px;border:1px solid rgba(0,0,0,.12);background:#fff;font-family:inherit;font-size:.85rem;color:#333;cursor:pointer}
         .filter-actions{padding:0 20px 18px;display:flex;gap:10px;flex-wrap:wrap}
         .apply-btn{padding:9px 22px}
         .filter-toggle-btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:12px;border:1px solid rgba(0,0,0,.1);background:rgba(255,255,255,.8);font-family:inherit;font-size:.85rem;font-weight:600;color:#444;cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0}
@@ -621,7 +642,8 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                     <a href="ExportContacts.php?<?= http_build_query(array_filter([
                         'search' => $search, 'assigned_user' => $filter_user, 'status_filter' => $status_filter,
                         'course_filter' => $course_filter, 'placed_filter' => $placed_filter,
-                        'package_filter' => $package_filter, 'date_from' => $date_from, 'date_to' => $date_to
+                        'package_filter' => $package_filter, 'date_from' => $date_from, 'date_to' => $date_to,
+                        'cf_field' => $cf_filter_field['id'] ?? null, 'cf_value' => $cf_filter_field ? $cf_filter_value : null,
                     ])) ?>" class="export-btn">
                         Export
                     </a>
@@ -684,6 +706,21 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                             <label>Start Date To</label>
                             <input type="date" name="date_to" value="<?= htmlspecialchars($date_to) ?>">
                         </div>
+                        <?php if ($cf_fields): ?>
+                        <div class="filter-group">
+                            <label for="cfFilterField">Custom field</label>
+                            <select name="cf_field" id="cfFilterField">
+                                <option value="">Any</option>
+                                <?php foreach ($cf_fields as $f): ?>
+                                <option value="<?= (int) $f['id'] ?>" data-type="<?= htmlspecialchars($f['type']) ?>" data-options="<?= htmlspecialchars(json_encode($f['options'], JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>" <?= ($cf_filter_field['id'] ?? 0) === $f['id'] ? 'selected' : '' ?>><?= htmlspecialchars($f['label']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="filter-group" id="cfFilterValueGroup" data-value="<?= htmlspecialchars($cf_filter_value) ?>">
+                            <label for="cfFilterValue">Custom field value</label>
+                            <input type="text" name="cf_value" id="cfFilterValue" value="<?= htmlspecialchars($cf_filter_value) ?>" placeholder="Contains…">
+                        </div>
+                        <?php endif; ?>
                     </div>
                     <div class="filter-actions">
                         <button type="submit" class="cta-button apply-btn">Apply Filters</button>
@@ -692,6 +729,7 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
 
                 <?php
                 $chipMap = [
+                    'cf_field'      => ['label' => $cf_filter_field['label'] ?? '', 'value' => $cf_filter_field ? cf_display($cf_filter_field, $cf_filter_value) : '', 'remove' => ['cf_field', 'cf_value']],
                     'assigned_user' => ['label' => 'User', 'value' => $filter_user],
                     'status_filter' => ['label' => 'Status', 'value' => $status_filter],
                     'placed_filter' => ['label' => 'Placed', 'value' => $placed_filter],
@@ -704,7 +742,7 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                 if (!empty($hasChips)): ?>
                 <div class="chips-row">
                     <?php foreach ($hasChips as $key => $chip): ?>
-                        <a href="<?= filterUrl([], [$key]) ?>" class="active-chip" title="Remove filter">
+                        <a href="<?= filterUrl([], $chip['remove'] ?? [$key]) ?>" class="active-chip" title="Remove filter">
                             <?= htmlspecialchars($chip['label']) ?>: <strong><?= htmlspecialchars($chip['value']) ?></strong>
                             <span class="active-chip__x" aria-hidden="true">&times;</span>
                         </a>
@@ -1592,6 +1630,39 @@ window.onclick = function (event) {
   window.addEventListener('resize', function() {
     if (window.innerWidth > 1200) closeMenu();
   });
+})();
+</script>
+<script>
+// Custom field filter: the value box matches the chosen field's type.
+(function () {
+    var field = document.getElementById('cfFilterField');
+    var group = document.getElementById('cfFilterValueGroup');
+    if (!field || !group) return;
+    function build() {
+        var opt = field.options[field.selectedIndex];
+        var type = opt ? opt.getAttribute('data-type') : '';
+        var current = group.querySelector('[name="cf_value"]');
+        var value = current ? current.value : '';
+        var control;
+        if (type === 'select' || type === 'yesno') {
+            control = document.createElement('select');
+            var choices = type === 'yesno' ? [['1', 'Yes'], ['0', 'No']]
+                : JSON.parse(opt.getAttribute('data-options') || '[]').map(function (o) { return [o, o]; });
+            control.add(new Option('Any', ''));
+            choices.forEach(function (c) { control.add(new Option(c[1], c[0], false, c[0] === value)); });
+        } else {
+            control = document.createElement('input');
+            control.type = type === 'date' ? 'date' : 'text';
+            control.placeholder = type === 'date' ? '' : 'Contains…';
+            control.value = (type === 'date') === /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+        }
+        control.name = 'cf_value';
+        control.id = 'cfFilterValue';
+        if (current) current.replaceWith(control); else group.appendChild(control);
+        group.hidden = !field.value;
+    }
+    field.addEventListener('change', build);
+    build();
 })();
 </script>
 </body>

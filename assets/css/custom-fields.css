@@ -1,0 +1,47 @@
+/* "More details" card: custom fields (includes/custom_fields_ui.php) */
+.cf-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cf-card__manage { font-size: .8rem; font-weight: 600; color: var(--color-vibrant-teal, #00b2a9); text-decoration: none; }
+.cf-card__manage:hover { text-decoration: underline; }
+.cf-card__empty { margin: 0; font-size: .88rem; color: var(--crm-text-muted, #64748b); }
+.cf-card__empty a { color: var(--color-vibrant-teal, #00b2a9); font-weight: 600; }
+.cf-list { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
+.col-right .cf-list { grid-template-columns: 1fr; }
+@media (max-width: 700px) { .cf-list { grid-template-columns: 1fr; } }
+.cf-row { padding: 10px 12px; margin: 0 -12px; border-radius: 12px; transition: background .2s; min-width: 0; }
+.cf-row.is-saved { background: rgba(0, 178, 169, .12); }
+.cf-row dt { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--crm-text-muted, #64748b); margin-bottom: 4px; }
+.cf-row dd { margin: 0; }
+.cf-tag { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 10px; background: rgba(100, 116, 139, .14); font-size: .64rem; letter-spacing: .03em; vertical-align: 1px; }
+.cf-view { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.cf-value { font-size: .95rem; font-weight: 500; overflow-wrap: anywhere; white-space: pre-line; }
+.cf-value--empty { color: var(--crm-text-muted, #94a3b8); font-style: italic; font-weight: 400; }
+.cf-edit { margin-left: auto; flex: none; height: 28px; padding: 0 11px; border: 1px solid var(--crm-border, rgba(15, 23, 42, .12)); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; opacity: .75; }
+.cf-row:hover .cf-edit, .cf-edit:focus-visible { opacity: 1; border-color: var(--color-vibrant-teal, #00b2a9); color: var(--color-vibrant-teal, #00b2a9); }
+.cf-help { margin: 2px 0 0; font-size: .76rem; color: var(--crm-text-muted, #64748b); }
+.cf-changed { margin: 3px 0 0; font-size: .72rem; color: var(--crm-text-muted, #94a3b8); }
+.cf-changed:empty { display: none; }
+.cf-form { display: flex; gap: 6px; align-items: center; }
+.cf-input { flex: 1 1 auto; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1.5px solid #cbd5e1; border-radius: 9px; background: #fff !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a; color-scheme: light; font: inherit; font-size: .9rem; outline: none; }
+.cf-input:focus { border-color: var(--color-vibrant-teal, #00b2a9); box-shadow: 0 0 0 3px rgba(0, 178, 169, .18); }
+.cf-btn { flex: none; height: 36px; padding: 0 12px; border: 1px solid var(--crm-border, rgba(15, 23, 42, .12)); border-radius: 9px; background: transparent; color: inherit; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.cf-btn--save { background: var(--color-vibrant-teal, #00b2a9); border-color: transparent; color: #fff; }
+.cf-btn--save:hover { background: #009a92; }
+.cf-btn:disabled { opacity: .7; cursor: wait; }
+.cf-error { margin: 6px 0 0; font-size: .8rem; font-weight: 600; color: #dc2626; }
+html[data-theme="dark"] .cf-row.is-saved { background: rgba(45, 212, 191, .12); }
+html[data-theme="dark"] .cf-tag { background: rgba(148, 163, 184, .18); color: #cbd5e1; }
+html[data-theme="dark"] .cf-edit, html[data-theme="dark"] .cf-btn { border-color: rgba(255, 255, 255, .14); }
+html[data-theme="dark"] .cf-btn--save { border-color: transparent; }
+html[data-theme="dark"] .cf-error { color: #fca5a5; }
+.cf-view[hidden], .cf-error[hidden] { display: none; }
+/* Dark mode: keep the edit box white with black text (as in the New contact popup);
+   this beats the theme's dark inputs rule in theme.css. */
+html[data-theme="dark"] .cf-card .cf-form :is(input.cf-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select.cf-input) {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-text-fill-color: #0f172a;
+    border-color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .cf-card .cf-form :is(input.cf-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select.cf-input):focus {
+    border-color: var(--color-vibrant-teal, #00b2a9) !important;
+}

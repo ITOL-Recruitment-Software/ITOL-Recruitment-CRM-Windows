@@ -22,6 +22,10 @@ All changes are normal form posts with a CSRF token. Each one saves, shows a mes
 
 Management, Recruitment, Mentor or Developer (`crm_departments()` in `includes/departments.php`). Shown as coloured pills and avatars, with a count per department. Used by the Users filter and the Reports department filter.
 
+## Custom fields tab
+
+`settings.php?tab=fields`: add, edit, reorder and hide the extra fields shown on every student. See [custom-fields.md](custom-fields.md).
+
 ## System tab
 
 `settings.php?tab=system`

@@ -22,6 +22,7 @@ Columns below come from the migrations in `database/migrations/` and from the SQ
 | `tasks` | Tasks | `2026_12_24` | Tasks, dashboard, Calendar, notifications |
 | `notifications`, `notification_prefs` | Notifications and per-user switches | `2026_12_25` | The bell, Notifications page |
 | `contact_bin` | Deleted contacts (recycle bin, 30 days), with their records as JSON | Created by `includes/contact_delete.php`; same as `2026_12_28` | Contacts → Recycle bin |
+| `custom_fields`, `custom_field_values` | Custom fields set up in Settings, and each student's values | Created by `includes/custom_fields.php`; same as `2026_12_29` | Settings → Custom fields, student page, Edit contact, Contacts filter, export |
 
 Tables referenced by old, unused code and **not** created anywhere: `applications` (`actions/save_application.php`, `atsSystem/apply.php`), `crm_ai_chat` (`api/gemini-chat.php`), `user_activity_log` (`system/log_activity.php`).
 
@@ -135,6 +136,10 @@ Rows are created (all `incomplete`) the first time someone opens the student's p
 
 Types: see [features/notifications.md](features/notifications.md#types).
 
+### custom_fields, custom_field_values
+
+See [features/custom-fields.md](features/custom-fields.md#database).
+
 ## Migrations
 
 Run them in this order, on staging first, then live. Each is written to be safe to run more than once.
@@ -154,6 +159,8 @@ On cPanel you can also paste the file into phpMyAdmin's SQL tab with the CRM dat
 | 5 | `2026_12_24_tasks.sql` | Creates `tasks` | Yes | `DROP TABLE tasks;` |
 | 6 | `2026_12_25_notifications.sql` | Creates `notifications` and `notification_prefs` | Yes | `DROP TABLE notification_prefs; DROP TABLE notifications;` |
 | 7 | `2026_12_27_tasks_repair.sql` | Only for a database that already had an **older `tasks` table** (e.g. `task_title`, `task_description`), which migration 5 skips. Renames that table to `tasks_legacy_YYYYMMDDHHMMSS` (data kept) and creates the new `tasks`. | Yes. Changes nothing when `tasks` already has the new layout. | `DROP TABLE tasks; RENAME TABLE tasks_legacy_<date> TO tasks;` |
+| 8 | `2026_12_28_contact_bin.sql` | Creates `contact_bin` (the CRM also creates it itself) | Yes | `DROP TABLE contact_bin;` |
+| 9 | `2026_12_29_custom_fields.sql` | Creates `custom_fields` and `custom_field_values` (the CRM also creates them itself) | Yes | `DROP TABLE custom_field_values; DROP TABLE custom_fields;` |
 
 Writing a new migration: name it `YYYY_MM_DD_short_name.sql`, start with a comment saying what it does, how to run it and how to roll it back, and make it idempotent. For new columns copy the `information_schema` pattern from migration 2; for new tables use `CREATE TABLE IF NOT EXISTS`. Then make the code check for the column or table (`crm_column_exists()` / `crm_table_exists()` in `includes/departments.php`) so the CRM keeps working before the migration runs. Add the table to this page.
 

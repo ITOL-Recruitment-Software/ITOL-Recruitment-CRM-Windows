@@ -6,6 +6,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
+require_once __DIR__ . '/../includes/custom_fields_ui.php';
 
 // ── Auth ─────────────────────────────────────────────────
 if (!isset($_SESSION['username'])) { header("Location: Login.php"); exit(); }
@@ -209,6 +210,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
     <title>Edit Contact | ABS Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/contact.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/contact.css'); ?>">
+    <link rel="stylesheet" href="<?= crm_asset_url('css/custom-fields.css') ?>">
     <style>
     /* Same layout as the contact page: header card, then a main column and a side column. */
     .edit-shell { padding-bottom: 40px; }
@@ -510,6 +512,15 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
                 <p class="ng-note">Uses the Enrolled Date above. Changing Guarantee to Yes clears these details when you save.</p>
             </div>
     
+            <!-- ── More details (custom fields; each saves on its own) ── -->
+            <?php
+            try {
+                echo cf_render_card(cf_fields($conn), cf_values_for_contact($conn, (int) $id), $contact, (string) $current_role, (string) $username, $csrfToken, 'glass-card edit-card');
+            } catch (Throwable $e) {
+                error_log('editContact: custom fields: ' . $e->getMessage());
+            }
+            ?>
+
             <!-- ── Social Profiles ── -->
             <div class="glass-card edit-card">
                 <div class="section-title"><h3>Social Profiles</h3></div>
@@ -550,6 +561,7 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
 </div><!-- /content-wrapper -->
 </main>
 
+<script src="<?= crm_asset_url('js/custom-fields.js') ?>"></script>
 <script src="../assets/js/no-guarantee.js?v=<?= filemtime(__DIR__ . '/../assets/js/no-guarantee.js') ?>"></script>
 <script>
 const userProfileData = <?= json_encode($userData) ?>;
