@@ -35,6 +35,7 @@ require_once __DIR__ . '/../includes/required_fields.php';
 require_once __DIR__ . '/../includes/workflow_steps.php';
 require_once __DIR__ . '/../includes/message_templates.php';
 require_once __DIR__ . '/../includes/date_reminders.php';
+require_once __DIR__ . '/../includes/dashboard_cards.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -99,7 +100,7 @@ $departments  = crm_departments();
 $roles        = ['staff' => 'Staff', 'manager' => 'Manager', 'boss' => 'Boss'];
 
 $activeTab = $_GET['tab'] ?? 'users';
-if (!in_array($activeTab, ['users', 'fields', 'lists', 'workflow', 'system', 'security'], true)) {
+if (!in_array($activeTab, ['users', 'fields', 'lists', 'workflow', 'dashboard', 'system', 'security'], true)) {
     $activeTab = 'users';
 }
 
@@ -461,6 +462,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if (str_starts_with($action, 'dl_') || str_starts_with($action, 'dc_')) {
+        // Dashboard layout per role and custom cards (includes/dashboard_cards.php)
+        $redirectTab = 'dashboard';
+        $dlRole = (string) ($_POST['dash_role'] ?? 'boss');
+        $dlRole = isset(DASH_ROLES[$dlRole]) ? $dlRole : 'boss';
+        $redirectExtra = ['dash_role' => $dlRole];
+        $itemId = (int) ($_POST['item_id'] ?? 0);
+        try {
+            if ($action === 'dl_change') {
+                $key = (string) ($_POST['section'] ?? '');
+                $op = (string) ($_POST['op'] ?? '');
+                if (isset(DASH_SECTIONS[$key]) && in_array($op, ['toggle', 'up', 'down'], true)) {
+                    $layout = dash_layout_change(dash_layout($conn, $dlRole), $key, $op);
+                    dash_layout_save($conn, $dlRole, $layout, $username);
+                    if ($op === 'toggle') {
+                        $shown = in_array($key, array_column(array_filter($layout, static fn($x) => $x['show']), 'key'), true);
+                        settings_flash(($shown ? 'Showing ' : 'Hid ') . DASH_SECTIONS[$key]['label'] . ' on the ' . DASH_ROLES[$dlRole] . ' dashboard.', 'success');
+                    }
+                    settings_audit($conn, $hasAudit, $username, 'dashboard.layout', DASH_ROLES[$dlRole] . ': ' . DASH_SECTIONS[$key]['label'] . ' ' . $op);
+                }
+            } elseif ($action === 'dl_reset') {
+                dash_layout_reset($conn, $dlRole);
+                settings_flash('The ' . DASH_ROLES[$dlRole] . ' dashboard is back to the standard layout.', 'success');
+                settings_audit($conn, $hasAudit, $username, 'dashboard.reset', DASH_ROLES[$dlRole]);
+            } elseif ($action === 'dc_save') {
+                $existing = $itemId > 0 ? dash_card_get($conn, $itemId) : null;
+                [$clean, $error] = dash_card_clean($_POST, cf_fields($conn));
+                if ($itemId > 0 && !$existing) {
+                    settings_flash('That card no longer exists.', 'error');
+                } elseif ($clean === null) {
+                    settings_flash($error, 'error', ['modal' => 'dc', 'id' => $itemId, 'old' => [
+                        'title' => (string) ($_POST['title'] ?? ''), 'field_id' => (int) ($_POST['field_id'] ?? 0), 'rule' => (string) ($_POST['rule'] ?? ''),
+                        'value' => (string) ($_POST['value'] ?? ''), 'colour' => (string) ($_POST['colour'] ?? 'teal'),
+                        'include_inactive' => !empty($_POST['include_inactive']),
+                        'roles' => array_values(array_filter((array) ($_POST['roles'] ?? []), 'is_string')),
+                    ]]);
+                } else {
+                    dash_card_save($conn, $itemId, $clean, $username);
+                    settings_flash('Saved the card ' . $clean['title'] . '.' . (!$existing ? ' It shows on the dashboard now.' : ''), 'success');
+                    settings_audit($conn, $hasAudit, $username, $existing ? 'dashboard.card_update' : 'dashboard.card_add', 'Card: ' . $clean['title']);
+                }
+            } elseif ($action === 'dc_toggle' || $action === 'dc_move') {
+                $card = dash_card_get($conn, $itemId);
+                if (!$card) {
+                    settings_flash('That card no longer exists.', 'error');
+                } elseif ($action === 'dc_toggle') {
+                    dash_card_set_active($conn, $card['id'], !$card['active']);
+                    settings_flash(($card['active'] ? 'Hid ' : 'Showing ') . $card['title'] . '.', 'success');
+                    settings_audit($conn, $hasAudit, $username, $card['active'] ? 'dashboard.card_hide' : 'dashboard.card_show', 'Card: ' . $card['title']);
+                } else {
+                    dash_card_move($conn, $card['id'], ($_POST['direction'] ?? '') === 'up' ? -1 : 1);
+                }
+            }
+        } catch (LengthException $e) {
+            settings_flash($e->getMessage(), 'error');
+        } catch (Throwable $e) {
+            error_log('settings: dashboard: ' . $e->getMessage());
+            settings_flash('Could not save. Please try again.', 'error');
+        }
+    }
+
     if (str_starts_with($action, 'wf_') || str_starts_with($action, 'mt_')) {
         // Workflow steps (includes/workflow_steps.php) and message templates (includes/message_templates.php)
         $redirectTab = 'workflow';
@@ -587,7 +649,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    header('Location: ' . settings_url($redirectTab));
+    header('Location: ' . settings_url($redirectTab, $redirectExtra ?? []));
     exit;
 }
 
@@ -703,6 +765,26 @@ if ($activeTab === 'security' && $hasAudit) {
 }
 
 // Custom fields tab data
+// Dashboard tab
+$dlRole = (string) ($_GET['dash_role'] ?? 'boss');
+$dlRole = isset(DASH_ROLES[$dlRole]) ? $dlRole : 'boss';
+$dlLayout = [];
+$dlStored = false;
+$dcList = [];
+$dcFields = [];
+$dlError = '';
+if ($activeTab === 'dashboard') {
+    try {
+        $dlLayout = dash_layout($conn, $dlRole);
+        $dlStored = dash_layout_stored($conn, $dlRole);
+        $dcList = dash_cards($conn, true);
+        $dcFields = cf_fields($conn);
+    } catch (Throwable $e) {
+        error_log('settings: dashboard: ' . $e->getMessage());
+        $dlError = 'This needs a one-off database update: run database/migrations/2027_01_03_dashboard_cards.sql.';
+    }
+}
+
 // Workflow & messages tab
 $wfSteps = [];
 $wfDone = [];
@@ -860,6 +942,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             </a>
             <a href="settings.php?tab=workflow" class="set-tab <?= $activeTab === 'workflow' ? 'active' : '' ?>" <?= $activeTab === 'workflow' ? 'aria-current="page"' : '' ?>>
                 Workflow &amp; messages
+            </a>
+            <a href="settings.php?tab=dashboard" class="set-tab <?= $activeTab === 'dashboard' ? 'active' : '' ?>" <?= $activeTab === 'dashboard' ? 'aria-current="page"' : '' ?>>
+                Dashboard
             </a>
             <a href="settings.php?tab=system" class="set-tab <?= $activeTab === 'system' ? 'active' : '' ?>" <?= $activeTab === 'system' ? 'aria-current="page"' : '' ?>>
                 System
@@ -1390,6 +1475,198 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             </div>
         </form>
     </div>
+    <?php endif; ?>
+
+    <?php if ($activeTab === 'dashboard'): ?>
+    <!-- ════════════ DASHBOARD ════════════ -->
+    <?php if ($dlError): ?>
+        <section class="set-card"><p class="set-muted"><?= $h($dlError) ?></p></section>
+    <?php else: ?>
+    <div class="lt-grid dl-grid">
+        <section class="set-card lt-card" id="dash-layout">
+            <div class="set-toolbar">
+                <div>
+                    <h2>Dashboard layout</h2>
+                    <p class="set-muted">Which blocks each role sees on the Dashboard tab, and in what order. Bosses see the whole team's numbers; everyone else sees their own students.</p>
+                </div>
+            </div>
+            <nav class="dl-roles" aria-label="Role">
+                <?php foreach (DASH_ROLES as $rk => $rl): ?>
+                <a href="<?= $h(settings_url('dashboard', ['dash_role' => $rk])) ?>" class="dl-role<?= $rk === $dlRole ? ' is-active' : '' ?>"<?= $rk === $dlRole ? ' aria-current="true"' : '' ?>><?= $h($rl) ?></a>
+                <?php endforeach; ?>
+            </nav>
+            <p class="lt-note"><?= $dlStored ? 'The ' . $h(DASH_ROLES[$dlRole]) . ' dashboard has its own layout.' : 'The ' . $h(DASH_ROLES[$dlRole]) . ' dashboard uses the standard layout.' ?> The Overview, Pipeline, Activity and Team tabs don't change.</p>
+            <ul class="lt-list">
+                <?php $n = count($dlLayout); foreach ($dlLayout as $i => $sec): $info = DASH_SECTIONS[$sec['key']]; ?>
+                <li class="lt-item<?= $sec['show'] ? '' : ' is-inactive' ?>">
+                    <form method="POST" class="cf-move">
+                        <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                        <input type="hidden" name="action" value="dl_change">
+                        <input type="hidden" name="dash_role" value="<?= $h($dlRole) ?>">
+                        <input type="hidden" name="section" value="<?= $h($sec['key']) ?>">
+                        <button type="submit" name="op" value="up" class="cf-move__btn" aria-label="Move <?= $h($info['label']) ?> up"<?= $i === 0 ? ' disabled' : '' ?>>&#9650;</button>
+                        <button type="submit" name="op" value="down" class="cf-move__btn" aria-label="Move <?= $h($info['label']) ?> down"<?= $i === $n - 1 ? ' disabled' : '' ?>>&#9660;</button>
+                    </form>
+                    <span class="lt-item__name">
+                        <span class="mt-summary">
+                            <strong><?= $h($info['label']) ?></strong><?php if (!$sec['show']): ?> <span class="cf-hidden-tag">Hidden</span><?php endif; ?>
+                            <span class="cf-sub"><?= $h($info['hint']) ?></span>
+                        </span>
+                    </span>
+                    <span></span>
+                    <span class="cf-actions">
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                            <input type="hidden" name="action" value="dl_change">
+                            <input type="hidden" name="dash_role" value="<?= $h($dlRole) ?>">
+                            <input type="hidden" name="section" value="<?= $h($sec['key']) ?>">
+                            <button type="submit" name="op" value="toggle" class="set-btn"><?= $sec['show'] ? 'Hide' : 'Show' ?></button>
+                        </form>
+                    </span>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php if ($dlStored): ?>
+            <form method="POST" class="dl-reset" data-confirm="Put the <?= $h(DASH_ROLES[$dlRole]) ?> dashboard back to the standard layout?">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="dl_reset">
+                <input type="hidden" name="dash_role" value="<?= $h($dlRole) ?>">
+                <button type="submit" class="set-btn">Back to the standard layout</button>
+            </form>
+            <?php endif; ?>
+        </section>
+
+        <section class="set-card lt-card" id="dash-cards">
+            <div class="set-toolbar">
+                <div>
+                    <h2>Custom cards</h2>
+                    <p class="set-muted">Count students by a custom field, such as "Visa expiring this month" or "Visa status is Pending", with the first few names. They show in the Custom cards block.</p>
+                </div>
+                <?php if ($dcFields): ?><button type="button" class="set-btn set-btn--primary" data-dc-add>Add card</button><?php endif; ?>
+            </div>
+            <?php if (!$dcFields): ?>
+                <p class="set-muted lt-empty">Cards count students by a custom field. Add one first in <a href="settings.php?tab=fields">Custom fields</a>.</p>
+            <?php elseif (!$dcList): ?>
+                <p class="set-muted lt-empty">None yet. For example, a card for students whose visa expires this month.</p>
+            <?php else: ?>
+            <ul class="lt-list">
+                <?php $n = count($dcList); foreach ($dcList as $i => $c): $cf = $dcFields[$c['field_id']] ?? null;
+                    $payload = json_encode(['id' => $c['id'], 'title' => $c['title'], 'field_id' => $c['field_id'], 'rule' => $c['rule'], 'value' => $c['value'],
+                        'colour' => $c['colour'], 'include_inactive' => $c['include_inactive'], 'roles' => $c['roles']], $jsonFlags); ?>
+                <li class="lt-item<?= $c['active'] && $cf ? '' : ' is-inactive' ?>">
+                    <form method="POST" class="cf-move">
+                        <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                        <input type="hidden" name="action" value="dc_move">
+                        <input type="hidden" name="dash_role" value="<?= $h($dlRole) ?>">
+                        <input type="hidden" name="item_id" value="<?= (int) $c['id'] ?>">
+                        <button type="submit" name="direction" value="up" class="cf-move__btn" aria-label="Move <?= $h($c['title']) ?> up"<?= $i === 0 ? ' disabled' : '' ?>>&#9650;</button>
+                        <button type="submit" name="direction" value="down" class="cf-move__btn" aria-label="Move <?= $h($c['title']) ?> down"<?= $i === $n - 1 ? ' disabled' : '' ?>>&#9660;</button>
+                    </form>
+                    <span class="lt-item__name">
+                        <span class="lt-colour__dot crm-swatch--<?= $h($c['colour']) ?>" aria-hidden="true"></span>
+                        <span class="mt-summary">
+                            <strong><?= $h($c['title']) ?></strong><?php if (!$c['active']): ?> <span class="cf-hidden-tag">Hidden</span><?php endif; ?>
+                            <span class="cf-sub"><?= $cf ? $h(dash_card_summary($c, $cf)) : 'Its custom field is hidden or deleted, so it doesn\'t show.' ?></span>
+                            <span class="cf-sub"><?= $c['roles'] ? 'For: ' . $h(implode(', ', array_map(static fn($r) => DASH_ROLES[$r], $c['roles']))) : 'For every role' ?><?= $c['include_inactive'] ? ' · all students' : ' · active students' ?></span>
+                        </span>
+                    </span>
+                    <span></span>
+                    <span class="cf-actions">
+                        <?php if ($cf): ?><button type="button" class="set-btn" data-dc-edit="<?= $h($payload) ?>">Edit</button><?php endif; ?>
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                            <input type="hidden" name="action" value="dc_toggle">
+                            <input type="hidden" name="dash_role" value="<?= $h($dlRole) ?>">
+                            <input type="hidden" name="item_id" value="<?= (int) $c['id'] ?>">
+                            <button type="submit" class="set-btn"><?= $c['active'] ? 'Hide' : 'Show' ?></button>
+                        </form>
+                    </span>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endif; ?>
+        </section>
+    </div>
+
+    <?php if ($dcFields):
+        $dcFieldData = [];
+        foreach ($dcFields as $f) {
+            $choices = [];
+            if ($f['type'] === 'yesno') {
+                $choices = [['1', 'Yes'], ['0', 'No']];
+            } elseif (in_array($f['type'], CF_CHOICE_TYPES, true)) {
+                foreach ($f['options'] as $o) { $choices[] = [$o, $o]; }
+            }
+            $rules = [];
+            foreach (dash_rules_for($f['type']) as $rk => $rl) { $rules[] = [$rk, $rl]; }
+            $dcFieldData[(string) $f['id']] = ['rules' => $rules, 'choices' => $choices];
+        } ?>
+    <script type="application/json" id="dcFieldData"><?= json_encode($dcFieldData, $jsonFlags) ?></script>
+    <div id="dcModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="dcTitle" style="--crm-modal-width:560px;">
+        <form method="POST" class="crm-modal__dialog">
+            <div class="crm-modal__header">
+                <div>
+                    <h2 class="crm-modal__title" id="dcTitle">Add card</h2>
+                    <p class="crm-modal__subtitle">Counts students by a custom field.</p>
+                </div>
+                <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="crm-modal__body">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="dc_save">
+                <input type="hidden" name="dash_role" value="<?= $h($dlRole) ?>">
+                <input type="hidden" name="item_id" id="dc_id" value="0">
+                <p class="crm-modal__error" id="dcError" role="alert" hidden></p>
+                <div class="crm-field">
+                    <label for="dc_title">Title</label>
+                    <input type="text" id="dc_title" name="title" maxlength="60" required autocomplete="off" placeholder="e.g. Visa expiring this month">
+                </div>
+                <div class="dc-form-row">
+                    <div class="crm-field">
+                        <label for="dc_field">Custom field</label>
+                        <select id="dc_field" name="field_id">
+                            <?php foreach ($dcFields as $f): ?>
+                            <option value="<?= (int) $f['id'] ?>"><?= $h($f['label']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="crm-field">
+                        <label for="dc_rule">Count students whose value</label>
+                        <select id="dc_rule" name="rule"></select>
+                    </div>
+                </div>
+                <div class="crm-field" id="dc_value_wrap" style="display:none">
+                    <label for="dc_value">Answer</label>
+                    <select id="dc_value" name="value"></select>
+                </div>
+                <label class="cf-check">
+                    <input type="checkbox" id="dc_inactive" name="include_inactive" value="1">
+                    <span><strong>Include students who aren't active</strong><span>Such as placed students. Off: active students only.</span></span>
+                </label>
+                <fieldset class="lt-colours">
+                    <legend>Colour</legend>
+                    <?php foreach (CRM_LIST_COLOURS as $ck => $cl): ?>
+                    <label class="lt-colour"><input type="radio" name="colour" value="<?= $h($ck) ?>" data-dc-colour><span class="lt-colour__dot crm-swatch--<?= $h($ck) ?>" aria-hidden="true"></span><span class="lt-colour__name"><?= $h($cl) ?></span></label>
+                    <?php endforeach; ?>
+                </fieldset>
+                <fieldset class="cf-courses">
+                    <legend>Show to</legend>
+                    <p class="crm-field__hint">Leave all unticked for every role. Bosses count every student; everyone else counts their own.</p>
+                    <div class="cf-courses__grid">
+                        <?php foreach (DASH_ROLES as $rk => $rl): ?>
+                        <label class="cf-course"><input type="checkbox" name="roles[]" value="<?= $h($rk) ?>" data-dc-role><span><?= $h($rl) ?></span></label>
+                        <?php endforeach; ?>
+                    </div>
+                </fieldset>
+            </div>
+            <div class="crm-modal__footer">
+                <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+                <button type="submit" class="crm-btn crm-btn--primary" id="dcSubmit">Add card</button>
+            </div>
+        </form>
+    </div>
+    <?php endif; ?>
+    <?php endif; ?>
     <?php endif; ?>
 
     <?php if ($activeTab === 'workflow'): ?>
@@ -1986,6 +2263,57 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     });
   }
 
+  // Dashboard: custom card popup
+  var dcModal = document.getElementById('dcModal');
+  var dcData = {};
+  try { dcData = JSON.parse((document.getElementById('dcFieldData') || {}).textContent || '{}'); } catch (e) { dcData = {}; }
+  function dcFill(select, pairs, current) {
+    while (select.firstChild) select.removeChild(select.firstChild);
+    pairs.forEach(function (p) {
+      var o = document.createElement('option');
+      o.value = p[0];
+      o.textContent = p[1];
+      if (p[0] === current) o.selected = true;
+      select.appendChild(o);
+    });
+  }
+  function dcSync(rule, value) {
+    var info = dcData[document.getElementById('dc_field').value] || { rules: [], choices: [] };
+    var ruleSel = document.getElementById('dc_rule');
+    dcFill(ruleSel, info.rules, rule != null ? rule : ruleSel.value);
+    dcFill(document.getElementById('dc_value'), info.choices, value);
+    document.getElementById('dc_value_wrap').style.display = ruleSel.value === 'is' ? '' : 'none';
+  }
+  function dcOpen(f, error) {
+    if (!dcModal) return;
+    f = f || {};
+    document.getElementById('dc_id').value = f.id || 0;
+    document.getElementById('dc_title').value = f.title || '';
+    var fieldSel = document.getElementById('dc_field');
+    if (f.field_id) fieldSel.value = String(f.field_id);
+    dcSync(f.rule || null, f.value || '');
+    document.getElementById('dc_inactive').checked = !!f.include_inactive;
+    var colour = f.colour || 'teal';
+    dcModal.querySelectorAll('[data-dc-colour]').forEach(function (r) { r.checked = r.value === colour; });
+    var roles = f.roles || [];
+    dcModal.querySelectorAll('[data-dc-role]').forEach(function (b) { b.checked = roles.indexOf(b.value) !== -1; });
+    document.getElementById('dcTitle').textContent = f.id ? 'Edit ' + (f.title || 'card') : 'Add card';
+    document.getElementById('dcSubmit').textContent = f.id ? 'Save changes' : 'Add card';
+    var err = document.getElementById('dcError');
+    err.textContent = error || '';
+    err.hidden = !error;
+    CrmModal.open(dcModal);
+  }
+  if (dcModal) {
+    document.getElementById('dc_field').addEventListener('change', function () { dcSync(null, ''); });
+    document.getElementById('dc_rule').addEventListener('change', function () {
+      document.getElementById('dc_value_wrap').style.display = this.value === 'is' ? '' : 'none';
+    });
+  }
+  document.querySelectorAll('[data-dc-add]').forEach(function (b) { b.addEventListener('click', function () { dcOpen(null); }); });
+  document.querySelectorAll('[data-dc-edit]').forEach(function (b) {
+    b.addEventListener('click', function () { dcOpen(JSON.parse(b.getAttribute('data-dc-edit'))); });
+  });
   // Workflow steps: add / courses popup
   var wfModal = document.getElementById('wfModal');
   function wfOpen(f, error) {
@@ -2150,6 +2478,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         if (d) d.value = o.department || '';
         showError('createUserError', reopenMsg);
         CrmModal.open('createUserModal');
+      } else if (reopen.modal === 'dc') {
+        var dco = reopen.old || {};
+        dcOpen({ id: reopen.id || 0, title: dco.title, field_id: dco.field_id, rule: dco.rule, value: dco.value, colour: dco.colour, include_inactive: dco.include_inactive, roles: dco.roles }, reopenMsg);
       } else if (reopen.modal === 'wf') {
         wfOpen({ isNew: true, name: (reopen.old || {}).name || '', courses: (reopen.old || {}).courses || [] }, reopenMsg);
       } else if (reopen.modal === 'mt') {

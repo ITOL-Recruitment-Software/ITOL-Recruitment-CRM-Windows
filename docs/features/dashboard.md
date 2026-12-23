@@ -10,6 +10,7 @@ From top to bottom:
 |---|---|---|
 | **Greeting (tab bar, right)** | Today's date, a greeting and a one-line summary (tasks due, deadlines this week, next bank holiday; in December also "N days until Christmas"). On Christmas Eve/Day, Boxing Day, New Year's Eve and 1–2 Jan the greeting is festive (see [festive-themes.md](festive-themes.md)). Under 900px wide it moves under the tabs. | Everyone |
 | **Top bar** | The shared bar on every page (`crm_top_nav()`, see [architecture.md](../architecture.md#shared-modules-in-includes)): Dashboard, ATS check, Calendar and New contact as text links, the current page underlined; then Alerts, Light/Dark mode and the account menu. Under 960px wide the links hide (they're in the sidebar too). | Everyone |
+| **Custom cards** | Cards the boss made in Settings → Dashboard, such as "Visa expiring this month", with a count and the first five students (see [dashboard-cards.md](dashboard-cards.md)) | Roles the card is for; only when there are cards |
 | **Summary cards** | Active students (→ Contacts), Placed (→ Reports), Deadlines in 14 days (→ Calendar), My open tasks (→ Tasks; shows "Added this month" instead if the `tasks` table is missing) | Everyone |
 | **My tasks** | The user's next six open tasks with priority and due label ("Today", "3 days late") | Everyone (empty with a hint if the `tasks` table is missing) |
 | **Coming up this week** | Deadlines, tasks and bank holidays in the next 7 days (up to 8) | Everyone |
@@ -22,6 +23,8 @@ From top to bottom:
 | **Deadlines in the next 14 days**, **Recently placed**, **Recent notes**, **Recently added contacts** | Short lists linking to the student page | Everyone |
 | **Staff Online Now** | Users with a page load in the last 15 minutes (developers left out) | Everyone, when Settings → *Show who is online* is on |
 | **Staff Leaderboard** | Top 10 advisors by placements, then active students | Bosses only |
+
+**Layout:** the boss can hide and reorder the Dashboard tab's blocks per role in Settings → Dashboard. With nothing set, the order is as in the table above, with custom cards after Coming up this week. See [dashboard-cards.md](dashboard-cards.md).
 
 **Scope:** bosses see the whole team's numbers. Everyone else (staff, managers, developers) sees only the students assigned to them. In the code this is `$isBoss`, `$whereC` and `$whereJ` (search for `SCOPING CLAUSES`).
 
@@ -49,6 +52,7 @@ From top to bottom:
 |---|---|
 | The job boards in the strip | The `$job_sites` array: `[url, short label, colour, monogram, full name]` |
 | Which stat cards appear | The `stat-grid` block in the HTML; numbers come from `$stats` (`STATS BLOCK 1`) |
+| Which blocks show, per role | Settings → Dashboard (no code). To add a block: capture it into `$dashBlocks` and add it to `DASH_SECTIONS` in `includes/dashboard_cards.php` |
 | How many days "Deadlines" looks ahead | `INTERVAL 14 DAY` in the `$deadlineSoon` query |
 | How long someone counts as "online" | `INTERVAL 15 MINUTE` in the `$onlineUsers` query |
 | How many tasks show in My tasks | `count($myTasks) < 6` |

@@ -1084,3 +1084,15 @@ html[data-theme="dark"] .mt-fillin { color: #5eead4; border-color: rgba(94, 234,
 html[data-theme="dark"] .mt-fillin--cf { color: #a5b4fc; border-color: rgba(165, 180, 252, 0.35); background: rgba(129, 140, 248, 0.1); }
 html[data-theme="dark"] .cf-remind { border-color: rgba(255, 255, 255, 0.12); }
 html[data-theme="dark"] .cf-sub--remind { color: #fcd34d; }
+/* Dashboard tab (v1.0.4) */
+.dl-roles { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.dl-role { padding: 6px 14px; border-radius: 999px; font-size: 0.84rem; font-weight: 600; text-decoration: none; color: inherit; border: 1px solid rgba(15, 23, 42, 0.12); }
+.dl-role:hover { border-color: rgba(0, 178, 169, 0.5); }
+.dl-role.is-active { background: var(--color-vibrant-teal, #00b2a9); border-color: transparent; color: #fff; }
+.dl-reset { margin-top: 12px; }
+#dash-cards .lt-item__name { display: flex; align-items: flex-start; gap: 10px; }
+#dash-cards .lt-colour__dot { flex: none; margin-top: 4px; }
+.dc-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .dc-form-row { grid-template-columns: 1fr; } }
+html[data-theme="dark"] .dl-role { border-color: rgba(255, 255, 255, 0.14); }
+html[data-theme="dark"] .dl-role.is-active { color: #04201e; }
