@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Advisor badges</title>
+<style>
+  body { margin: 0; font-family: Inter, "Segoe UI", Arial, sans-serif; }
+  .sheet { padding: 36px 40px 40px; }
+  .dark { background: #0b1120; color: #f1f5f9; }
+  .light { background: #f1f5f9; color: #0f172a; }
+  h1 { margin: 0 0 4px; font-size: 22px; } h2 { margin: 0 0 18px; font-size: 15px; font-weight: 600; opacity: .7; }
+  .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 18px; }
+  .b { text-align: center; } .b img { width: 120px; height: 140px; }
+  .b p { margin: 8px 0 0; font-size: 12px; line-height: 1.35; opacity: .8; }
+  .locked img { filter: grayscale(1); opacity: .35; }
+  .row { display: flex; gap: 28px; align-items: flex-start; margin-top: 26px; }
+  .card { background: #111827; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 18px 20px; width: 380px; }
+  .card h3 { margin: 0 0 12px; font-size: 15px; }
+  .card .badges { display: flex; gap: 6px; } .card .badges img { width: 52px; height: 61px; }
+  .stat { display: flex; justify-content: space-between; font-size: 13px; margin-top: 10px; opacity: .85; }
+  .toast { display: flex; gap: 14px; align-items: center; background: #1f2937; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 14px 18px; width: 360px; box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+  .toast img { width: 64px; height: 75px; } .toast strong { display: block; font-size: 15px; } .toast span { font-size: 13px; opacity: .8; }
+</style></head><body>
+<div class="sheet dark">
+  <h1>Advisor badges</h1><h2>Earned (dark mode)</h2>
+  <div class="grid">
+    <div class="b"><img src="first-placement.svg" alt=""><p>First placement</p></div>
+    <div class="b"><img src="target-met.svg" alt=""><p>Monthly target met</p></div>
+    <div class="b"><img src="quick-responder.svg" alt=""><p>10 new students contacted within 24 h</p></div>
+    <div class="b"><img src="note-keeper-5.svg" alt=""><p>Notes streak: 5 days (bronze)</p></div>
+    <div class="b"><img src="note-keeper-20.svg" alt=""><p>Notes streak: 20 days (silver)</p></div>
+    <div class="b"><img src="note-keeper-50.svg" alt=""><p>Notes streak: 50 days (gold)</p></div>
+    <div class="b"><img src="clean-slate.svg" alt=""><p>No overdue tasks for a month</p></div>
+    <div class="b"><img src="fast-placer.svg" alt=""><p>Placed within 60 days of start</p></div>
+  </div>
+  <div class="row">
+    <div class="card"><h3>My progress</h3>
+      <div class="badges"><img src="first-placement.svg" alt=""><img src="note-keeper-20.svg" alt=""><img src="quick-responder.svg" alt=""><img src="clean-slate.svg" alt=""></div>
+      <div class="stat"><span>🔥 Notes streak</span><strong>23 days</strong></div>
+      <div class="stat"><span>⚡ Follow-up streak</span><strong>9 days</strong></div>
+      <div class="stat"><span>🎯 December target</span><strong>3 of 5 placed</strong></div>
+    </div>
+    <div class="toast"><img src="fast-placer.svg" alt=""><div><strong>New badge: Fast placer</strong><span>Amira Khan was placed 41 days after starting.</span></div></div>
+  </div>
+</div>
+<div class="sheet light">
+  <h2>Light mode, and not earned yet (greyed out)</h2>
+  <div class="grid">
+    <div class="b"><img src="first-placement.svg" alt=""><p>Earned</p></div>
+    <div class="b"><img src="target-met.svg" alt=""><p>Earned</p></div>
+    <div class="b locked"><img src="quick-responder.svg" alt=""><p>Locked: 6 of 10</p></div>
+    <div class="b"><img src="note-keeper-5.svg" alt=""><p>Earned</p></div>
+    <div class="b locked"><img src="note-keeper-20.svg" alt=""><p>Locked: 12 of 20 days</p></div>
+    <div class="b locked"><img src="note-keeper-50.svg" alt=""><p>Locked</p></div>
+    <div class="b"><img src="clean-slate.svg" alt=""><p>Earned</p></div>
+    <div class="b locked"><img src="fast-placer.svg" alt=""><p>Locked</p></div>
+  </div>
+</div>
+</body></html>
