@@ -29,6 +29,9 @@ require_once __DIR__ . '/../includes/departments.php';
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/custom_fields.php';
 require_once __DIR__ . '/../includes/crm_lists.php';
+require_once __DIR__ . '/../includes/tags.php';
+require_once __DIR__ . '/../includes/note_types.php';
+require_once __DIR__ . '/../includes/required_fields.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -93,7 +96,7 @@ $departments  = crm_departments();
 $roles        = ['staff' => 'Staff', 'manager' => 'Manager', 'boss' => 'Boss'];
 
 $activeTab = $_GET['tab'] ?? 'users';
-if (!in_array($activeTab, ['users', 'fields', 'system', 'security'], true)) {
+if (!in_array($activeTab, ['users', 'fields', 'lists', 'system', 'security'], true)) {
     $activeTab = 'users';
 }
 
@@ -447,6 +450,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if (str_starts_with($action, 'list_') || $action === 'req_save') {
+        // Lists & tags (includes/crm_lists.php) and Required details (includes/required_fields.php)
+        $redirectTab = 'lists';
+        $listKey = (string) ($_POST['list_key'] ?? '');
+        $itemId = (int) ($_POST['item_id'] ?? 0);
+        try {
+            if ($action === 'req_save') {
+                req_save($conn, (array) ($_POST['req_save'] ?? []), (array) ($_POST['req_placed'] ?? []), $username);
+                settings_flash('Saved the required details.', 'success');
+                settings_audit($conn, $hasAudit, $username, 'required.update', 'To save: ' . count((array) ($_POST['req_save'] ?? [])) . ', before Placed: ' . count((array) ($_POST['req_placed'] ?? [])));
+            } elseif ($action === 'list_add') {
+                [$clean, $error] = crm_list_clean($listKey, $_POST);
+                if ($clean === null) {
+                    settings_flash($error, 'error', ['modal' => 'list', 'id' => 0, 'old' => ['list_key' => $listKey, 'value' => (string) ($_POST['value'] ?? ''), 'colour' => (string) ($_POST['colour'] ?? '')]]);
+                } else {
+                    crm_list_add($conn, $listKey, $clean['value'], $clean['colour'], $username);
+                    settings_flash('Added ' . $clean['value'] . ' to ' . strtolower(CRM_LISTS[$listKey]['label']) . '.', 'success');
+                    settings_audit($conn, $hasAudit, $username, 'list.add', CRM_LISTS[$listKey]['label'] . ': ' . $clean['value']);
+                }
+            } else {
+                $item = $itemId > 0 ? crm_list_item($conn, $itemId) : null;
+                if (!$item && $itemId === 0 && isset(CRM_DEFAULT_LISTS[$listKey])) {
+                    // A default item (not stored yet): store the defaults, then find it.
+                    crm_list_seed($conn, $listKey, $username);
+                    $item = crm_list_find($conn, $listKey, (string) ($_POST['item_value'] ?? ''));
+                }
+                if (!$item) {
+                    settings_flash('That item no longer exists.', 'error');
+                } elseif ($action === 'list_update') {
+                    [$clean, $error] = crm_list_clean($item['list_key'], $_POST + ['value' => $item['value']]);
+                    if ($clean === null) {
+                        settings_flash($error, 'error', ['modal' => 'list', 'id' => $item['id'], 'old' => ['list_key' => $item['list_key'], 'value' => (string) ($_POST['value'] ?? ''), 'colour' => (string) ($_POST['colour'] ?? '')]]);
+                    } else {
+                        crm_list_update($conn, $item, $clean['value'], $clean['colour']);
+                        settings_flash('Saved ' . (CRM_LISTS[$item['list_key']]['rename'] ? $clean['value'] : $item['value']) . '.', 'success');
+                        settings_audit($conn, $hasAudit, $username, 'list.update', CRM_LISTS[$item['list_key']]['label'] . ': ' . $item['value'] . ($clean['value'] !== $item['value'] && CRM_LISTS[$item['list_key']]['rename'] ? ' → ' . $clean['value'] : ''));
+                    }
+                } elseif ($action === 'list_toggle') {
+                    crm_list_set_active($conn, $item['id'], !$item['active']);
+                    settings_flash(($item['active'] ? 'Hid ' : 'Showing ') . $item['value'] . ($item['active'] ? '. Students who have it keep it.' : ' again.'), 'success');
+                    settings_audit($conn, $hasAudit, $username, $item['active'] ? 'list.hide' : 'list.show', CRM_LISTS[$item['list_key']]['label'] . ': ' . $item['value']);
+                } elseif ($action === 'list_move') {
+                    crm_list_move($conn, $item, ($_POST['direction'] ?? '') === 'up' ? -1 : 1);
+                }
+            }
+        } catch (DomainException | LengthException $e) {
+            settings_flash($e->getMessage(), 'error');
+        } catch (Throwable $e) {
+            error_log('settings: lists: ' . $e->getMessage());
+            settings_flash('Could not save. Please try again.', 'error');
+        }
+    }
+
     header('Location: ' . settings_url($redirectTab));
     exit;
 }
@@ -563,6 +619,31 @@ if ($activeTab === 'security' && $hasAudit) {
 }
 
 // Custom fields tab data
+// Lists & tags tab
+$listData = [];
+$listUsage = [];
+$reqRules = ['save' => [], 'placed' => []];
+$listError = '';
+if ($activeTab === 'lists') {
+    try {
+        foreach (array_keys(CRM_LISTS) as $lk) {
+            $listData[$lk] = crm_list_items_fresh($conn, $lk, true);
+            $listUsage[$lk] = $lk === 'tag' ? tags_usage($conn) : ($lk === 'note_type' ? (function () use ($conn) {
+                note_types_ensure($conn);
+                $r = $conn->query('SELECT type_id, COUNT(*) FROM note_type_links GROUP BY type_id');
+                $o = [];
+                foreach ($r ? $r->fetch_all(MYSQLI_NUM) : [] as [$t, $n]) { $o[(int) $t] = (int) $n; }
+                return $o;
+            })() : crm_list_usage($conn, $lk));
+        }
+        $reqRules = req_rules($conn);
+        $reqFields = cf_fields($conn);
+    } catch (Throwable $e) {
+        error_log('settings: lists: ' . $e->getMessage());
+        $listError = 'Lists need a one-off database update: run database/migrations/2027_01_01_lists_tags_required.sql.';
+    }
+}
+
 $cfFields = [];
 $cfCounts = [];
 $cfError = '';
@@ -664,6 +745,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             </a>
             <a href="settings.php?tab=fields" class="set-tab <?= $activeTab === 'fields' ? 'active' : '' ?>" <?= $activeTab === 'fields' ? 'aria-current="page"' : '' ?>>
                 Custom fields
+            </a>
+            <a href="settings.php?tab=lists" class="set-tab <?= $activeTab === 'lists' ? 'active' : '' ?>" <?= $activeTab === 'lists' ? 'aria-current="page"' : '' ?>>
+                Lists &amp; tags
             </a>
             <a href="settings.php?tab=system" class="set-tab <?= $activeTab === 'system' ? 'active' : '' ?>" <?= $activeTab === 'system' ? 'aria-current="page"' : '' ?>>
                 System
@@ -1181,6 +1265,148 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     </div>
     <?php endif; ?>
 
+    <?php if ($activeTab === 'lists'): ?>
+    <!-- ════════════ LISTS & TAGS ════════════ -->
+    <?php if ($listError): ?>
+        <section class="set-card"><p class="set-muted"><?= $h($listError) ?></p></section>
+    <?php else:
+        $listIntro = [
+            'tag'       => 'Coloured labels on students, such as VIP or Needs CV help. Staff tick them on their students; they show on the student page and in Contacts, where you can filter by them.',
+            'note_type' => 'Staff choose one when adding a note, such as Call or Interview feedback. Reports count notes by type.',
+            'course'    => 'The courses offered on New contact, Edit contact and the Contacts filters. Give a course a colour to colour its rows in Contacts.',
+            'package'   => 'The packages offered on New contact, Edit contact and the Contacts filters.',
+            'company'   => 'The companies offered on New contact and Edit contact.',
+        ];
+        $usageWord = ['tag' => 'student', 'note_type' => 'note', 'course' => 'student', 'package' => 'student', 'company' => 'student'];
+    ?>
+    <div class="lt-grid">
+        <?php foreach (CRM_LISTS as $lk => $meta): $items = $listData[$lk] ?? []; $isDefault = isset(CRM_DEFAULT_LISTS[$lk]) && $items && $items[0]['id'] === 0; ?>
+        <section class="set-card lt-card" id="list-<?= $h($lk) ?>">
+            <div class="set-toolbar">
+                <div>
+                    <h2><?= $h($meta['label']) ?></h2>
+                    <p class="set-muted"><?= $h($listIntro[$lk]) ?></p>
+                </div>
+                <button type="button" class="set-btn set-btn--primary" data-list-add="<?= $h(json_encode(['list_key' => $lk, 'one' => $meta['one'], 'rename' => true], $jsonFlags)) ?>">Add <?= $h($meta['one']) ?></button>
+            </div>
+            <?php if ($isDefault): ?><p class="lt-note">This is the CRM's usual list. Your first change saves a copy you can then change.</p><?php endif; ?>
+            <?php if (!$meta['rename']): ?><p class="lt-note">Students keep the name they have, so names can't be changed. Hide one instead and add the new name.</p><?php endif; ?>
+            <?php if (!$items): ?>
+                <p class="set-muted lt-empty">None yet.<?= $lk === 'note_type' ? ' For example: Call, Email sent, Interview feedback, Complaint.' : ($lk === 'tag' ? ' For example: VIP, Needs CV help, Referral.' : '') ?></p>
+            <?php else: ?>
+            <ul class="lt-list">
+                <?php $n = count($items); foreach ($items as $i => $it):
+                    $used = $lk === 'tag' || $lk === 'note_type' ? (int) ($listUsage[$lk][$it['id']] ?? 0) : (int) ($listUsage[$lk][$it['value']] ?? 0);
+                    $payload = json_encode(['list_key' => $lk, 'one' => $meta['one'], 'rename' => $meta['rename'], 'id' => $it['id'], 'value' => $it['value'], 'colour' => $it['colour']], $jsonFlags); ?>
+                <li class="lt-item<?= $it['active'] ? '' : ' is-inactive' ?>">
+                    <form method="POST" class="cf-move">
+                        <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                        <input type="hidden" name="action" value="list_move">
+                        <input type="hidden" name="list_key" value="<?= $h($lk) ?>">
+                        <input type="hidden" name="item_id" value="<?= (int) $it['id'] ?>">
+                        <input type="hidden" name="item_value" value="<?= $h($it['value']) ?>">
+                        <button type="submit" name="direction" value="up" class="cf-move__btn" aria-label="Move <?= $h($it['value']) ?> up"<?= $i === 0 ? ' disabled' : '' ?>>&#9650;</button>
+                        <button type="submit" name="direction" value="down" class="cf-move__btn" aria-label="Move <?= $h($it['value']) ?> down"<?= $i === $n - 1 ? ' disabled' : '' ?>>&#9660;</button>
+                    </form>
+                    <span class="lt-item__name">
+                        <?php if ($lk === 'tag' || $lk === 'note_type'): ?>
+                            <?= crm_chip($it['value'], $it['colour']) ?>
+                        <?php else: ?>
+                            <?php if ($it['colour'] !== ''): ?><span class="crm-swatch crm-swatch--<?= $h($it['colour']) ?>" title="<?= $h(CRM_LIST_COLOURS[$it['colour']]) ?>"></span><?php endif; ?>
+                            <strong><?= $h($it['value']) ?></strong>
+                        <?php endif; ?>
+                        <?php if (!$it['active']): ?><span class="cf-hidden-tag">Hidden</span><?php endif; ?>
+                    </span>
+                    <span class="lt-item__used"><?= $used ?> <?= $usageWord[$lk] ?><?= $used === 1 ? '' : 's' ?></span>
+                    <span class="cf-actions">
+                        <button type="button" class="set-btn" data-list-edit="<?= $h($payload) ?>"><?= $meta['rename'] ? 'Edit' : 'Colour' ?></button>
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                            <input type="hidden" name="action" value="list_toggle">
+                            <input type="hidden" name="list_key" value="<?= $h($lk) ?>">
+                            <input type="hidden" name="item_id" value="<?= (int) $it['id'] ?>">
+                            <input type="hidden" name="item_value" value="<?= $h($it['value']) ?>">
+                            <button type="submit" class="set-btn"><?= $it['active'] ? 'Hide' : 'Show' ?></button>
+                        </form>
+                    </span>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endif; ?>
+        </section>
+        <?php endforeach; ?>
+
+        <section class="set-card lt-card lt-card--wide" id="required">
+            <div class="set-toolbar">
+                <div>
+                    <h2>Required details</h2>
+                    <p class="set-muted">Choose what must be filled in. <strong>To save</strong> applies when adding a student, saving Edit contact and changing a detail on the student page. <strong>Before Placed</strong> applies when marking a student as placed (along with everything required to save). Name, surname, profile ID, assigned user and the start and deadline dates are always needed to add a student.</p>
+                </div>
+            </div>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="req_save">
+                <div class="set-table-wrap">
+                    <table class="set-table req-table">
+                        <thead><tr><th>Detail</th><th class="req-col">To save</th><th class="req-col">Before Placed</th></tr></thead>
+                        <tbody>
+                        <?php
+                        $reqRows = [];
+                        foreach (REQ_CONTACT_FIELDS as $col => $label) { $reqRows[] = ['contact:' . $col, $label, in_array($col, ['job_title', 'address'], true) ? 'Student detail · checked on Edit contact' : 'Student detail']; }
+                        foreach ($reqFields ?? [] as $f) { $reqRows[] = ['cf:' . $f['id'], $f['label'], 'Custom field' . ($f['courses'] ? ' · ' . implode(', ', $f['courses']) . ' only' : '')]; }
+                        foreach ($reqRows as [$key, $label, $kind]): ?>
+                            <tr>
+                                <td><strong><?= $h($label) ?></strong><span class="cf-sub"><?= $h($kind) ?></span></td>
+                                <td class="req-col"><input type="checkbox" name="req_save[]" value="<?= $h($key) ?>" aria-label="<?= $h($label) ?> required to save"<?= in_array($key, $reqRules['save'], true) ? ' checked' : '' ?>></td>
+                                <td class="req-col"><input type="checkbox" name="req_placed[]" value="<?= $h($key) ?>" aria-label="<?= $h($label) ?> required before Placed"<?= in_array($key, $reqRules['placed'], true) ? ' checked' : '' ?>></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="req-actions"><button type="submit" class="set-btn set-btn--primary">Save required details</button></div>
+            </form>
+        </section>
+    </div>
+
+    <div id="listModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="listTitle" style="--crm-modal-width:460px;">
+        <form method="POST" class="crm-modal__dialog" id="listForm">
+            <div class="crm-modal__header">
+                <div>
+                    <h2 class="crm-modal__title" id="listTitle">Add</h2>
+                    <p class="crm-modal__subtitle" id="listSubtitle"></p>
+                </div>
+                <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="crm-modal__body">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" id="list_action" value="list_add">
+                <input type="hidden" name="list_key" id="list_key" value="">
+                <input type="hidden" name="item_id" id="list_item_id" value="0">
+                <input type="hidden" name="item_value" id="list_item_value" value="">
+                <p class="crm-modal__error" id="listError" role="alert" hidden></p>
+                <div class="crm-field">
+                    <label for="list_value">Name</label>
+                    <input type="text" id="list_value" name="value" maxlength="60" required autocomplete="off">
+                    <p class="crm-field__hint" id="list_value_hint" hidden>Students keep the name they have, so it can't be changed.</p>
+                </div>
+                <fieldset class="lt-colours">
+                    <legend>Colour</legend>
+                    <label class="lt-colour"><input type="radio" name="colour" value="" checked><span class="lt-colour__dot lt-colour__dot--none" aria-hidden="true"></span><span class="sr-only">None</span><span class="lt-colour__name">None</span></label>
+                    <?php foreach (CRM_LIST_COLOURS as $ck => $cl): ?>
+                    <label class="lt-colour"><input type="radio" name="colour" value="<?= $h($ck) ?>"><span class="lt-colour__dot crm-swatch--<?= $h($ck) ?>" aria-hidden="true"></span><span class="lt-colour__name"><?= $h($cl) ?></span></label>
+                    <?php endforeach; ?>
+                </fieldset>
+            </div>
+            <div class="crm-modal__footer">
+                <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+                <button type="submit" class="crm-btn crm-btn--primary" id="listSubmit">Add</button>
+            </div>
+        </form>
+    </div>
+    <?php endif; ?>
+    <?php endif; ?>
+
     <?php if ($activeTab === 'system'): ?>
     <!-- ════════════ SYSTEM ════════════ -->
     <div class="set-grid">
@@ -1443,6 +1669,36 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     });
   }
 
+  // Lists & tags: add / edit popup
+  var listModal = document.getElementById('listModal');
+  function listOpen(f, error) {
+    if (!listModal) return;
+    var isNew = !f.id && !f.value;
+    var canRename = isNew || f.rename !== false;
+    document.getElementById('list_action').value = isNew ? 'list_add' : 'list_update';
+    document.getElementById('list_key').value = f.list_key || '';
+    document.getElementById('list_item_id').value = f.id || 0;
+    document.getElementById('list_item_value').value = f.value || '';
+    var name = document.getElementById('list_value');
+    name.value = f.value || '';
+    name.readOnly = !canRename;
+    document.getElementById('list_value_hint').hidden = canRename;
+    listModal.querySelectorAll('input[name="colour"]').forEach(function (r) { r.checked = r.value === (f.colour || ''); });
+    document.getElementById('listTitle').textContent = isNew ? 'Add ' + (f.one || 'item') : (canRename ? 'Edit ' : 'Colour of ') + (f.value || '');
+    document.getElementById('listSubtitle').textContent = isNew ? 'It can be hidden later; nothing is ever deleted.' : '';
+    document.getElementById('listSubmit').textContent = isNew ? 'Add' : 'Save';
+    var err = document.getElementById('listError');
+    err.textContent = error || '';
+    err.hidden = !error;
+    CrmModal.open(listModal);
+  }
+  document.querySelectorAll('[data-list-add]').forEach(function (btn) {
+    btn.addEventListener('click', function () { listOpen(JSON.parse(btn.getAttribute('data-list-add'))); });
+  });
+  document.querySelectorAll('[data-list-edit]').forEach(function (btn) {
+    btn.addEventListener('click', function () { listOpen(JSON.parse(btn.getAttribute('data-list-edit'))); });
+  });
+
   // Custom fields: add / edit popup
   var cfModal = document.getElementById('cfModal');
   function cfOpen(f, error) {
@@ -1504,6 +1760,11 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         if (d) d.value = o.department || '';
         showError('createUserError', reopenMsg);
         CrmModal.open('createUserModal');
+      } else if (reopen.modal === 'list') {
+        var lo = reopen.old || {};
+        var meta = document.querySelector('[data-list-add*="' + (lo.list_key || '') + '"]');
+        var info = meta ? JSON.parse(meta.getAttribute('data-list-add')) : {};
+        listOpen({ list_key: lo.list_key, one: info.one, id: reopen.id || 0, value: lo.value, colour: lo.colour, rename: reopen.id ? undefined : true }, reopenMsg);
       } else if (reopen.modal === 'cf') {
         var cf = reopen.old || {};
         cf.id = reopen.id || 0;

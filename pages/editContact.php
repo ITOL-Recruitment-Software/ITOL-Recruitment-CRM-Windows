@@ -7,6 +7,8 @@ require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/custom_fields_ui.php';
+require_once __DIR__ . '/../includes/crm_lists.php';
+require_once __DIR__ . '/../includes/required_fields.php';
 
 // ── Auth ─────────────────────────────────────────────────
 if (!isset($_SESSION['username'])) { header("Location: Login.php"); exit(); }
@@ -161,6 +163,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $saveNoGuarantee = ng_columns_ready($conn);
 
+    // Required details (Settings → Lists & tags). Nothing ticked = no check.
+    $reqRules = req_rules($conn);
+    if ($reqRules['save']) {
+        $missing = req_missing($reqRules, 'save', $params, cf_values_for_contact($conn, $id), cf_fields($conn));
+        if ($missing) {
+            $errorMsg = htmlspecialchars(req_message($missing, 'Not saved. Please fill in'));
+            $contact = array_merge($contact, $params);
+            goto render;
+        }
+    }
+
     $ngSet = $saveNoGuarantee
         ? ', ' . NG_COL_EXAM_PASSED . '=?, ' . NG_COL_PAY_MISSED . '=?, ' . NG_COL_FAILED_EXAM . '=?, ' . NG_COL_OTHER_REASON . '=?'
         : '';
@@ -199,8 +212,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 render:
-$courses  = ['None','BA','CIPD','Coding','CSS','Cyber','Data','DMI','IT','AI_Engineer','NEBOSH','PFQ PM','PM','PM Workshop','PRINCE2','CYSA','WSD'];
-$packages = ['Placement','Amazon','WorkShop','CV'];
+// Choices from Settings → Lists & tags. The student's current value is always
+// offered, even when it isn't in the list, so saving never changes it by itself.
+$curCourse  = (string) ($contact['course'] ?? '');
+$curPackage = (string) ($contact['package'] ?? '');
+$courseChoices  = array_merge([['value' => 'None', 'label' => 'None']], crm_list_choices_with($conn, 'course', strcasecmp($curCourse, 'None') === 0 ? '' : $curCourse));
+$packageChoices = array_merge($curPackage === '' ? [['value' => '', 'label' => 'Not set']] : [], crm_list_choices_with($conn, 'package', $curPackage));
+$companyChoices = crm_list_choices_with($conn, 'company', (string) ($contact['company'] ?? ''));
+$reqSave = req_rules($conn)['save'];
+$reqMark = static fn(string $col): string => in_array('contact:' . $col, $reqSave, true) ? ' <span class="req-star" title="Required">*</span>' : '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -212,6 +232,8 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
     <link rel="stylesheet" href="../assets/css/contact.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/contact.css'); ?>">
     <link rel="stylesheet" href="<?= crm_asset_url('css/custom-fields.css') ?>">
     <style>
+    .req-star { color: #dc2626; font-weight: 700; }
+    html[data-theme="dark"] .req-star { color: #fca5a5; }
     /* Same layout as the contact page: header card, then a main column and a side column. */
     .edit-shell { padding-bottom: 40px; }
 
@@ -348,15 +370,15 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
                         <input type="text" name="surname" value="<?= htmlspecialchars($contact['surname'] ?? '') ?>" required>
                     </div>
                     <div class="form-group">
-                        <label>Email</label>
+                        <label>Email<?= $reqMark('email') ?></label>
                         <input type="email" name="email" value="<?= htmlspecialchars($contact['email'] ?? '') ?>">
                     </div>
                     <div class="form-group">
-                        <label>Phone</label>
+                        <label>Phone<?= $reqMark('phone') ?></label>
                         <input type="text" name="phone" value="<?= htmlspecialchars($contact['phone'] ?? '') ?>">
                     </div>
                     <div class="form-group" style="grid-column:span 2;">
-                        <label>Address</label>
+                        <label>Address<?= $reqMark('address') ?></label>
                         <input type="text" name="address" value="<?= htmlspecialchars($contact['address'] ?? '') ?>">
                     </div>
                 </div>
@@ -371,15 +393,15 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
                         <input type="text" name="profile_id" value="<?= htmlspecialchars($contact['profile_id'] ?? '') ?>">
                     </div>
                     <div class="form-group">
-                        <label>Job Title</label>
+                        <label>Job Title<?= $reqMark('job_title') ?></label>
                         <input type="text" name="job_title" value="<?= htmlspecialchars($contact['job_title'] ?? '') ?>">
                     </div>
                     <div class="form-group">
-                        <label>Company</label>
+                        <label>Company<?= $reqMark('company') ?></label>
                         <select name="company">
-                            <?php foreach (['Career Smarter','ITOL Recruit','ITonlinelearning'] as $co): ?>
-                            <option value="<?= htmlspecialchars($co) ?>" <?= ($contact['company'] ?? '') === $co ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($co) ?>
+                            <?php foreach ($companyChoices as $co): ?>
+                            <option value="<?= htmlspecialchars($co['value']) ?>" <?= ($contact['company'] ?? '') === $co['value'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($co['label']) ?>
                             </option>
                             <?php endforeach; ?>
                         </select>
@@ -404,21 +426,21 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
                 <div class="section-title"><h3>Course & Package</h3></div>
                 <div class="fg three">
                     <div class="form-group">
-                        <label>Course</label>
+                        <label>Course<?= $reqMark('course') ?></label>
                         <select name="course">
-                            <?php foreach ($courses as $c): ?>
-                            <option value="<?= htmlspecialchars($c) ?>" <?= ($contact['course'] ?? '') === $c ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($c) ?>
+                            <?php foreach ($courseChoices as $c): ?>
+                            <option value="<?= htmlspecialchars($c['value']) ?>" <?= ($contact['course'] ?? '') === $c['value'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($c['label']) ?>
                             </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Package</label>
+                        <label>Package<?= $reqMark('package') ?></label>
                         <select name="package">
-                            <?php foreach ($packages as $p): ?>
-                            <option value="<?= htmlspecialchars($p) ?>" <?= ($contact['package'] ?? '') === $p ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p) ?>
+                            <?php foreach ($packageChoices as $p): ?>
+                            <option value="<?= htmlspecialchars($p['value']) ?>" <?= ($contact['package'] ?? '') === $p['value'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($p['label']) ?>
                             </option>
                             <?php endforeach; ?>
                         </select>
@@ -455,12 +477,12 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
                                value="<?= htmlspecialchars($contact['enrolled_date'] ?? '') ?>">
                     </div>
                     <div class="form-group">
-                        <label>Start Date</label>
+                        <label>Start Date<?= $reqMark('start_date') ?></label>
                         <input type="date" name="start_date" id="start_date"
                                value="<?= htmlspecialchars($contact['start_date'] ?? '') ?>">
                     </div>
                     <div class="form-group">
-                        <label>Deadline Date</label>
+                        <label>Deadline Date<?= $reqMark('end_date') ?></label>
                         <input type="date" name="end_date" id="end_date"
                                value="<?= htmlspecialchars($contact['end_date'] ?? '') ?>">
                     </div>
@@ -526,17 +548,17 @@ $packages = ['Placement','Amazon','WorkShop','CV'];
                 <div class="section-title"><h3>Social Profiles</h3></div>
                 <div class="fg">
                     <div class="form-group">
-                        <label>LinkedIn URL</label>
+                        <label>LinkedIn URL<?= $reqMark('linkedin') ?></label>
                         <input type="url" name="linkedin" placeholder="https://linkedin.com/in/username"
                                value="<?= htmlspecialchars($contact['linkedin'] ?? '') ?>">
                     </div>
                     <div class="form-group">
-                        <label>GitHub URL</label>
+                        <label>GitHub URL<?= $reqMark('github') ?></label>
                         <input type="url" name="github" placeholder="https://github.com/username"
                                value="<?= htmlspecialchars($contact['github'] ?? '') ?>">
                     </div>
                     <div class="form-group" style="grid-column:span 2;">
-                        <label>Portfolio URL</label>
+                        <label>Portfolio URL<?= $reqMark('portfolio') ?></label>
                         <input type="url" name="portfolio" placeholder="https://yourwebsite.com"
                                value="<?= htmlspecialchars($contact['portfolio'] ?? '') ?>">
                     </div>

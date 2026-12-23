@@ -428,6 +428,17 @@ function dup_merge(mysqli $conn, array $ids, int $keepId, array $choices, string
             }
         }
 
+        // 4b. Tags: the kept record gets every tag the others had (each tag once).
+        if (contact_delete_table_exists($conn, 'contact_tags')) {
+            contact_delete_exec(
+                $conn,
+                'INSERT IGNORE INTO contact_tags (contact_id, tag_id, added_by, added_at) SELECT ?, tag_id, added_by, added_at FROM contact_tags WHERE contact_id IN ({in})',
+                $others,
+                'i',
+                [$keepId]
+            )->close();
+        }
+
         // 5. The other records (now with nothing linked) go to the recycle bin, marked as merged.
         $otherRows = array_map(static fn($id) => $contacts[$id], $others);
         $names = contact_delete_rows($conn, $otherRows, $username, $moves, ['merged_into' => $keepId]);

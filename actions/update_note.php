@@ -3,6 +3,7 @@ session_start();
 header('Content-Type: application/json');
 require_once '../config/config.php';
 require_once '../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/note_types.php';
 
 // 1. Authentication
 if (!isset($_SESSION['username'])) {
@@ -89,6 +90,16 @@ if (!$success) {
     exit();
 }
 
+$noteId = (int) $stmt->insert_id;
 $stmt->close();
+
+// Note type (Settings → Lists & tags). The note is saved either way; a
+// problem with its type is only logged. Type 0 = none.
+try {
+    note_type_set($conn, $noteId, (int) ($_POST['note_type'] ?? 0));
+} catch (Throwable $e) {
+    error_log('update_note: note type: ' . $e->getMessage());
+}
+
 echo json_encode(['success' => true]);
 ?>

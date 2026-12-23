@@ -17,6 +17,7 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/custom_fields.php';
+require_once __DIR__ . '/../includes/required_fields.php';
 
 function cf_action_fail(int $status, string $error): void
 {
@@ -73,6 +74,9 @@ if ($op === 'bulk') {
     [$ok, $value] = cf_normalise_value($field, $_POST['value'] ?? '');
     if (!$ok) {
         cf_action_fail(422, $value);
+    }
+    if ($value === '' && in_array('cf:' . $fieldId, req_rules($conn)['save'], true)) {
+        cf_action_fail(422, $field['label'] . ' is required, so it can\'t be cleared.');
     }
     try {
         $changed = cf_set_value_bulk($conn, $fieldId, $ids, $value, $username);
@@ -155,6 +159,17 @@ if (!cf_can_edit($field, $role, $username, $contact)) {
 [$ok, $value] = cf_normalise_value($field, $_POST['value'] ?? '');
 if (!$ok) {
     cf_action_fail(422, $value);
+}
+// Required to save (Settings → Lists & tags): it can be changed but not cleared.
+if ($value === '' && in_array('cf:' . $fieldId, req_rules($conn)['save'], true)) {
+    $stmt = $conn->prepare('SELECT course FROM contacts WHERE id = ?');
+    $stmt->bind_param('i', $contactId);
+    $stmt->execute();
+    $course = (string) ($stmt->get_result()->fetch_row()[0] ?? '');
+    $stmt->close();
+    if (cf_applies_to($field, $course)) {
+        cf_action_fail(422, $field['label'] . ' is required, so it can\'t be cleared.');
+    }
 }
 
 try {

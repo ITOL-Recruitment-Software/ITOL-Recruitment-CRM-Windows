@@ -123,45 +123,49 @@ function cf_render_rows(array $fields, array $values, array $contact, string $ro
  * A field for some courses only carries data-cf-courses; the popup shows it
  * when one of those courses is picked (pages/contacts.php).
  */
-function cf_render_create_inputs(array $fields): string
+function cf_render_create_inputs(array $fields, array $requiredIds = []): string
 {
     $h = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     $out = '';
     foreach ($fields as $f) {
-        if (empty($f['on_create']) || empty($f['active'])) {
+        // Fields the boss made required to save always get a box here.
+        $req = in_array((int) $f['id'], $requiredIds, true);
+        if ((empty($f['on_create']) && !$req) || empty($f['active'])) {
             continue;
         }
+        $star = $req ? ' *' : '';
+        $reqAttr = $req ? ' required data-cf-required="1"' : '';
         $id = 'acCf' . (int) $f['id'];
         $name = 'cf[' . (int) $f['id'] . ']';
         $wide = in_array($f['type'], ['longtext', 'multi'], true);
         $courses = $f['courses'] ? ' data-cf-courses="' . $h(json_encode($f['courses'], JSON_UNESCAPED_UNICODE)) . '"' : '';
-        $out .= '<div class="ac-field' . ($wide ? ' ac-field--wide' : '') . '"' . $courses . '>';
+        $out .= '<div class="ac-field' . ($wide ? ' ac-field--wide' : '') . '"' . $courses . ($req ? ' data-cf-required="1"' : '') . '>';
         if ($f['type'] === 'multi') {
-            $out .= '<span class="ac-label" id="' . $id . '">' . $h($f['label']) . '</span><div class="ac-multi" role="group" aria-labelledby="' . $id . '">';
+            $out .= '<span class="ac-label" id="' . $id . '">' . $h($f['label']) . $star . '</span><div class="ac-multi" role="group" aria-labelledby="' . $id . '">';
             foreach ($f['options'] as $i => $o) {
                 $out .= '<label class="ac-multi__opt"><input type="checkbox" name="' . $name . '[]" value="' . $h($o) . '"><span>' . $h($o) . '</span></label>';
             }
             $out .= '</div>';
         } else {
-            $out .= '<label for="' . $id . '">' . $h($f['label']) . '</label>';
+            $out .= '<label for="' . $id . '">' . $h($f['label']) . $star . '</label>';
             switch ($f['type']) {
                 case 'select':
                 case 'yesno':
                     $choices = $f['type'] === 'yesno' ? ['1' => 'Yes', '0' => 'No'] : array_combine($f['options'], $f['options']);
-                    $out .= '<select id="' . $id . '" name="' . $name . '"><option value="">Not set</option>';
+                    $out .= '<select id="' . $id . '" name="' . $name . '"' . $reqAttr . '><option value="">Not set</option>';
                     foreach ($choices as $v => $l) {
                         $out .= '<option value="' . $h($v) . '">' . $h($l) . '</option>';
                     }
                     $out .= '</select>';
                     break;
                 case 'longtext':
-                    $out .= '<textarea id="' . $id . '" name="' . $name . '" rows="3" maxlength="' . CF_MAX_LONG . '"></textarea>';
+                    $out .= '<textarea id="' . $id . '" name="' . $name . '" rows="3" maxlength="' . CF_MAX_LONG . '"' . $reqAttr . '></textarea>';
                     break;
                 default:
                     $types = ['date' => 'date', 'email' => 'email', 'phone' => 'tel', 'url' => 'text', 'number' => 'text'];
                     $extra = $f['type'] === 'number' ? ' inputmode="decimal"' : ($f['type'] === 'url' ? ' placeholder="https://…"' : '');
                     $out .= '<input id="' . $id . '" type="' . ($types[$f['type']] ?? 'text') . '" name="' . $name . '"'
-                        . ($f['type'] === 'date' ? '' : ' maxlength="' . CF_MAX_TEXT . '"') . $extra . ' autocomplete="off">';
+                        . ($f['type'] === 'date' ? '' : ' maxlength="' . CF_MAX_TEXT . '"') . $extra . $reqAttr . ' autocomplete="off">';
             }
         }
         if ($f['help'] !== '') {

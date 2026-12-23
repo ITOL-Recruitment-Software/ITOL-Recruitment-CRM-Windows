@@ -95,6 +95,7 @@ This is the end of the rate limiting Hopefully it works :) and does not crash th
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/departments.php';
 require_once __DIR__ . '/../includes/reports_data.php';
+require_once __DIR__ . '/../includes/note_types.php';
 
 // Fetch User Role & Profile Picture
 $role_stmt = $conn->prepare("
@@ -164,6 +165,17 @@ $lists = [
     'stuck'     => rp_stuck($conn, $f),
 ];
 $chips = rp_filter_chips($f);
+
+// Notes by type (Settings → Lists & tags → Note types). Only shown once
+// note types exist; the notes table itself is not changed.
+$noteTypeRows = [];
+try {
+    if (note_types_all($conn, true)) {
+        $noteTypeRows = note_types_report($conn, rp_where($f, 'c', 'none'), (string) ($f['from'] ?? ''), (string) ($f['to'] ?? ''));
+    }
+} catch (Throwable $e) {
+    error_log('reports: notes by type: ' . $e->getMessage());
+}
 
 $e = static fn ($v): string => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
 $num = static fn ($v): string => number_format((int) $v);
@@ -494,6 +506,45 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
             <div class="rp-empty">No contacts match these filters.</div>
         <?php endif; ?>
     </section>
+
+    <?php if ($noteTypeRows): $ntTotal = array_sum(array_column($noteTypeRows, 'total')); ?>
+    <!-- Notes by type -->
+    <section class="rp-card" id="note-types">
+        <div class="rp-card__head">
+            <div>
+                <h2 class="rp-card__title">Notes by type</h2>
+                <p class="rp-card__sub">Notes written <?= ($f['from'] ?? '') !== '' || ($f['to'] ?? '') !== '' ? 'in the chosen dates' : 'so far' ?> on the contacts these filters cover · types are set in Settings → Lists &amp; tags</p>
+            </div>
+        </div>
+        <div class="rp-table-wrap">
+            <table class="rp-table">
+                <thead>
+                <tr>
+                    <th>Type</th>
+                    <th class="num">Notes</th>
+                    <th class="num">This month</th>
+                    <th>Share</th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($noteTypeRows as $nt): $share = $ntTotal > 0 ? 100 * $nt['total'] / $ntTotal : 0; ?>
+                    <tr>
+                        <td><?= $nt['id'] > 0 ? crm_chip($nt['name'], $nt['colour']) : '<span class="rp-muted">' . $e($nt['name']) . '</span>' ?></td>
+                        <td class="num"><?= $num($nt['total']) ?></td>
+                        <td class="num"><?= $num($nt['month']) ?></td>
+                        <td>
+                            <div class="rp-progress" title="<?= number_format($share, 1) ?>% of these notes">
+                                <span class="rp-progress__bar"><span style="width: <?= min(100, max(0, $share)) ?>%"></span></span>
+                                <span class="rp-progress__val"><?= number_format($share, 0) ?>%</span>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <?php endif; ?>
 
     <!-- Needs attention -->
     <section class="rp-card" id="attention">
