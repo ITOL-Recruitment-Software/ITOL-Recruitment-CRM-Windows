@@ -18,9 +18,10 @@ Columns below come from the migrations in `database/migrations/` and from the SQ
 | `weekly_quotes` | The weekly notice on the dashboard | Baseline | Dashboard |
 | `ats_reports` | Saved ATS reports | `2026_12_17` | ATS |
 | `support_tickets`, `support_ticket_replies` | Support tickets | `2026_12_22`, upgraded by `2026_12_23` | Support |
-| `audit_log` | Settings changes | `2026_12_22` | Settings |
+| `audit_log` | Settings changes; contact deletes, restores and purges | `2026_12_22` | Settings |
 | `tasks` | Tasks | `2026_12_24` | Tasks, dashboard, Calendar, notifications |
 | `notifications`, `notification_prefs` | Notifications and per-user switches | `2026_12_25` | The bell, Notifications page |
+| `contact_bin` | Deleted contacts (recycle bin, 30 days), with their records as JSON | Created by `includes/contact_delete.php`; same as `2026_12_28` | Contacts → Recycle bin |
 
 Tables referenced by old, unused code and **not** created anywhere: `applications` (`actions/save_application.php`, `atsSystem/apply.php`), `crm_ai_chat` (`api/gemini-chat.php`), `user_activity_log` (`system/log_activity.php`).
 

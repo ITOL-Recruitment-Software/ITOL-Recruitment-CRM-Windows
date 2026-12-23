@@ -18,7 +18,7 @@ Roles are in `users.role`: `staff`, `manager`, `boss`, `developer`. What each ca
 
 | Reads the role from the **database** (changes apply immediately) | Reads the role from the **session** (set at sign-in; changes apply after signing in again) |
 |---|---|
-| All pages; `actions/process_tasks.php`, `process_support.php`, `process_notifications.php`, `ats_*.php` (via `includes/ats.php`), `update_refund.php`, `dev_diagnostics.php`, `github_profile.php`; `crm_enforce_maintenance()` | `actions/save_contact.php`, `update_contact_field.php`, `update_workflow.php`, `update_note.php`, `delete_note.php`, `add_file.php`, `delete_file.php`, `update_socials.php`, `update_notices.php`; `pages/create_contact.php` |
+| All pages; `actions/process_tasks.php`, `process_support.php`, `process_notifications.php`, `ats_*.php` (via `includes/ats.php`), `update_refund.php`, `dev_diagnostics.php`, `github_profile.php`; `crm_enforce_maintenance()` | `actions/save_contact.php`, `update_contact_field.php`, `update_workflow.php`, `update_note.php`, `delete_note.php`, `add_file.php`, `delete_file.php`, `update_socials.php`, `update_notices.php` |
 
 So after demoting a boss or deactivating someone, their existing session keeps the old role for those actions until it ends (2 hours of inactivity) or they sign out. Deactivation doesn't end existing sessions either.
 
