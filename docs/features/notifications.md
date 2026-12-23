@@ -42,6 +42,7 @@ Defined in `notify_types()` in `includes/notifications.php`. Each type belongs t
 | `student_deadline` | Students | Student deadlines |
 | `student_placed` | Students | Students placed |
 | `student_stalled` | Students | Students with no progress |
+| `student_date` | Students | Date reminders (custom date fields, see [workflow-and-messages.md](workflow-and-messages.md)) |
 | `task_assigned` | Tasks | Tasks given to me |
 | `task_completed` | Tasks | Tasks I gave are done |
 | `task_due` | Tasks | Tasks due today |
@@ -58,7 +59,7 @@ Defined in `notify_types()` in `includes/notifications.php`. Each type belongs t
 | `task_assigned`, `task_completed` | `tasks_notify()` in `actions/process_tasks.php` |
 | `support_reply`, `support_status` | `support_notify()` in `actions/process_support.php` |
 | `student_placed` | `notify_student_placed()` in `includes/notifications.php`, called from `actions/update_contact_field.php` |
-| `student_deadline`, `student_stalled`, `task_due`, `task_overdue` | `notify_sweep()` in `includes/notifications.php`, run by `actions/process_notifications.php` when the bell first loads, at most every 15 minutes per user (`NOTIFY_SWEEP_EVERY`) |
+| `student_deadline`, `student_stalled`, `student_date`, `task_due`, `task_overdue` | `notify_sweep()` in `includes/notifications.php`, run by `actions/process_notifications.php` when the bell first loads, at most every 15 minutes per user (`NOTIFY_SWEEP_EVERY`) |
 
 Settings (constants at the top of `includes/notifications.php`): bell size 8 (`NOTIFY_BELL_SIZE`), page size 30, deadline window 7 days (`NOTIFY_DEADLINE_DAYS`), overdue reminders for 30 days (`NOTIFY_OVERDUE_DAYS`), dismissed reminders kept 45 days, read notifications deleted after 180 days (`NOTIFY_KEEP_DAYS`).
 

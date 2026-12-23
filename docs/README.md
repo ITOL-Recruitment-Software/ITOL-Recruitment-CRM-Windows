@@ -51,6 +51,7 @@ This folder is the source of truth for the whole project. When you need to chang
 | [features/festive-themes.md](features/festive-themes.md) | Christmas and New Year themes: snow, lights, sparkles, festive greetings, on/off switches |
 | [features/github.md](features/github.md) | GitHub students tab and GitHub card |
 | [features/lists-and-tags.md](features/lists-and-tags.md) | Lists & tags: course/package/company lists, tags, note types, required details |
+| [features/workflow-and-messages.md](features/workflow-and-messages.md) | Workflow steps per course, message templates with fill-ins, date reminders |
 | [features/custom-fields.md](features/custom-fields.md) | Custom fields: set up in Settings, filled in on the student page, filter and export |
 
 ### Windows app, website and releases

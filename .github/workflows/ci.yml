@@ -84,6 +84,8 @@ jobs:
         run: php tests/custom-fields/custom_fields_test.php
       - name: Run lists, tags and required details tests
         run: php tests/lists-tags/lists_tags_test.php
+      - name: Run workflow steps, message templates and reminders tests
+        run: php tests/workflow-messages/workflow_messages_test.php
 
   desktop-check:
     name: Desktop source check

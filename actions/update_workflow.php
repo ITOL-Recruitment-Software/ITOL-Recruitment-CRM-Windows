@@ -2,6 +2,7 @@
 session_start();
 require_once '../config/config.php';
 require_once '../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/workflow_steps.php';
 
 // 1. Authentication
 if (!isset($_SESSION['username'])) {
@@ -66,6 +67,31 @@ $stmt = $conn->prepare("UPDATE workflow SET status = ? WHERE contact_id = ? AND 
 $stmt->bind_param("sis", $status, $contact_id, $step_name);
 $success = $stmt->execute();
 $stmt->close();
+
+// A step the boss added after this student's steps were set up has no row yet:
+// add it, but only for a step this student's course really has.
+if ($success) {
+    $has = $conn->prepare("SELECT COUNT(*) FROM workflow WHERE contact_id = ? AND step_name = ?");
+    $has->bind_param("is", $contact_id, $step_name);
+    $has->execute();
+    $exists = (int) $has->get_result()->fetch_row()[0] > 0;
+    $has->close();
+    if (!$exists) {
+        $c = $conn->prepare("SELECT course FROM contacts WHERE id = ?");
+        $c->bind_param("i", $contact_id);
+        $c->execute();
+        $course = $c->get_result()->fetch_row()[0] ?? null;
+        $c->close();
+        if ($course !== null && wf_is_step_for($conn, $step_name, (string) $course)) {
+            $ins = $conn->prepare("INSERT INTO workflow (contact_id, step_name, status) VALUES (?, ?, ?)");
+            $ins->bind_param("iss", $contact_id, $step_name, $status);
+            $success = $ins->execute();
+            $ins->close();
+        } else {
+            $success = false;
+        }
+    }
+}
 
 echo json_encode(['success' => $success]);
 ?>

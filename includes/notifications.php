@@ -70,6 +70,8 @@ if (!function_exists('notify_types')) {
                 'description' => 'One of your students reaches their deadline within a week.', 'available' => true],
             'student_placed'   => ['label' => 'Students placed', 'icon' => 'bi-trophy', 'category' => 'students',
                 'description' => 'A student is marked as placed.', 'available' => true],
+            'student_date'     => ['label' => 'Date reminders', 'icon' => 'bi-calendar-event', 'category' => 'students',
+                'description' => 'A date in a custom field, such as a visa expiry, is coming up for one of your students.', 'available' => true],
             'student_stalled'  => ['label' => 'Students with no progress', 'icon' => 'bi-pause-circle', 'category' => 'students',
                 'description' => 'A weekly reminder about active students with no workflow steps done.', 'available' => true],
             'task_assigned'    => ['label' => 'Tasks given to me', 'icon' => 'bi-check2-square', 'category' => 'tasks',
@@ -871,6 +873,12 @@ if (!function_exists('notify_types')) {
                         ) ? 1 : 0;
                     }
                 }
+            }
+
+            // Date reminders on custom date fields (includes/date_reminders.php)
+            if (crm_table_exists($conn, 'custom_field_reminders')) {
+                require_once __DIR__ . '/date_reminders.php';
+                $made += dr_sweep($conn, $username, $isBoss, $today);
             }
 
             // Tasks due today and overdue (own list)

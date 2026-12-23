@@ -11,6 +11,8 @@ require_once __DIR__ . '/../includes/custom_fields_ui.php';
 require_once __DIR__ . '/../includes/tags.php';
 require_once __DIR__ . '/../includes/note_types.php';
 require_once __DIR__ . '/../includes/required_fields.php';
+require_once __DIR__ . '/../includes/workflow_steps.php';
+require_once __DIR__ . '/../includes/message_templates.php';
 
 $csrfToken = CsrfToken::generate();
 $timeout   = 7200;
@@ -126,12 +128,9 @@ $contact = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 if (!$contact) die("Contact not found.");
 
-// Workflow defaults
-$default_steps = [
-    "Welcome Email", "R&R Received", "Intro Call", "CV Done",
-    "2nd Call", "CV Tailoring Call", "3rd Call", "LinkedIn",
-    "Job Links", "Mock Interview"
-];
+// Workflow steps for this student's course (Settings → Workflow & messages).
+// Until the boss changes them these are the usual 10 steps, as before.
+$default_steps = wf_step_names_for($conn, (string) ($contact['course'] ?? ''));
 
 $workflow_steps = [];
 $stmt = $conn->prepare("SELECT * FROM workflow WHERE contact_id = ? ORDER BY id ASC");
@@ -199,6 +198,14 @@ try {
     error_log('contact preview: tags / note types: ' . $e->getMessage());
 }
 $pvCanTag = $pvTags && tags_can_edit((string) $current_role, (string) $username, $contact);
+
+// Message templates (Settings → Workflow & messages), filled in for this student.
+$pvMessages = [];
+try {
+    $pvMessages = mt_filled_for_contact($conn, $contact, (string) $username, cf_fields($conn), cf_values_for_contact($conn, (int) $id));
+} catch (Throwable $e) {
+    error_log('contact preview: message templates: ' . $e->getMessage());
+}
 
 // Auto-inactive if flags set
 $isPlacedFlag = ($contact['placed_transitioned'] === 'Placed');
@@ -359,6 +366,11 @@ usort($timeline, function ($a, $b) {
 .pv-missing strong { display: block; margin-bottom: 2px; }
 .pv-missing ul { margin: 6px 0 0; padding-left: 18px; }
 html[data-theme="dark"] .pv-missing { background: rgba(251, 146, 60, .12); border-color: rgba(251, 146, 60, .35); color: #fdba74; }
+.msg-warn { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: .82rem; }
+.msg-done { margin: 4px 0 0; font-size: .82rem; font-weight: 600; color: #047857; }
+#msgBody { font-family: inherit; line-height: 1.5; resize: vertical; min-height: 200px; }
+html[data-theme="dark"] .msg-warn { background: rgba(251, 146, 60, .12); border-color: rgba(251, 146, 60, .35); color: #fdba74; }
+html[data-theme="dark"] .msg-done { color: #6ee7b7; }
 html[data-theme="dark"] .pv-tags__edit { color: #5eead4; border-color: rgba(94, 234, 212, .5); }
 .tag-pick { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .tag-pick__opt { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid rgba(15, 23, 42, .12); border-radius: 10px; cursor: pointer; font-size: .88rem; }
@@ -586,6 +598,11 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                 <a href="ATS_dashboard.php?contact_id=<?= (int)$id ?>" class="edit-btn" title="Check this candidate's CV against a job">
                     ATS check
                 </a>
+                <?php if ($pvMessages): ?>
+                <button type="button" class="edit-btn" data-msg-open title="A ready-made message filled in for this student">
+                    Message
+                </button>
+                <?php endif; ?>
                 <?php if ($current_role === 'boss'): ?>
                 <a href="editContact.php?id=<?= (int)$id ?>" class="edit-btn">
                     Edit
@@ -890,7 +907,7 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                                 $cssStatus = str_replace(' ', '-', $status);
                             ?>
                             <div class="step-item"
-                                 onclick="toggleStep(<?php echo $id; ?>, '<?php echo addslashes($step_name); ?>', '<?php echo $status; ?>')">
+                                 onclick="toggleStep(<?php echo (int) $id; ?>, <?= htmlspecialchars(json_encode($step_name, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode((string) $status), ENT_QUOTES, 'UTF-8') ?>)">
                                 <div class="step-circle status-<?php echo $cssStatus; ?>"></div>
                                 <span class="step-label"><?php echo htmlspecialchars($step_name); ?></span>
                             </div>
@@ -1239,6 +1256,43 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
 </div>
 <?php endif; ?>
 
+<?php if ($pvMessages): ?>
+<!-- Message templates (assets/js/message-templates.js) -->
+<script type="application/json" id="msgTemplates"><?= json_encode($pvMessages, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
+<div id="msgModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="msgTitle" style="--crm-modal-width:620px;" data-email="<?= htmlspecialchars(trim((string) ($contact['email'] ?? ''))) ?>">
+    <div class="crm-modal__dialog">
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="msgTitle">Message</h2>
+                <p class="crm-modal__subtitle">Filled in for <?= htmlspecialchars(trim(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? ''))) ?>. Change anything before you copy it.</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <div class="crm-field">
+                <label for="msgPick">Template</label>
+                <select id="msgPick"></select>
+            </div>
+            <p class="msg-warn" id="msgWarn" hidden></p>
+            <div class="crm-field" id="msgSubjectWrap">
+                <label for="msgSubject">Subject</label>
+                <input type="text" id="msgSubject" maxlength="200">
+            </div>
+            <div class="crm-field">
+                <label for="msgBody">Message</label>
+                <textarea id="msgBody" rows="11"></textarea>
+            </div>
+            <p class="msg-done" id="msgDone" role="status" hidden></p>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Close</button>
+            <a class="crm-btn crm-btn--ghost" id="msgMail" href="#" style="text-decoration:none;" hidden>Open in email</a>
+            <button type="button" class="crm-btn crm-btn--primary" id="msgCopy">Copy message</button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <div id="fileModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="fileModalTitle">
     <form class="crm-modal__dialog" id="fileForm" novalidate>
         <div class="crm-modal__header">
@@ -1568,5 +1622,6 @@ async function toggleStep(contactId, stepName, currentStatus) {
 <script src="<?= crm_asset_url('js/github.js') ?>"></script>
 <script src="<?= crm_asset_url('js/custom-fields.js') ?>"></script>
 <?php if ($pvCanTag): ?><script src="<?= crm_asset_url('js/contact-tags.js') ?>"></script><?php endif; ?>
+<?php if ($pvMessages): ?><script src="<?= crm_asset_url('js/message-templates.js') ?>"></script><?php endif; ?>
 </body>
 </html>

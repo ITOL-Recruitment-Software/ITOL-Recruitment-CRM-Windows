@@ -25,6 +25,7 @@ Columns below come from the migrations in `database/migrations/` and from the SQ
 | `contact_duplicate_ignores` | Pairs of contacts marked "Not duplicates" | Created by `includes/contact_duplicates.php`; same as `2026_12_30` | Contacts → Duplicates |
 | `custom_fields`, `custom_field_values` | Custom fields set up in Settings, and each student's values | Created by `includes/custom_fields.php`; same as `2026_12_29` | Settings → Custom fields, student page, Edit contact, Contacts filter, export |
 | `crm_list_items`, `contact_tags`, `note_type_links`, `crm_required_fields` | Lists (courses, packages, companies, tags, note types), each student's tags, each note's type, required details | Created by `includes/crm_lists.php`, `tags.php`, `note_types.php`, `required_fields.php`; same as `2027_01_01` | Settings → Lists & tags, Contacts, student page, Edit contact, Reports |
+| `workflow_step_templates`, `message_templates`, `custom_field_reminders` | Workflow steps (empty = the usual 10), message templates, reminders on custom date fields | Created by `includes/workflow_steps.php`, `message_templates.php`, `date_reminders.php`; same as `2027_01_02` | Settings → Workflow & messages and Custom fields, student page, notifications |
 
 Tables referenced by old, unused code and **not** created anywhere: `applications` (`actions/save_application.php`, `atsSystem/apply.php`), `crm_ai_chat` (`api/gemini-chat.php`), `user_activity_log` (`system/log_activity.php`).
 

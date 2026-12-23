@@ -47,9 +47,11 @@ They must sign out and in again. Don't edit a developer's row in Settings afterw
 
 ## Change the workflow steps
 
-The ten steps are written in three places, and existing students already have rows with the old names.
+**Add, hide, reorder or limit a step to some courses:** Settings → Workflow & messages, no code needed. Students keep their progress. See [features/workflow-and-messages.md](features/workflow-and-messages.md).
 
-1. `pages/contact_preview.php`: `$default_steps`. Used to create the steps for a student the first time their page is opened.
+To change the usual ten steps in code (used until the boss changes them in Settings, and by Reports and the dashboard), they are written in three places, and existing students already have rows with the old names.
+
+1. `includes/workflow_steps.php`: `CRM_DEFAULT_WORKFLOW_STEPS`. Used by the student page while nothing is stored in Settings.
 2. `includes/reports_data.php`: `rp_stages()`. Reports' pipeline and "stage".
 3. `pages/Boss_dashboard.php`: the `ORDER BY FIELD(w.step_name, …)` list in the workflow completion query.
 4. Existing data:
