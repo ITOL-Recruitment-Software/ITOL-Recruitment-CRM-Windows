@@ -25,7 +25,7 @@ One student's page: `pages/contact_preview.php?id=<contact id>`. Opened from Con
 | **Dates, Package & Guarantee** | Enrolled, start and deadline dates, package, course, guarantee | Edit Contact |
 | **No-Guarantee Details** | For students without a guarantee: exam passed date, time taken, payment missed, failed exam, other reason ([contacts.md](contacts.md#no-guarantee-tracking)) | Edit Contact (bosses see an Edit button on the card) |
 | **Placement Details** | Placement date with **Change date** (or **Add date** if missing), placed company and job title | `actions/update_contact_field.php` (`action: update_placement`) |
-| **Workflow Progress** | The ten workflow steps, each ticked or not | `actions/update_workflow.php` |
+| **Workflow Progress** | The workflow steps for the student's course (the usual ten unless changed in Settings → Workflow & messages), each ticked or not | `actions/update_workflow.php` |
 | **Activity Timeline** | Notes, calls, emails and job links, newest first | |
 | **Notices Sent** | 1st, 2nd and 3rd notice tick boxes | `actions/update_notices.php` |
 | **Uploaded Files** | Files with open/download and delete; **Upload** popup | `actions/add_file.php`, `actions/download_file.php`, `actions/delete_file.php` |
@@ -64,7 +64,8 @@ Notes are plain text up to 5,000 characters. `created_by` is the signed-in user.
 
 ## Things the page changes just by being opened
 
-- If the student has no workflow rows yet, it creates the ten default steps (all incomplete).
+- If the student has no workflow rows yet, it creates their steps (all incomplete).
+- **Message** (when there are message templates for the student's course) opens them filled in for the student, to copy or open in email. See [workflow-and-messages.md](workflow-and-messages.md).
 - If today is exactly the student's `end_date`, it sets `deadline_reached = 1, active = 0`.
 - If the student is placed, opted out, a defaulter or No Contact, it sets `active = 0`.
 
@@ -87,7 +88,7 @@ Notes are plain text up to 5,000 characters. `created_by` is the signed-in user.
 
 | To change… | Edit |
 |---|---|
-| The workflow steps | `$default_steps` here, plus the other places listed in [how-to.md](../how-to.md#change-the-workflow-steps) |
+| The workflow steps | Settings → Workflow & messages. See [how-to.md](../how-to.md#change-the-workflow-steps) |
 | Allowed upload types or size | `$allowedTypes` and `$maxSize` in `actions/add_file.php` |
 | Which files open in the browser | `CRM_UPLOAD_INLINE_TYPES` in `includes/uploads.php` (keep HTML and SVG out) |
 | The deadline badge thresholds | The `Deadline helpers` block (`$diff <= 30`) |

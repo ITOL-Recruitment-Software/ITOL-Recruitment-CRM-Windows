@@ -1061,3 +1061,26 @@ html[data-theme="dark"] .lt-item { border-color: rgba(255, 255, 255, 0.07); }
 html[data-theme="dark"] .lt-note { background: rgba(45, 212, 191, 0.1); color: #5eead4; }
 html[data-theme="dark"] .lt-item__used { color: #94a3b8; }
 html[data-theme="dark"] .lt-colour { border-color: rgba(255, 255, 255, 0.12); }
+/* Workflow & messages tab, date reminders (v1.0.4) */
+.wf-name { align-items: flex-start; }
+.wf-num { flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 0.74rem; font-weight: 800; background: rgba(0, 178, 169, 0.12); color: #0f766e; margin-top: 1px; }
+.wf-name strong, .mt-summary strong { font-size: 0.92rem; }
+.mt-summary { display: flex; flex-direction: column; min-width: 0; }
+.mt-summary .cf-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-fillins { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }
+.mt-fillin { width: auto; border: 1px solid rgba(0, 178, 169, 0.35); background: rgba(0, 178, 169, 0.07); color: #0f766e; border-radius: 999px; padding: 3px 10px; font-size: 0.76rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+.mt-fillin:hover { background: rgba(0, 178, 169, 0.15); }
+.mt-fillin:focus-visible { outline: 2px solid var(--color-vibrant-teal, #00b2a9); outline-offset: 1px; }
+.mt-fillin--cf { border-color: rgba(99, 102, 241, 0.35); background: rgba(99, 102, 241, 0.07); color: #4338ca; }
+#mt_body { font-family: inherit; line-height: 1.5; resize: vertical; }
+.cf-remind { border: 1px solid rgba(15, 23, 42, 0.1); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
+.cf-remind legend { font-size: 0.85rem; font-weight: 700; padding: 0 6px; }
+.cf-remind__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 0.88rem; }
+.cf-remind__row label { font-weight: 600; }
+.cf-remind__row input { width: 90px !important; }
+.cf-sub--remind { color: #b45309; }
+html[data-theme="dark"] .wf-num { background: rgba(45, 212, 191, 0.15); color: #5eead4; }
+html[data-theme="dark"] .mt-fillin { color: #5eead4; border-color: rgba(94, 234, 212, 0.35); background: rgba(45, 212, 191, 0.08); }
+html[data-theme="dark"] .mt-fillin--cf { color: #a5b4fc; border-color: rgba(165, 180, 252, 0.35); background: rgba(129, 140, 248, 0.1); }
+html[data-theme="dark"] .cf-remind { border-color: rgba(255, 255, 255, 0.12); }
+html[data-theme="dark"] .cf-sub--remind { color: #fcd34d; }

@@ -26,9 +26,13 @@ Management, Recruitment, Mentor or Developer (`crm_departments()` in `includes/d
 
 `settings.php?tab=lists`: courses, packages and companies offered in the CRM (with course colours), tags for students, note types, and which details are required to save a student or before marking them Placed. See [lists-and-tags.md](lists-and-tags.md).
 
+## Workflow & messages tab
+
+`settings.php?tab=workflow`: the workflow steps on the student page (add, hide, reorder, limit to courses) and message templates with fill-ins. See [workflow-and-messages.md](workflow-and-messages.md).
+
 ## Custom fields tab
 
-`settings.php?tab=fields`: add, edit, reorder and hide the extra fields shown on every student. See [custom-fields.md](custom-fields.md).
+`settings.php?tab=fields`: add, edit, reorder and hide the extra fields shown on every student. A date field can have a reminder N days before. See [custom-fields.md](custom-fields.md).
 
 ## System tab
 

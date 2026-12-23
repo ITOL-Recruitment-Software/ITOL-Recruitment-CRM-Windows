@@ -32,6 +32,9 @@ require_once __DIR__ . '/../includes/crm_lists.php';
 require_once __DIR__ . '/../includes/tags.php';
 require_once __DIR__ . '/../includes/note_types.php';
 require_once __DIR__ . '/../includes/required_fields.php';
+require_once __DIR__ . '/../includes/workflow_steps.php';
+require_once __DIR__ . '/../includes/message_templates.php';
+require_once __DIR__ . '/../includes/date_reminders.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -96,7 +99,7 @@ $departments  = crm_departments();
 $roles        = ['staff' => 'Staff', 'manager' => 'Manager', 'boss' => 'Boss'];
 
 $activeTab = $_GET['tab'] ?? 'users';
-if (!in_array($activeTab, ['users', 'fields', 'lists', 'system', 'security'], true)) {
+if (!in_array($activeTab, ['users', 'fields', 'lists', 'workflow', 'system', 'security'], true)) {
     $activeTab = 'users';
 }
 
@@ -422,12 +425,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'show_in_list' => !empty($_POST['show_in_list']), 'on_create' => !empty($_POST['on_create']),
                             'on_dashboard' => !empty($_POST['on_dashboard']),
                         ]]);
+                    } elseif (($remindDays = dr_clean_days($_POST['remind_days'] ?? '')) === false && ($existing['type'] ?? $def['type']) === 'date') {
+                        settings_flash('Remind between 1 and ' . DR_MAX_DAYS . ' days before, or leave it empty for no reminder.', 'error');
                     } elseif ($existing) {
                         cf_update_field($conn, $cfId, $def);
+                        if ($existing['type'] === 'date') {
+                            dr_save($conn, $cfId, $remindDays ?: null, !empty($_POST['remind_boss']), $username);
+                        }
                         settings_flash('Saved ' . $def['label'] . '.', 'success');
                         settings_audit($conn, $hasAudit, $username, 'field.update', 'Custom field: ' . $def['label']);
                     } else {
-                        cf_create_field($conn, $def, $username);
+                        $newId = cf_create_field($conn, $def, $username);
+                        if ($def['type'] === 'date' && $remindDays) {
+                            dr_save($conn, $newId, $remindDays, !empty($_POST['remind_boss']), $username);
+                        }
                         settings_flash('Added ' . $def['label'] . '. It shows on every student page now.', 'success');
                         settings_audit($conn, $hasAudit, $username, 'field.create', 'Custom field: ' . $def['label'] . ' (' . CF_TYPES[$def['type']] . ')');
                     }
@@ -447,6 +458,79 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $e) {
             error_log('settings: custom fields: ' . $e->getMessage());
             settings_flash('Could not save the field. Please try again.', 'error');
+        }
+    }
+
+    if (str_starts_with($action, 'wf_') || str_starts_with($action, 'mt_')) {
+        // Workflow steps (includes/workflow_steps.php) and message templates (includes/message_templates.php)
+        $redirectTab = 'workflow';
+        $itemId = (int) ($_POST['item_id'] ?? 0);
+        $knownCourses = crm_list_values($conn, 'course');
+        try {
+            if ($action === 'wf_add') {
+                [$clean, $error] = wf_clean($_POST, $knownCourses);
+                if ($clean === null) {
+                    settings_flash($error, 'error', ['modal' => 'wf', 'id' => 0, 'old' => ['name' => (string) ($_POST['name'] ?? ''), 'courses' => array_values(array_filter((array) ($_POST['courses'] ?? []), 'is_string'))]]);
+                } else {
+                    wf_add($conn, $clean['name'], $clean['courses'], $username);
+                    settings_flash('Added the step ' . $clean['name'] . '. Students see it on their page now.', 'success');
+                    settings_audit($conn, $hasAudit, $username, 'workflow.add', 'Step: ' . $clean['name'] . ($clean['courses'] ? ' (' . implode(', ', $clean['courses']) . ')' : ''));
+                }
+            } elseif (str_starts_with($action, 'wf_')) {
+                if ($itemId === 0) {
+                    // One of the usual steps, not stored yet: store them, then find it.
+                    wf_seed($conn, $username);
+                    $step = wf_find($conn, (string) ($_POST['item_name'] ?? ''));
+                } else {
+                    $step = wf_get($conn, $itemId);
+                }
+                if (!$step) {
+                    settings_flash('That step no longer exists.', 'error');
+                } elseif ($action === 'wf_courses') {
+                    [$clean] = wf_clean(['name' => $step['name'], 'courses' => $_POST['courses'] ?? []], $knownCourses);
+                    wf_set_courses($conn, $step['id'], $clean['courses']);
+                    settings_flash('Saved ' . $step['name'] . '.', 'success');
+                    settings_audit($conn, $hasAudit, $username, 'workflow.courses', 'Step: ' . $step['name'] . ' → ' . ($clean['courses'] ? implode(', ', $clean['courses']) : 'every course'));
+                } elseif ($action === 'wf_toggle') {
+                    wf_set_active($conn, $step['id'], !$step['active']);
+                    settings_flash(($step['active'] ? 'Hid ' : 'Showing ') . $step['name'] . ($step['active'] ? '. Students keep their progress on it.' : ' again, with students\' progress.'), 'success');
+                    settings_audit($conn, $hasAudit, $username, $step['active'] ? 'workflow.hide' : 'workflow.show', 'Step: ' . $step['name']);
+                } elseif ($action === 'wf_move') {
+                    wf_move($conn, $step['id'], ($_POST['direction'] ?? '') === 'up' ? -1 : 1);
+                }
+            } elseif ($action === 'mt_save') {
+                $existing = $itemId > 0 ? mt_get($conn, $itemId) : null;
+                [$clean, $error] = mt_clean($_POST, $knownCourses);
+                if ($itemId > 0 && !$existing) {
+                    settings_flash('That template no longer exists.', 'error');
+                } elseif ($clean === null) {
+                    settings_flash($error, 'error', ['modal' => 'mt', 'id' => $itemId, 'old' => [
+                        'name' => (string) ($_POST['name'] ?? ''), 'subject' => (string) ($_POST['subject'] ?? ''), 'body' => (string) ($_POST['body'] ?? ''),
+                        'courses' => array_values(array_filter((array) ($_POST['courses'] ?? []), 'is_string')),
+                    ]]);
+                } else {
+                    mt_save($conn, $itemId, $clean, $username);
+                    $unknown = mt_unknown_fillins($clean['subject'] . "\n" . $clean['body'], cf_fields($conn));
+                    settings_flash('Saved ' . $clean['name'] . '.' . ($unknown ? ' Note: ' . implode(', ', $unknown) . ($unknown === [reset($unknown)] ? " isn't a fill-in" : " aren't fill-ins") . ', so ' . (count($unknown) === 1 ? 'it stays' : 'they stay') . ' as typed.' : ''), $unknown ? 'error' : 'success');
+                    settings_audit($conn, $hasAudit, $username, $existing ? 'template.update' : 'template.add', 'Message template: ' . $clean['name']);
+                }
+            } elseif ($action === 'mt_toggle' || $action === 'mt_move') {
+                $t = mt_get($conn, $itemId);
+                if (!$t) {
+                    settings_flash('That template no longer exists.', 'error');
+                } elseif ($action === 'mt_toggle') {
+                    mt_set_active($conn, $t['id'], !$t['active']);
+                    settings_flash(($t['active'] ? 'Hid ' : 'Showing ') . $t['name'] . '.', 'success');
+                    settings_audit($conn, $hasAudit, $username, $t['active'] ? 'template.hide' : 'template.show', 'Message template: ' . $t['name']);
+                } else {
+                    mt_move($conn, $t['id'], ($_POST['direction'] ?? '') === 'up' ? -1 : 1);
+                }
+            }
+        } catch (DomainException | LengthException $e) {
+            settings_flash($e->getMessage(), 'error');
+        } catch (Throwable $e) {
+            error_log('settings: workflow / templates: ' . $e->getMessage());
+            settings_flash('Could not save. Please try again.', 'error');
         }
     }
 
@@ -619,6 +703,31 @@ if ($activeTab === 'security' && $hasAudit) {
 }
 
 // Custom fields tab data
+// Workflow & messages tab
+$wfSteps = [];
+$wfDone = [];
+$mtList = [];
+$wfError = '';
+if ($activeTab === 'workflow') {
+    try {
+        $wfSteps = wf_steps($conn, true);
+        $wfDone = wf_done_counts($conn);
+        $mtList = mt_all($conn, true);
+    } catch (Throwable $e) {
+        error_log('settings: workflow: ' . $e->getMessage());
+        $wfError = 'This needs a one-off database update: run database/migrations/2027_01_02_workflow_templates_reminders.sql.';
+    }
+}
+// Date reminders, shown in the Custom fields tab
+$cfReminders = [];
+if ($activeTab === 'fields') {
+    try {
+        $cfReminders = dr_all($conn);
+    } catch (Throwable $e) {
+        error_log('settings: reminders: ' . $e->getMessage());
+    }
+}
+
 // Lists & tags tab
 $listData = [];
 $listUsage = [];
@@ -748,6 +857,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             </a>
             <a href="settings.php?tab=lists" class="set-tab <?= $activeTab === 'lists' ? 'active' : '' ?>" <?= $activeTab === 'lists' ? 'aria-current="page"' : '' ?>>
                 Lists &amp; tags
+            </a>
+            <a href="settings.php?tab=workflow" class="set-tab <?= $activeTab === 'workflow' ? 'active' : '' ?>" <?= $activeTab === 'workflow' ? 'aria-current="page"' : '' ?>>
+                Workflow &amp; messages
             </a>
             <a href="settings.php?tab=system" class="set-tab <?= $activeTab === 'system' ? 'active' : '' ?>" <?= $activeTab === 'system' ? 'aria-current="page"' : '' ?>>
                 System
@@ -1114,7 +1226,8 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <tbody>
                     <?php $cfIds = array_keys($cfFields); foreach ($cfFields as $f): $i = array_search($f['id'], $cfIds, true);
                         $payload = json_encode(['id' => $f['id'], 'label' => $f['label'], 'type' => $f['type'], 'options' => implode("\n", $f['options']), 'help' => $f['help'], 'staff_can_edit' => $f['staff_can_edit'],
-                            'section' => $f['section'], 'courses' => $f['courses'], 'show_in_list' => $f['show_in_list'], 'on_create' => $f['on_create'], 'on_dashboard' => $f['on_dashboard']], $jsonFlags);
+                            'section' => $f['section'], 'courses' => $f['courses'], 'show_in_list' => $f['show_in_list'], 'on_create' => $f['on_create'], 'on_dashboard' => $f['on_dashboard'],
+                            'remind_days' => $cfReminders[$f['id']]['days'] ?? 0, 'remind_boss' => $cfReminders[$f['id']]['boss'] ?? false], $jsonFlags);
                         $where = array_filter([$f['show_in_list'] ? 'Contacts column' : '', $f['on_create'] ? 'New contact' : '', $f['on_dashboard'] ? 'Dashboard' : '']); ?>
                         <tr class="<?= $f['active'] ? '' : 'is-inactive' ?>">
                             <td class="cf-col-order">
@@ -1132,6 +1245,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                                 <?php if ($f['type'] === 'select' || $f['type'] === 'multi'): ?><span class="cf-sub"><?= $h(implode(' · ', $f['options'])) ?></span><?php endif; ?>
                                 <?php if ($f['courses']): ?><span class="cf-sub">Only for: <?= $h(implode(', ', $f['courses'])) ?></span><?php endif; ?>
                                 <?php if ($where): ?><span class="cf-sub">Also on: <?= $h(implode(' · ', $where)) ?></span><?php endif; ?>
+                                <?php if ($f['type'] === 'date' && isset($cfReminders[$f['id']])): $rm = $cfReminders[$f['id']]; ?><span class="cf-sub cf-sub--remind">Reminder <?= (int) $rm['days'] ?> day<?= $rm['days'] === 1 ? '' : 's' ?> before<?= $rm['boss'] ? ', to the advisor and bosses' : ', to the advisor' ?></span><?php endif; ?>
                                 <?php if ($f['help'] !== ''): ?><span class="cf-sub"><?= $h($f['help']) ?></span><?php endif; ?>
                             </td>
                             <td class="set-nowrap"><?= $h(CF_TYPES[$f['type']] ?? $f['type']) ?></td>
@@ -1232,6 +1346,19 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <input type="checkbox" id="cf_staff" name="staff_can_edit" value="1" checked>
                     <span><strong>Staff can edit</strong><span>Staff can fill it in on their own students. Untick to make it boss only.</span></span>
                 </label>
+                <fieldset class="cf-remind" id="cf_remind_wrap" hidden>
+                    <legend>Reminder</legend>
+                    <div class="cf-remind__row">
+                        <label for="cf_remind_days">Alert the advisor</label>
+                        <input type="number" id="cf_remind_days" name="remind_days" min="1" max="<?= DR_MAX_DAYS ?>" inputmode="numeric" placeholder="—">
+                        <span>days before the date</span>
+                    </div>
+                    <label class="cf-check">
+                        <input type="checkbox" id="cf_remind_boss" name="remind_boss" value="1">
+                        <span><strong>Tell bosses too</strong><span>Bosses get the alert for every student, not just their own.</span></span>
+                    </label>
+                    <p class="crm-field__hint">Leave the days empty for no reminder. Alerts arrive in the bell for active students, once per student and date.</p>
+                </fieldset>
                 <details class="cf-more" id="cf_more">
                     <summary>Where it shows</summary>
                     <fieldset class="cf-courses">
@@ -1263,6 +1390,196 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             </div>
         </form>
     </div>
+    <?php endif; ?>
+
+    <?php if ($activeTab === 'workflow'): ?>
+    <!-- ════════════ WORKFLOW & MESSAGES ════════════ -->
+    <?php if ($wfError): ?>
+        <section class="set-card"><p class="set-muted"><?= $h($wfError) ?></p></section>
+    <?php else: $wfCourses = crm_list_values($conn, 'course'); $wfIsDefault = $wfSteps && $wfSteps[0]['id'] === 0; ?>
+    <div class="lt-grid wf-grid">
+        <section class="set-card lt-card" id="workflow-steps">
+            <div class="set-toolbar">
+                <div>
+                    <h2>Workflow steps</h2>
+                    <p class="set-muted">The steps on each student's page, ticked off as they progress. A step can be for some courses only. Students keep their progress when steps are reordered or hidden.</p>
+                </div>
+                <button type="button" class="set-btn set-btn--primary" data-wf-add>Add step</button>
+            </div>
+            <?php if ($wfIsDefault): ?><p class="lt-note">These are the CRM's usual 10 steps. Your first change saves a copy you can then change.</p><?php endif; ?>
+            <p class="lt-note">Progress is saved by step name, so names can't be changed. Hide a step and add the new name instead. Reports and the dashboard keep counting the usual 10 steps.</p>
+            <ul class="lt-list">
+                <?php $n = count($wfSteps); foreach ($wfSteps as $i => $st): $done = (int) ($wfDone[$st['name']] ?? 0);
+                    $payload = json_encode(['id' => $st['id'], 'name' => $st['name'], 'courses' => $st['courses']], $jsonFlags); ?>
+                <li class="lt-item<?= $st['active'] ? '' : ' is-inactive' ?>">
+                    <form method="POST" class="cf-move">
+                        <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                        <input type="hidden" name="action" value="wf_move">
+                        <input type="hidden" name="item_id" value="<?= (int) $st['id'] ?>">
+                        <input type="hidden" name="item_name" value="<?= $h($st['name']) ?>">
+                        <button type="submit" name="direction" value="up" class="cf-move__btn" aria-label="Move <?= $h($st['name']) ?> up"<?= $i === 0 ? ' disabled' : '' ?>>&#9650;</button>
+                        <button type="submit" name="direction" value="down" class="cf-move__btn" aria-label="Move <?= $h($st['name']) ?> down"<?= $i === $n - 1 ? ' disabled' : '' ?>>&#9660;</button>
+                    </form>
+                    <span class="lt-item__name wf-name">
+                        <span class="wf-num" aria-hidden="true"><?= $i + 1 ?></span>
+                        <span>
+                            <strong><?= $h($st['name']) ?></strong><?php if (!$st['active']): ?> <span class="cf-hidden-tag">Hidden</span><?php endif; ?>
+                            <span class="cf-sub"><?= $st['courses'] ? 'Only for: ' . $h(implode(', ', $st['courses'])) : 'Every course' ?></span>
+                        </span>
+                    </span>
+                    <span class="lt-item__used"><?= $done ?> done</span>
+                    <span class="cf-actions">
+                        <button type="button" class="set-btn" data-wf-edit="<?= $h($payload) ?>">Courses</button>
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                            <input type="hidden" name="action" value="wf_toggle">
+                            <input type="hidden" name="item_id" value="<?= (int) $st['id'] ?>">
+                            <input type="hidden" name="item_name" value="<?= $h($st['name']) ?>">
+                            <button type="submit" class="set-btn"><?= $st['active'] ? 'Hide' : 'Show' ?></button>
+                        </form>
+                    </span>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+
+        <section class="set-card lt-card" id="message-templates">
+            <div class="set-toolbar">
+                <div>
+                    <h2>Message templates</h2>
+                    <p class="set-muted">Ready-made messages with fill-ins such as {first name}. On a student's page, <strong>Message</strong> fills them in for that student to copy or open in email. The CRM sends nothing itself.</p>
+                </div>
+                <button type="button" class="set-btn set-btn--primary" data-mt-add>Add template</button>
+            </div>
+            <?php if (!$mtList): ?>
+                <p class="set-muted lt-empty">None yet. For example: Welcome email, CV reminder, Interview tips.</p>
+            <?php else: ?>
+            <ul class="lt-list">
+                <?php $n = count($mtList); foreach ($mtList as $i => $t):
+                    $payload = json_encode(['id' => $t['id'], 'name' => $t['name'], 'subject' => $t['subject'], 'body' => $t['body'], 'courses' => $t['courses']], $jsonFlags); ?>
+                <li class="lt-item<?= $t['active'] ? '' : ' is-inactive' ?>">
+                    <form method="POST" class="cf-move">
+                        <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                        <input type="hidden" name="action" value="mt_move">
+                        <input type="hidden" name="item_id" value="<?= (int) $t['id'] ?>">
+                        <button type="submit" name="direction" value="up" class="cf-move__btn" aria-label="Move <?= $h($t['name']) ?> up"<?= $i === 0 ? ' disabled' : '' ?>>&#9650;</button>
+                        <button type="submit" name="direction" value="down" class="cf-move__btn" aria-label="Move <?= $h($t['name']) ?> down"<?= $i === $n - 1 ? ' disabled' : '' ?>>&#9660;</button>
+                    </form>
+                    <span class="lt-item__name">
+                        <span class="mt-summary">
+                            <strong><?= $h($t['name']) ?></strong><?php if (!$t['active']): ?> <span class="cf-hidden-tag">Hidden</span><?php endif; ?>
+                            <span class="cf-sub"><?= $h($t['subject'] !== '' ? $t['subject'] : mb_strimwidth(str_replace("\n", ' ', $t['body']), 0, 80, '…')) ?></span>
+                            <?php if ($t['courses']): ?><span class="cf-sub">Only for: <?= $h(implode(', ', $t['courses'])) ?></span><?php endif; ?>
+                        </span>
+                    </span>
+                    <span></span>
+                    <span class="cf-actions">
+                        <button type="button" class="set-btn" data-mt-edit="<?= $h($payload) ?>">Edit</button>
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                            <input type="hidden" name="action" value="mt_toggle">
+                            <input type="hidden" name="item_id" value="<?= (int) $t['id'] ?>">
+                            <button type="submit" class="set-btn"><?= $t['active'] ? 'Hide' : 'Show' ?></button>
+                        </form>
+                    </span>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endif; ?>
+        </section>
+    </div>
+
+    <div id="wfModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="wfTitle" style="--crm-modal-width:520px;">
+        <form method="POST" class="crm-modal__dialog">
+            <div class="crm-modal__header">
+                <div>
+                    <h2 class="crm-modal__title" id="wfTitle">Add step</h2>
+                    <p class="crm-modal__subtitle" id="wfSubtitle">Added at the end. Move it up afterwards if needed.</p>
+                </div>
+                <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="crm-modal__body">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" id="wf_action" value="wf_add">
+                <input type="hidden" name="item_id" id="wf_id" value="0">
+                <input type="hidden" name="item_name" id="wf_item_name" value="">
+                <p class="crm-modal__error" id="wfError" role="alert" hidden></p>
+                <div class="crm-field">
+                    <label for="wf_name">Step name</label>
+                    <input type="text" id="wf_name" name="name" maxlength="<?= WF_MAX_NAME ?>" required autocomplete="off" placeholder="e.g. Portfolio review">
+                    <p class="crm-field__hint" id="wf_name_hint" hidden>Progress is saved by name, so it can't be changed.</p>
+                </div>
+                <fieldset class="cf-courses">
+                    <legend>Courses</legend>
+                    <p class="crm-field__hint">Leave all unticked for every course.</p>
+                    <div class="cf-courses__grid">
+                        <?php foreach ($wfCourses as $course): ?>
+                        <label class="cf-course"><input type="checkbox" name="courses[]" value="<?= $h($course) ?>" data-wf-course><span><?= $h($course) ?></span></label>
+                        <?php endforeach; ?>
+                    </div>
+                </fieldset>
+            </div>
+            <div class="crm-modal__footer">
+                <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+                <button type="submit" class="crm-btn crm-btn--primary" id="wfSubmit">Add step</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="mtModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtTitle" style="--crm-modal-width:680px;">
+        <form method="POST" class="crm-modal__dialog">
+            <div class="crm-modal__header">
+                <div>
+                    <h2 class="crm-modal__title" id="mtTitle">Add template</h2>
+                    <p class="crm-modal__subtitle">Click a fill-in to add it where the cursor is.</p>
+                </div>
+                <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="crm-modal__body">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="mt_save">
+                <input type="hidden" name="item_id" id="mt_id" value="0">
+                <p class="crm-modal__error" id="mtError" role="alert" hidden></p>
+                <div class="crm-field">
+                    <label for="mt_name">Name</label>
+                    <input type="text" id="mt_name" name="name" maxlength="<?= MT_MAX_NAME ?>" required autocomplete="off" placeholder="e.g. Welcome email">
+                </div>
+                <div class="crm-field">
+                    <label for="mt_subject">Subject <span class="cf-optional">(optional, for emails)</span></label>
+                    <input type="text" id="mt_subject" name="subject" maxlength="<?= MT_MAX_SUBJECT ?>" autocomplete="off" placeholder="e.g. Welcome to your {course} course, {first name}">
+                </div>
+                <div class="crm-field">
+                    <label for="mt_body">Message</label>
+                    <textarea id="mt_body" name="body" rows="9" maxlength="<?= MT_MAX_BODY ?>" required placeholder="Hi {first name},&#10;&#10;I'm {advisor}, your advisor for {course}…"></textarea>
+                </div>
+                <div class="mt-fillins" role="group" aria-label="Fill-ins">
+                    <?php foreach (MT_FILLINS as $key => $what): ?>
+                    <button type="button" class="mt-fillin" data-fillin="{<?= $h($key) ?>}" title="<?= $h($what) ?>">{<?= $h($key) ?>}</button>
+                    <?php endforeach; ?>
+                    <?php foreach (cf_fields($conn) as $f): if (array_key_exists(mt_key($f['label']), MT_FILLINS)) continue; ?>
+                    <button type="button" class="mt-fillin mt-fillin--cf" data-fillin="{<?= $h($f['label']) ?>}" title="Custom field">{<?= $h($f['label']) ?>}</button>
+                    <?php endforeach; ?>
+                </div>
+                <details class="cf-more" id="mt_more">
+                    <summary>Courses</summary>
+                    <fieldset class="cf-courses">
+                        <legend class="sr-only">Courses</legend>
+                        <p class="crm-field__hint">Leave all unticked to offer it for every course.</p>
+                        <div class="cf-courses__grid">
+                            <?php foreach ($wfCourses as $course): ?>
+                            <label class="cf-course"><input type="checkbox" name="courses[]" value="<?= $h($course) ?>" data-mt-course><span><?= $h($course) ?></span></label>
+                            <?php endforeach; ?>
+                        </div>
+                    </fieldset>
+                </details>
+            </div>
+            <div class="crm-modal__footer">
+                <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+                <button type="submit" class="crm-btn crm-btn--primary" id="mtSubmit">Add template</button>
+            </div>
+        </form>
+    </div>
+    <?php endif; ?>
     <?php endif; ?>
 
     <?php if ($activeTab === 'lists'): ?>
@@ -1669,6 +1986,75 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     });
   }
 
+  // Workflow steps: add / courses popup
+  var wfModal = document.getElementById('wfModal');
+  function wfOpen(f, error) {
+    if (!wfModal) return;
+    f = f || {};
+    var isNew = !f.name || f.isNew;
+    document.getElementById('wf_action').value = isNew ? 'wf_add' : 'wf_courses';
+    document.getElementById('wf_id').value = f.id || 0;
+    document.getElementById('wf_item_name').value = isNew ? '' : (f.name || '');
+    var name = document.getElementById('wf_name');
+    name.value = f.name || '';
+    name.readOnly = !isNew;
+    document.getElementById('wf_name_hint').hidden = isNew;
+    var courses = f.courses || [];
+    wfModal.querySelectorAll('[data-wf-course]').forEach(function (b) { b.checked = courses.indexOf(b.value) !== -1; });
+    document.getElementById('wfTitle').textContent = isNew ? 'Add step' : 'Courses for ' + f.name;
+    document.getElementById('wfSubtitle').textContent = isNew ? 'Added at the end. Move it up afterwards if needed.' : 'Students on other courses won\'t see this step.';
+    document.getElementById('wfSubmit').textContent = isNew ? 'Add step' : 'Save';
+    var err = document.getElementById('wfError');
+    err.textContent = error || '';
+    err.hidden = !error;
+    CrmModal.open(wfModal);
+  }
+  document.querySelectorAll('[data-wf-add]').forEach(function (b) { b.addEventListener('click', function () { wfOpen(null); }); });
+  document.querySelectorAll('[data-wf-edit]').forEach(function (b) {
+    b.addEventListener('click', function () { wfOpen(JSON.parse(b.getAttribute('data-wf-edit'))); });
+  });
+
+  // Message templates: add / edit popup, fill-in buttons
+  var mtModal = document.getElementById('mtModal');
+  function mtOpen(f, error) {
+    if (!mtModal) return;
+    f = f || {};
+    var isNew = !f.id;
+    document.getElementById('mt_id').value = f.id || 0;
+    document.getElementById('mt_name').value = f.name || '';
+    document.getElementById('mt_subject').value = f.subject || '';
+    document.getElementById('mt_body').value = f.body || '';
+    var courses = f.courses || [];
+    mtModal.querySelectorAll('[data-mt-course]').forEach(function (b) { b.checked = courses.indexOf(b.value) !== -1; });
+    document.getElementById('mt_more').open = courses.length > 0;
+    document.getElementById('mtTitle').textContent = isNew ? 'Add template' : 'Edit ' + (f.name || 'template');
+    document.getElementById('mtSubmit').textContent = isNew ? 'Add template' : 'Save changes';
+    var err = document.getElementById('mtError');
+    err.textContent = error || '';
+    err.hidden = !error;
+    CrmModal.open(mtModal);
+  }
+  if (mtModal) {
+    var mtLast = document.getElementById('mt_body');
+    ['mt_subject', 'mt_body'].forEach(function (id) {
+      document.getElementById(id).addEventListener('focus', function () { mtLast = this; });
+    });
+    mtModal.querySelectorAll('[data-fillin]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var el = mtLast, text = b.getAttribute('data-fillin');
+        var start = el.selectionStart != null ? el.selectionStart : el.value.length;
+        var end = el.selectionEnd != null ? el.selectionEnd : el.value.length;
+        el.value = el.value.slice(0, start) + text + el.value.slice(end);
+        el.focus();
+        el.setSelectionRange(start + text.length, start + text.length);
+      });
+    });
+  }
+  document.querySelectorAll('[data-mt-add]').forEach(function (b) { b.addEventListener('click', function () { mtOpen(null); }); });
+  document.querySelectorAll('[data-mt-edit]').forEach(function (b) {
+    b.addEventListener('click', function () { mtOpen(JSON.parse(b.getAttribute('data-mt-edit'))); });
+  });
+
   // Lists & tags: add / edit popup
   var listModal = document.getElementById('listModal');
   function listOpen(f, error) {
@@ -1720,6 +2106,8 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     document.getElementById('cf_list').checked = !!f.show_in_list;
     document.getElementById('cf_create').checked = !!f.on_create;
     document.getElementById('cf_dash').checked = !!f.on_dashboard;
+    document.getElementById('cf_remind_days').value = f.remind_days ? String(f.remind_days) : '';
+    document.getElementById('cf_remind_boss').checked = !!f.remind_boss;
     document.getElementById('cf_more').open = courses.length > 0 || !!f.show_in_list || !!f.on_create || !!f.on_dashboard;
     document.getElementById('cfTitle').textContent = isNew ? 'Add field' : 'Edit ' + (f.label || 'field');
     document.getElementById('cfSubmit').textContent = isNew ? 'Add field' : 'Save changes';
@@ -1736,6 +2124,8 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     var choice = t === 'select' || t === 'multi' || t === 'yesno';
     document.getElementById('cf_dash_wrap').hidden = !choice;
     if (!choice) document.getElementById('cf_dash').checked = false;
+    // Reminders are for date fields only.
+    document.getElementById('cf_remind_wrap').hidden = t !== 'date';
   }
   if (cfModal) {
     document.getElementById('cf_type').addEventListener('change', cfShowOptions);
@@ -1760,6 +2150,11 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         if (d) d.value = o.department || '';
         showError('createUserError', reopenMsg);
         CrmModal.open('createUserModal');
+      } else if (reopen.modal === 'wf') {
+        wfOpen({ isNew: true, name: (reopen.old || {}).name || '', courses: (reopen.old || {}).courses || [] }, reopenMsg);
+      } else if (reopen.modal === 'mt') {
+        var mo = reopen.old || {};
+        mtOpen({ id: reopen.id || 0, name: mo.name, subject: mo.subject, body: mo.body, courses: mo.courses }, reopenMsg);
       } else if (reopen.modal === 'list') {
         var lo = reopen.old || {};
         var meta = document.querySelector('[data-list-add*="' + (lo.list_key || '') + '"]');
