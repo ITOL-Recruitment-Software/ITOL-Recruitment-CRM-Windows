@@ -65,6 +65,7 @@ if (!function_exists('crm_head_assets')) {
             . '<script src="' . crm_asset_url('js/theme.js') . '" defer></script>' . "\n"
             . '<link rel="stylesheet" href="' . crm_asset_url('css/notify-bell.css') . '">' . "\n"
             . '<link rel="stylesheet" href="' . crm_asset_url('css/topnav.css') . '">' . "\n"
+            . '<link rel="stylesheet" href="' . crm_asset_url('css/crm-lists.css') . '">' . "\n"
             . '<script src="' . crm_asset_url('js/topnav.js') . '" defer></script>' . "\n"
             . '<script src="' . crm_asset_url('js/notifications.js') . '" defer></script>' . "\n"
             . $festive

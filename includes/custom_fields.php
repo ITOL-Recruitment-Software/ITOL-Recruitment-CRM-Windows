@@ -532,12 +532,12 @@ function cf_history(mysqli $conn, int $contactId, int $fieldId, int $limit = 50)
  *
  * @return array{0: array<int, string>, 1: string} [field id => clean value, error message]
  */
-function cf_values_from_create_form(array $fields, $posted, ?string $course): array
+function cf_values_from_create_form(array $fields, $posted, ?string $course, array $alsoIds = []): array
 {
     $posted = is_array($posted) ? $posted : [];
     $out = [];
     foreach ($fields as $f) {
-        if (empty($f['on_create']) || empty($f['active']) || !array_key_exists((string) $f['id'], $posted) || !cf_applies_to($f, $course)) {
+        if ((empty($f['on_create']) && !in_array((int) $f['id'], $alsoIds, true)) || empty($f['active']) || !array_key_exists((string) $f['id'], $posted) || !cf_applies_to($f, $course)) {
             continue;
         }
         [$ok, $value] = cf_normalise_value($f, $posted[(string) $f['id']]);

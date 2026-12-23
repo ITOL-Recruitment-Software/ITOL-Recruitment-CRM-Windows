@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/custom_fields.php';
+require_once __DIR__ . '/../includes/tags.php';
 
 // ============================
 // SECURITY CHECK
@@ -171,6 +172,20 @@ if ($cfFilterField && $cfFilterValue !== '') {
     }));
 }
 
+// Tags: a Tags column once tags exist, and the Contacts tag filter (tag_filter).
+$exTags = [];
+$exRowTags = [];
+try {
+    $exTags = tags_all($conn);
+    $exRowTags = $exTags ? tags_for_contacts($conn, array_column($rows, 'id')) : [];
+} catch (Throwable $e) {
+    error_log('ExportContacts: tags: ' . $e->getMessage());
+}
+$exTagFilter = (int) ($_GET['tag_filter'] ?? 0);
+if (isset($exTags[$exTagFilter])) {
+    $rows = array_values(array_filter($rows, static fn(array $row): bool => in_array($exTagFilter, $exRowTags[(int) $row['id']] ?? [], true)));
+}
+
 // ============================
 // SET HEADERS FOR EXCEL DOWNLOAD
 // ============================
@@ -213,6 +228,9 @@ if ($isNoGuarantee) {
 }
 foreach ($cfFields as $f) {
     echo '<th>' . htmlspecialchars($f['label']) . '</th>';
+}
+if ($exTags) {
+    echo '<th>Tags</th>';
 }
 echo "</tr>";
 echo "</thead>";
@@ -267,10 +285,19 @@ if ($rows) {
             $v = $cfValues[(int) $row['id']][$f['id']] ?? '';
             echo '<td>' . htmlspecialchars($f['type'] === 'date' ? $v : cf_display($f, $v)) . '</td>';
         }
+        if ($exTags) {
+            $names = [];
+            foreach ($exTags as $tid => $t) {
+                if (in_array($tid, $exRowTags[(int) $row['id']] ?? [], true)) {
+                    $names[] = $t['value'];
+                }
+            }
+            echo '<td>' . htmlspecialchars(implode(', ', $names)) . '</td>';
+        }
         echo "</tr>";
     }
 } else {
-    echo "<tr><td colspan='" . (($isNoGuarantee ? 24 : 17) + count($cfFields)) . "' style='text-align:center;'>No contacts found.</td></tr>";
+    echo "<tr><td colspan='" . (($isNoGuarantee ? 24 : 17) + count($cfFields) + ($exTags ? 1 : 0)) . "' style='text-align:center;'>No contacts found.</td></tr>";
 }
 
 echo "</tbody>";

@@ -15,6 +15,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/custom_fields.php';
+require_once __DIR__ . '/../includes/required_fields.php';
 
 function sendJsonResponse(int $statusCode, array $data): void
 {
@@ -131,15 +132,30 @@ $saveNoGuarantee = ng_columns_ready($conn);
 // Custom fields filled in on the New contact popup (cf[field id]). Checked
 // before the contact is saved; with none posted, nothing here runs.
 $customValues = [];
+// Required details (Settings → Lists & tags). With nothing ticked, this changes nothing.
+$reqRules = req_rules($conn);
+$reqCfIds = req_required_cf_ids($reqRules);
 if (!empty($_POST['cf']) && is_array($_POST['cf'])) {
     try {
-        [$customValues, $cfError] = cf_values_from_create_form(cf_fields($conn), $_POST['cf'], $course);
+        [$customValues, $cfError] = cf_values_from_create_form(cf_fields($conn), $_POST['cf'], $course, $reqCfIds);
     } catch (Throwable $e) {
         error_log('Save contact: custom fields: ' . $e->getMessage());
         [$customValues, $cfError] = [[], ''];
     }
     if ($cfError !== '') {
         sendJsonResponse(422, ['success' => false, 'message' => $cfError]);
+    }
+}
+
+if ($reqRules['save']) {
+    // Only what the New contact popup asks for (it has no job title or address box).
+    $onForm = array_merge(
+        array_map(static fn($c) => 'contact:' . $c, ['email', 'phone', 'course', 'package', 'company', 'start_date', 'end_date', 'linkedin', 'github', 'portfolio']),
+        array_map(static fn($id) => 'cf:' . $id, array_keys(cf_fields($conn)))
+    );
+    $missing = req_missing($reqRules, 'save', compact('email', 'phone', 'course', 'package', 'company', 'start_date', 'end_date', 'linkedin', 'github', 'portfolio'), $customValues, cf_fields($conn), $onForm);
+    if ($missing) {
+        sendJsonResponse(422, ['success' => false, 'message' => req_message($missing)]);
     }
 }
 

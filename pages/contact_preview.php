@@ -8,6 +8,9 @@ require_once __DIR__ . '/../includes/uploads.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/github.php';
 require_once __DIR__ . '/../includes/custom_fields_ui.php';
+require_once __DIR__ . '/../includes/tags.php';
+require_once __DIR__ . '/../includes/note_types.php';
+require_once __DIR__ . '/../includes/required_fields.php';
 
 $csrfToken = CsrfToken::generate();
 $timeout   = 7200;
@@ -176,6 +179,27 @@ $links  = fetchAll($conn, 'links',  $id);
 $files  = fetchAll($conn, 'files',  $id);
 $notes  = fetchAll($conn, 'notes',  $id);
 
+// Tags, note types and required details (Settings → Lists & tags). Any
+// problem here leaves the page as it was without them.
+$pvTags = [];
+$pvContactTags = [];
+$pvNoteTypes = [];
+$pvNoteTypeOf = [];
+$pvPlacedMissing = [];
+try {
+    $pvTags = tags_all($conn);
+    $pvContactTags = $pvTags ? (tags_for_contacts($conn, [(int) $id])[(int) $id] ?? []) : [];
+    $pvNoteTypes = note_types_all($conn, true);
+    $pvNoteTypeOf = $pvNoteTypes && $notes ? note_types_for_notes($conn, array_column($notes, 'id')) : [];
+    $pvRules = req_rules($conn);
+    if ($pvRules['save'] || $pvRules['placed']) {
+        $pvPlacedMissing = req_missing($pvRules, 'placed', $contact, cf_values_for_contact($conn, (int) $id), cf_fields($conn));
+    }
+} catch (Throwable $e) {
+    error_log('contact preview: tags / note types: ' . $e->getMessage());
+}
+$pvCanTag = $pvTags && tags_can_edit((string) $current_role, (string) $username, $contact);
+
 // Auto-inactive if flags set
 $isPlacedFlag = ($contact['placed_transitioned'] === 'Placed');
 
@@ -324,6 +348,23 @@ usort($timeline, function ($a, $b) {
     <link rel="stylesheet" href="<?= crm_asset_url('css/github.css') ?>">
     <link rel="stylesheet" href="<?= crm_asset_url('css/custom-fields.css') ?>">
     <style>
+/* Tags, note types and required-before-Placed (Settings → Lists & tags) */
+.pv-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.pv-tags__empty { font-size: .78rem; color: #94a3b8; }
+.pv-tags__edit { border: 1px dashed rgba(0, 178, 169, .55); background: transparent; color: var(--color-vibrant-teal, #00b2a9); font-size: .74rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; cursor: pointer; width: auto; }
+.pv-tags__edit:hover { background: rgba(0, 178, 169, .08); }
+.pv-tags__edit:focus-visible { outline: 2px solid var(--color-vibrant-teal, #00b2a9); outline-offset: 2px; }
+.pv-note-type { margin-left: 6px; font-size: .66rem; vertical-align: 1px; }
+.pv-missing { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: .84rem; }
+.pv-missing strong { display: block; margin-bottom: 2px; }
+.pv-missing ul { margin: 6px 0 0; padding-left: 18px; }
+html[data-theme="dark"] .pv-missing { background: rgba(251, 146, 60, .12); border-color: rgba(251, 146, 60, .35); color: #fdba74; }
+html[data-theme="dark"] .pv-tags__edit { color: #5eead4; border-color: rgba(94, 234, 212, .5); }
+.tag-pick { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-pick__opt { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid rgba(15, 23, 42, .12); border-radius: 10px; cursor: pointer; font-size: .88rem; }
+.tag-pick__opt input { width: 15px !important; height: 15px; margin: 0; padding: 0; accent-color: var(--color-vibrant-teal, #00b2a9); }
+.tag-pick__opt:has(input:checked) { border-color: var(--color-vibrant-teal, #00b2a9); background: rgba(0, 178, 169, .08); }
+html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14); }
         .info-badge {
             display: inline-flex;
             align-items: center;
@@ -529,6 +570,13 @@ usort($timeline, function ($a, $b) {
                         <span class="info-badge badge-success">Placed</span>
                     <?php endif; ?>
                 </div>
+                <?php if ($pvTags): ?>
+                <div class="pv-tags">
+                    <span class="crm-chips" data-tag-chips><?= tags_chips($pvContactTags, $pvTags) ?></span>
+                    <span class="pv-tags__empty" data-tag-empty<?= $pvContactTags ? ' hidden' : '' ?>>No tags</span>
+                    <?php if ($pvCanTag): ?><button type="button" class="pv-tags__edit" data-tag-edit>Tags</button><?php endif; ?>
+                </div>
+                <?php endif; ?>
             </div>
 
             <div class="contact-header__actions">
@@ -952,6 +1000,9 @@ usort($timeline, function ($a, $b) {
                                             : 'Unknown Date';
                                         ?>
                                     </strong>
+                                    <?php $nt = $pvNoteTypes[$pvNoteTypeOf[(int) $note['id']] ?? 0] ?? null; if ($nt): ?>
+                                        <?= crm_chip($nt['value'], $nt['colour'], 'pv-note-type') ?>
+                                    <?php endif; ?>
                                     <?php if (!empty($note['title'])): ?>
                                         <span style="margin-left:8px;font-weight:600;color:var(--color-vibrant-teal);">
                                             — <?php echo htmlspecialchars($note['title']); ?>
@@ -1068,6 +1119,13 @@ usort($timeline, function ($a, $b) {
         </div>
         <div class="crm-modal__body">
             <p class="crm-modal__error" id="placementError" role="alert" hidden></p>
+            <?php if ($pvPlacedMissing && !$isPlaced): ?>
+            <div class="pv-missing" data-placed-missing>
+                <strong>Fill these in first</strong>
+                <span>The boss made them required before a student is placed:</span>
+                <ul><?php foreach ($pvPlacedMissing as $m): ?><li><?= htmlspecialchars($m) ?></li><?php endforeach; ?></ul>
+            </div>
+            <?php endif; ?>
             <div class="crm-field">
                 <label for="placementDateInput">Placement date</label>
                 <input type="date" id="placementDateInput" required min="2000-01-01"
@@ -1127,6 +1185,17 @@ usort($timeline, function ($a, $b) {
         <div class="crm-modal__body">
             <input type="hidden" id="currentContactId" value="<?= (int) $contact['id'] ?>">
             <p class="crm-modal__error" id="noteError" role="alert" hidden></p>
+            <?php $pvShownTypes = array_filter($pvNoteTypes, static fn($t) => $t['active']); if ($pvShownTypes): ?>
+            <div class="crm-field">
+                <label for="noteType">Type <span class="crm-field__hint">(optional)</span></label>
+                <select id="noteType">
+                    <option value="0">No type</option>
+                    <?php foreach ($pvShownTypes as $t): ?>
+                    <option value="<?= (int) $t['id'] ?>"><?= htmlspecialchars($t['value']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endif; ?>
             <div class="crm-field">
                 <label for="noteTitle">Title <span class="crm-field__hint">(optional)</span></label>
                 <input type="text" id="noteTitle" placeholder="e.g. Follow-up call" maxlength="255">
@@ -1142,6 +1211,33 @@ usort($timeline, function ($a, $b) {
         </div>
     </form>
 </div>
+
+<?php if ($pvCanTag): ?>
+<div id="tagEditModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="teTitle" style="--crm-modal-width:460px;" data-csrf="<?= htmlspecialchars($csrfToken) ?>" data-contact="<?= (int) $id ?>">
+    <form class="crm-modal__dialog" id="teForm" novalidate>
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="teTitle">Tags</h2>
+                <p class="crm-modal__subtitle">Tick the tags for <?= htmlspecialchars(trim(($contact['name'] ?? '') . ' ' . ($contact['surname'] ?? ''))) ?>.</p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <p class="crm-modal__error" id="teError" role="alert" hidden></p>
+            <fieldset class="tag-pick">
+                <legend class="sr-only">Tags</legend>
+                <?php foreach ($pvTags as $t): ?>
+                <label class="tag-pick__opt"><input type="checkbox" name="te_tag" value="<?= (int) $t['id'] ?>"<?= in_array($t['id'], $pvContactTags, true) ? ' checked' : '' ?>><?= crm_chip($t['value'], $t['colour']) ?></label>
+                <?php endforeach; ?>
+            </fieldset>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="crm-btn crm-btn--primary" id="teSave">Save tags</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
 
 <div id="fileModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="fileModalTitle">
     <form class="crm-modal__dialog" id="fileForm" novalidate>
@@ -1347,6 +1443,7 @@ async function saveNote() {
     const contactId = document.getElementById('currentContactId').value;
     const noteText  = document.getElementById('newNote').value.trim();
     const noteTitle = document.getElementById('noteTitle').value.trim();
+    const noteType = document.getElementById('noteType')?.value || '0';
     const form = document.getElementById('noteForm');
     if (!noteText) {
         showModalError('noteError', 'Please write a note before saving.');
@@ -1359,7 +1456,7 @@ async function saveNote() {
         const response = await fetch('../actions/update_note.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
-            body: `contact_id=${encodeURIComponent(contactId)}&note=${encodeURIComponent(noteText)}&title=${encodeURIComponent(noteTitle)}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
+            body: `contact_id=${encodeURIComponent(contactId)}&note=${encodeURIComponent(noteText)}&title=${encodeURIComponent(noteTitle)}&note_type=${encodeURIComponent(noteType)}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
         });
         const data = JSON.parse(await response.text());
         if (data.success) {
@@ -1470,5 +1567,6 @@ async function toggleStep(contactId, stepName, currentStatus) {
 </script>
 <script src="<?= crm_asset_url('js/github.js') ?>"></script>
 <script src="<?= crm_asset_url('js/custom-fields.js') ?>"></script>
+<?php if ($pvCanTag): ?><script src="<?= crm_asset_url('js/contact-tags.js') ?>"></script><?php endif; ?>
 </body>
 </html>

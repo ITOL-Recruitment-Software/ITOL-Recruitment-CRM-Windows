@@ -5,6 +5,7 @@ header('Content-Type: application/json');
 require_once '../config/config.php';
 require_once '../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/notifications.php';
+require_once __DIR__ . '/../includes/required_fields.php';
 
 // REMOVED: mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT) used for
 // debugging — in production this causes SQL errors to throw uncaught exceptions
@@ -128,6 +129,21 @@ try {
                         break;
                     }
                 }
+                // Required details before Placed (Settings → Lists & tags). Nothing ticked = no check.
+                $rules = req_rules($conn);
+                if ($rules['save'] || $rules['placed']) {
+                    $row = $conn->prepare('SELECT * FROM contacts WHERE id = ?');
+                    $row->bind_param('i', $id);
+                    $row->execute();
+                    $current = $row->get_result()->fetch_assoc() ?: [];
+                    $row->close();
+                    $missing = req_missing($rules, 'placed', $current, cf_values_for_contact($conn, (int) $id), cf_fields($conn));
+                    if ($missing) {
+                        http_response_code(422);
+                        $response['error'] = req_message($missing, 'Before marking as placed, fill in');
+                        break;
+                    }
+                }
                 $stmt = $conn->prepare(
                     "UPDATE contacts SET placed_transitioned = 'Placed',
                             placement_date = COALESCE(?, placement_date, CURDATE())
@@ -163,6 +179,13 @@ try {
             if (!in_array($field, $allowed_fields, true)) {
                 http_response_code(400);
                 $response['error'] = 'Invalid field';
+                break;
+            }
+
+            // A detail required to save (Settings → Lists & tags) can be changed but not emptied.
+            if (req_is_empty($field, $value) && in_array('contact:' . $field, req_rules($conn)['save'], true)) {
+                http_response_code(422);
+                $response['error'] = REQ_CONTACT_FIELDS[$field] . ' is required, so it can\'t be left empty.';
                 break;
             }
 

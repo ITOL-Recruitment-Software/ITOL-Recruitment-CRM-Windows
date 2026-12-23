@@ -76,6 +76,14 @@ try {
     $stmt->bind_param("i", $noteId);
     $result = $stmt->execute();
     $stmt->close();
+    if ($result) {
+        try {
+            require_once __DIR__ . '/../includes/note_types.php';
+            note_type_forget($conn, $noteId);
+        } catch (Throwable $e) {
+            error_log('delete_note: note type: ' . $e->getMessage());
+        }
+    }
 
     echo json_encode(['success' => $result]);
 } catch (Exception $e) {

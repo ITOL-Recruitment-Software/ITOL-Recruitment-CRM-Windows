@@ -9,6 +9,9 @@ require_once __DIR__ . '/../includes/github.php';
 require_once __DIR__ . '/../includes/contact_delete.php';
 require_once __DIR__ . '/../includes/contact_duplicates.php';
 require_once __DIR__ . '/../includes/custom_fields_ui.php';
+require_once __DIR__ . '/../includes/crm_lists.php';
+require_once __DIR__ . '/../includes/tags.php';
+require_once __DIR__ . '/../includes/required_fields.php';
 
 // 1. Session Timeout
 $timeout = 7200;
@@ -141,6 +144,19 @@ try {
 } catch (Throwable $e) {
     error_log('contacts: custom fields: ' . $e->getMessage());
 }
+// Tags (Settings → Lists & tags) and the tag filter on the All Contacts tab.
+$all_tags = [];
+try {
+    $all_tags = tags_all($conn);
+} catch (Throwable $e) {
+    error_log('contacts: tags: ' . $e->getMessage());
+}
+$tag_filter = (int) ($_GET['tag_filter'] ?? 0);
+if (!isset($all_tags[$tag_filter])) {
+    $tag_filter = 0;
+}
+// What the boss made required (Settings → Lists & tags → Required details).
+$req_rules = req_rules($conn);
 $cf_filter_field = $cf_fields[(int) ($_GET['cf_field'] ?? 0)] ?? null;
 $cf_filter_value = $cf_filter_field ? cf_filter_value($cf_filter_field, is_string($_GET['cf_value'] ?? null) ? $_GET['cf_value'] : '') : '';
 if ($cf_filter_value === '') {
@@ -212,6 +228,12 @@ if ($cfSql !== '') {
     $sql   .= " AND $cfSql";
     $params = array_merge($params, $cfParams);
     $types .= $cfTypes;
+}
+[$tagSql, $tagTypes, $tagParams] = tags_filter_sql($tag_filter, 'contacts.id');
+if ($tagSql !== '') {
+    $sql   .= " AND $tagSql";
+    $params = array_merge($params, $tagParams);
+    $types .= $tagTypes;
 }
 $sql .= " ORDER BY start_date DESC";
 $stmt = $conn->prepare($sql);
@@ -388,6 +410,16 @@ $users_result = $conn->query(
 );
 
 // 9. Helpers
+/** Row colour: the colour set for the course in Settings, else the usual course colour. */
+function crmCourseRowClass($course) {
+    static $colours = null;
+    if ($colours === null) {
+        global $conn;
+        $colours = crm_list_colours($conn, 'course');
+    }
+    $course = (string) $course;
+    return isset($colours[$course]) ? 'row-tint row-tint--' . $colours[$course] : getCourseColorClass($course);
+}
 function getCourseColorClass($course) {
     $map = [
         'BA' => 'course-ba', 'CIPD' => 'course-cipd', 'Coding' => 'course-coding',
@@ -399,8 +431,10 @@ function getCourseColorClass($course) {
     ];
     return $map[$course] ?? 'course-default';
 }
-$courses  = ['BA','CIPD','Coding','CSS','Cyber','Data','DMI','IT','AI_Engineer','NEBOSH','PFQ PM','PM','PM Workshop','PRINCE2','CYSA','WSD'];
-$packages = ['Placement','Amazon','WorkShop','CV'];
+// Choices from Settings → Lists & tags (the usual lists until the boss changes them).
+$courses   = crm_list_values($conn, 'course');
+$packages  = crm_list_values($conn, 'package');
+$companies = crm_list_values($conn, 'company');
 
 function filterUrl($overrides = [], $remove = []) {
     $params = $_GET;
@@ -414,6 +448,7 @@ foreach (['assigned_user','status_filter','course_filter','placed_filter','packa
     if (!empty($_GET[$f])) $activeFilters++;
 }
 if ($cf_filter_field && $active_tab === 'contacts') $activeFilters++;
+if ($tag_filter && $active_tab === 'contacts') $activeFilters++;
 
 function getGuaranteeStatus($row) {
     $start  = $row['start_date'] ?? null;
@@ -604,6 +639,14 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
 .cf-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cf-cell--empty { color: var(--crm-text-muted, #94a3b8); }
 .bf-value .cf-input { width: 100%; }
+.row-tags { margin-left: 4px; }
+.row-tags .crm-chip { font-size: .66rem; padding: 1px 7px; }
+.tag-pick { border: 0; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-pick legend { font-size: .85rem; font-weight: 600; margin-bottom: 8px; padding: 0; }
+.tag-pick__opt { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid rgba(15, 23, 42, .12); border-radius: 10px; cursor: pointer; font-size: .88rem; }
+.tag-pick__opt input { width: 15px !important; height: 15px; margin: 0; padding: 0; accent-color: var(--color-vibrant-teal, #00b2a9); }
+.tag-pick__opt:has(input:checked) { border-color: var(--color-vibrant-teal, #00b2a9); background: rgba(0, 178, 169, .08); }
+html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14); }
 </style>
 <?= crm_head_assets() ?>
 <link rel="stylesheet" href="<?= crm_asset_url('css/custom-fields.css') ?>">
@@ -679,6 +722,7 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                         'course_filter' => $course_filter, 'placed_filter' => $placed_filter,
                         'package_filter' => $package_filter, 'date_from' => $date_from, 'date_to' => $date_to,
                         'cf_field' => $cf_filter_field['id'] ?? null, 'cf_value' => $cf_filter_field ? $cf_filter_value : null,
+                        'tag_filter' => $tag_filter ?: null,
                     ])) ?>" class="export-btn">
                         Export
                     </a>
@@ -756,6 +800,17 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                             <input type="text" name="cf_value" id="cfFilterValue" value="<?= htmlspecialchars($cf_filter_value) ?>" placeholder="Contains…">
                         </div>
                         <?php endif; ?>
+                        <?php if ($all_tags): ?>
+                        <div class="filter-group">
+                            <label for="tagFilter">Tag</label>
+                            <select name="tag_filter" id="tagFilter">
+                                <option value="">Any</option>
+                                <?php foreach ($all_tags as $t): ?>
+                                <option value="<?= (int) $t['id'] ?>" <?= $tag_filter === $t['id'] ? 'selected' : '' ?>><?= htmlspecialchars($t['value']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
                     </div>
                     <div class="filter-actions">
                         <button type="submit" class="cta-button apply-btn">Apply Filters</button>
@@ -765,6 +820,7 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                 <?php
                 $chipMap = [
                     'cf_field'      => ['label' => $cf_filter_field['label'] ?? '', 'value' => $cf_filter_field ? cf_display($cf_filter_field, $cf_filter_value) : '', 'remove' => ['cf_field', 'cf_value']],
+                    'tag_filter'    => ['label' => 'Tag', 'value' => $tag_filter ? $all_tags[$tag_filter]['value'] : ''],
                     'assigned_user' => ['label' => 'User', 'value' => $filter_user],
                     'status_filter' => ['label' => 'Status', 'value' => $status_filter],
                     'placed_filter' => ['label' => 'Placed', 'value' => $placed_filter],
@@ -801,20 +857,22 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                     <?php
                     // Values for the custom field columns, read once for every row on the page.
                     $cf_list_values = [];
-                    if ($cf_list_fields && $result && $result->num_rows > 0) {
+                    $row_tags = [];
+                    if (($cf_list_fields || $all_tags) && $result && $result->num_rows > 0) {
                         $listIds = [];
                         $result->data_seek(0);
                         while ($r = $result->fetch_assoc()) { $listIds[] = (int) $r['id']; }
                         try {
-                            $cf_list_values = cf_values_for_contacts($conn, $listIds);
+                            $cf_list_values = $cf_list_fields ? cf_values_for_contacts($conn, $listIds) : [];
+                            $row_tags = $all_tags ? tags_for_contacts($conn, $listIds) : [];
                         } catch (Throwable $e) {
-                            error_log('contacts: custom field columns: ' . $e->getMessage());
+                            error_log('contacts: custom field columns / tags: ' . $e->getMessage());
                         }
                     }
                     if ($result && $result->num_rows > 0):
                         $result->data_seek(0);
                         while ($row = $result->fetch_assoc()):
-                            $rowClass = getCourseColorClass($row['course']);
+                            $rowClass = crmCourseRowClass($row['course']);
                             $isPlaced = ($row['placed_transitioned'] === 'Placed');
                     ?>
                         <tr class="<?= $rowClass ?>" data-contact-id="<?= (int)$row['id'] ?>" data-contact-name="<?= htmlspecialchars(trim(($row['name'] ?? '') . ' ' . ($row['surname'] ?? ''))) ?>" onclick="window.location='contact_preview.php?id=<?= (int)$row['id'] ?>'" style="cursor:pointer;">
@@ -823,6 +881,7 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                             <td>
                                 <?= htmlspecialchars($row['name'] . ' ' . $row['surname']) ?>
                                 <?php if ($isPlaced): ?><span class="placed-badge">Placed</span><?php endif; ?>
+                                <?php if (!empty($row_tags[(int) $row['id']])): ?><span class="crm-chips row-tags"><?= tags_chips($row_tags[(int) $row['id']], $all_tags) ?></span><?php endif; ?>
                             </td>
                             <td><?= htmlspecialchars($row['start_date'] ?? '') ?></td>
                             <td><?= htmlspecialchars($row['course'] ?? '') ?></td>
@@ -1170,7 +1229,7 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                     <?php if ($g_result && $g_result->num_rows > 0):
                         $g_result->data_seek(0);
                         while ($row = $g_result->fetch_assoc()):
-                            $rowClass    = getCourseColorClass($row['course']);
+                            $rowClass    = crmCourseRowClass($row['course']);
                             $isPlaced    = ($row['placed_transitioned'] === 'Placed');
                             $status      = getGuaranteeStatus($row);
                             $refundGiven = (int)($row['refund_given'] ?? 0);
@@ -1368,7 +1427,7 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                     <?php if ($ng_result && $ng_result->num_rows > 0):
                         $ng_result->data_seek(0);
                         while ($row = $ng_result->fetch_assoc()):
-                            $rowClass   = getCourseColorClass($row['course']);
+                            $rowClass   = crmCourseRowClass($row['course']);
                             $isPlaced   = ($row['placed_transitioned'] === 'Placed');
                             $examPassed = ng_row_value($row, NG_COL_EXAM_PASSED);
                             $examPassed = ($examPassed === null || $examPassed === '' || str_starts_with((string) $examPassed, '0000')) ? null : substr((string) $examPassed, 0, 10);
@@ -1419,6 +1478,11 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
 </main>
 
 <?php if ($current_role === 'boss'): ?>
+<?php
+// Required details (Settings): a * on the label and the required attribute.
+$reqStar = static fn(string $col): string => in_array('contact:' . $col, $req_rules['save'], true) ? ' *' : '';
+$reqAttr = static fn(string $col): string => in_array('contact:' . $col, $req_rules['save'], true) ? ' required' : '';
+?>
 <div id="contactModal" class="crm-modal ac-modal" hidden role="dialog" aria-modal="true" aria-labelledby="acTitle" style="--crm-modal-width:760px;">
     <form class="crm-modal__dialog" id="addContactForm" data-no-guarantee novalidate>
         <div class="crm-modal__header">
@@ -1437,8 +1501,8 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                 <div class="ac-grid">
                     <div class="ac-field"><label for="acName">First name *</label><input id="acName" type="text" name="name" required autocomplete="off"></div>
                     <div class="ac-field"><label for="acSurname">Surname *</label><input id="acSurname" type="text" name="surname" required autocomplete="off"></div>
-                    <div class="ac-field"><label for="acEmail">Email</label><input id="acEmail" type="email" name="email" autocomplete="off"></div>
-                    <div class="ac-field"><label for="acPhone">Phone</label><input id="acPhone" type="tel" name="phone" autocomplete="off"></div>
+                    <div class="ac-field"><label for="acEmail">Email<?= $reqStar('email') ?></label><input id="acEmail" type="email" name="email" autocomplete="off"<?= $reqAttr('email') ?>></div>
+                    <div class="ac-field"><label for="acPhone">Phone<?= $reqStar('phone') ?></label><input id="acPhone" type="tel" name="phone" autocomplete="off"<?= $reqAttr('phone') ?>></div>
                 </div>
             </section>
 
@@ -1446,8 +1510,8 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                 <h3 class="crm-modal__section-title">Course and package</h3>
                 <div class="ac-grid ac-grid--3">
                     <div class="ac-field"><label for="acProfile">Profile ID *</label><input id="acProfile" type="text" name="profile_id" required autocomplete="off"></div>
-                    <div class="ac-field"><label for="acCourse">Course</label><select id="acCourse" name="course">
-                        <option value="None">None</option>
+                    <div class="ac-field"><label for="acCourse">Course<?= $reqStar('course') ?></label><select id="acCourse" name="course"<?= $reqAttr('course') ?>>
+                        <option value="<?= $reqStar('course') ? '' : 'None' ?>"><?= $reqStar('course') ? 'Choose a course' : 'None' ?></option>
                         <?php foreach ($courses as $c): ?>
                             <option value="<?= htmlspecialchars($c, ENT_QUOTES) ?>"><?= htmlspecialchars($c) ?></option>
                         <?php endforeach; ?>
@@ -1457,10 +1521,10 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
                             <option value="<?= htmlspecialchars($p, ENT_QUOTES) ?>"><?= htmlspecialchars($p) ?></option>
                         <?php endforeach; ?>
                     </select></div>
-                    <div class="ac-field"><label for="acCompany">Company</label><select id="acCompany" name="company">
-                        <option value="Career Smarter">Career Smarter</option>
-                        <option value="ITOL Recruit">ITOL Recruit</option>
-                        <option value="ITonlinelearning">ITonlinelearning</option>
+                    <div class="ac-field"><label for="acCompany">Company<?= $reqStar('company') ?></label><select id="acCompany" name="company"<?= $reqAttr('company') ?>>
+                        <?php foreach ($companies as $co): ?>
+                        <option value="<?= htmlspecialchars($co, ENT_QUOTES) ?>"><?= htmlspecialchars($co) ?></option>
+                        <?php endforeach; ?>
                     </select></div>
                     <div class="ac-field"><label for="acUser">Assigned user *</label><select id="acUser" name="assigned_user" required>
                         <option value="">Select User</option>
@@ -1510,13 +1574,13 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
             <section class="ac-section">
                 <h3 class="crm-modal__section-title">Social profiles</h3>
                 <div class="ac-grid ac-grid--3">
-                    <div class="ac-field"><label for="acLinkedin">LinkedIn</label><input id="acLinkedin" type="url" name="linkedin" placeholder="https://linkedin.com/in/…"></div>
-                    <div class="ac-field"><label for="acGithub">GitHub</label><input id="acGithub" type="url" name="github" placeholder="https://github.com/…"></div>
-                    <div class="ac-field"><label for="acPortfolio">Portfolio</label><input id="acPortfolio" type="url" name="portfolio" placeholder="https://…"></div>
+                    <div class="ac-field"><label for="acLinkedin">LinkedIn<?= $reqStar('linkedin') ?></label><input id="acLinkedin" type="url" name="linkedin" placeholder="https://linkedin.com/in/…"<?= $reqAttr('linkedin') ?>></div>
+                    <div class="ac-field"><label for="acGithub">GitHub<?= $reqStar('github') ?></label><input id="acGithub" type="url" name="github" placeholder="https://github.com/…"<?= $reqAttr('github') ?>></div>
+                    <div class="ac-field"><label for="acPortfolio">Portfolio<?= $reqStar('portfolio') ?></label><input id="acPortfolio" type="url" name="portfolio" placeholder="https://…"<?= $reqAttr('portfolio') ?>></div>
                 </div>
             </section>
 
-            <?php $cfCreateHtml = cf_render_create_inputs($cf_fields); if ($cfCreateHtml !== ''): ?>
+            <?php $cfCreateHtml = cf_render_create_inputs($cf_fields, req_required_cf_ids($req_rules)); if ($cfCreateHtml !== ''): ?>
             <section class="ac-section" data-cf-create>
                 <h3 class="crm-modal__section-title">More details</h3>
                 <div class="ac-grid"><?= $cfCreateHtml ?></div>
@@ -1541,9 +1605,43 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
 <div class="sel-bar" id="selBar" hidden role="region" aria-label="Selected contacts">
     <span class="sel-bar__count" id="selCount" aria-live="polite">0 selected</span>
     <button type="button" class="sel-bar__btn" id="selClear">Clear</button>
+    <?php if ($all_tags): ?><button type="button" class="sel-bar__btn" id="selTag">Tag</button><?php endif; ?>
     <?php if ($cf_fields): ?><button type="button" class="sel-bar__btn" id="selSetField">Set field</button><?php endif; ?>
     <button type="button" class="sel-bar__btn sel-bar__btn--danger" id="selDelete">Delete</button>
 </div>
+
+<?php if ($all_tags): ?>
+<!-- Bulk tags: add or remove one tag on every selected student (assets/js/contact-tags.js) -->
+<div id="bulkTagModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="btTitle" style="--crm-modal-width:440px;" data-csrf="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+    <form class="crm-modal__dialog" id="btForm" novalidate>
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="btTitle">Tag students</h2>
+                <p class="crm-modal__subtitle" id="btSubtitle"></p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <p class="crm-modal__error" id="btError" role="alert" hidden></p>
+            <fieldset class="tag-pick" id="btTags">
+                <legend>Tag</legend>
+                <?php $first = true; foreach ($all_tags as $t): ?>
+                <label class="tag-pick__opt"><input type="radio" name="bt_tag" value="<?= (int) $t['id'] ?>"<?= $first ? ' checked' : '' ?>><?= crm_chip($t['value'], $t['colour']) ?></label>
+                <?php $first = false; endforeach; ?>
+            </fieldset>
+            <fieldset class="tag-pick tag-pick--mode">
+                <legend>Do</legend>
+                <label class="tag-pick__opt"><input type="radio" name="bt_mode" value="add" checked><span>Add the tag</span></label>
+                <label class="tag-pick__opt"><input type="radio" name="bt_mode" value="remove"><span>Remove the tag</span></label>
+            </fieldset>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="crm-btn crm-btn--primary" id="btConfirm">Apply</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
 
 <?php if ($cf_fields): ?>
 <!-- Bulk edit: set one custom field on every selected student (assets/js/contact-bulk-field.js) -->
@@ -1602,6 +1700,7 @@ html[data-theme="dark"] .ac-label { color: #cbd5e1; }
     </div>
 </div>
 <script src="<?= crm_asset_url('js/contact-select.js') ?>"></script>
+<?php if ($all_tags): ?><script src="<?= crm_asset_url('js/contact-tags.js') ?>"></script><?php endif; ?>
 <?php if ($cf_fields): ?>
 <script src="<?= crm_asset_url('js/custom-fields.js') ?>"></script>
 <script src="<?= crm_asset_url('js/contact-bulk-field.js') ?>"></script>

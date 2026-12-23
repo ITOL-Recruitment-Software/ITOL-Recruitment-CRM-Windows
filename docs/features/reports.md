@@ -12,6 +12,7 @@
 | **Courses** | Students and placements per course |
 | **Workflow pipeline** | How many students completed each of the ten workflow steps, with conversion from step to step |
 | **Staff performance** (bosses) / **Your performance** (others) | Sortable table per advisor |
+| **Notes by type** (`reports.php#note-types`) | Shown once note types exist (Settings → Lists & tags). Notes per type for the students the filters cover, within the chosen dates (by note date), with a This month column and each type's share. Notes without a type count as No type. See [lists-and-tags.md](lists-and-tags.md#note-types). |
 | **Needs attention** (`reports.php#attention`) | Three lists: deadlines in the next 14 days (`RP_DEADLINE_DAYS`, active and not placed), active students marked No Contact, and students **stuck** for 21+ days (`RP_STUCK_DAYS`). Each list shows up to 200 rows (`RP_LIST_LIMIT`). |
 
 Every table has an **Export** link to `pages/ReportsExport.php?table=<staff|courses|deadlines|nocontact|stuck>&<filters>`, which downloads `Report_<Name>_<date>.xls` with no row limit.

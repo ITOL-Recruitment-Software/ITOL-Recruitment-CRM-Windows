@@ -31,6 +31,7 @@ One student's page: `pages/contact_preview.php?id=<contact id>`. Opened from Con
 | **Uploaded Files** | Files with open/download and delete; **Upload** popup | `actions/add_file.php`, `actions/download_file.php`, `actions/delete_file.php` |
 | **Recent Notes** | Notes with delete | `actions/update_note.php`, `actions/delete_note.php` |
 | **Calls**, **Emails**, **Job Links** | History from the `calls`, `emails` and `links` tables (read-only: nothing in the CRM adds to them) | |
+| **Tags** | Chips under the badges; **Tags** opens a popup to tick them (boss, managers, developers; staff on their own students). See [lists-and-tags.md](lists-and-tags.md#tags) | `actions/contact_tags.php` |
 | **More details** | Custom fields set up in Settings, each with when and by whom it was last changed; see [custom-fields.md](custom-fields.md) | `actions/custom_fields.php`, edited in place |
 | **GitHub** | Profile link, contribution grid, streaks, languages and recent repositories for students with a GitHub link, or an Add GitHub link prompt for tech students; see [github.md](github.md) | `actions/github_profile.php` (read only) |
 
