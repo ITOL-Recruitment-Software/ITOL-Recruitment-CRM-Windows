@@ -7,6 +7,7 @@ require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/uploads.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/github.php';
+require_once __DIR__ . '/../includes/custom_fields_ui.php';
 
 $csrfToken = CsrfToken::generate();
 $timeout   = 7200;
@@ -321,6 +322,7 @@ usort($timeline, function ($a, $b) {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/contact.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/contact.css'); ?>">
     <link rel="stylesheet" href="<?= crm_asset_url('css/github.css') ?>">
+    <link rel="stylesheet" href="<?= crm_asset_url('css/custom-fields.css') ?>">
     <style>
         .info-badge {
             display: inline-flex;
@@ -629,6 +631,15 @@ usort($timeline, function ($a, $b) {
                         </div>
                     </div>
                 </div>
+
+                <!-- More details: custom fields set up in Settings → Custom fields -->
+                <?php
+                try {
+                    echo cf_render_card(cf_fields($conn), cf_values_for_contact($conn, (int) $id), $contact, (string) $current_role, (string) $username, $csrfToken);
+                } catch (Throwable $e) {
+                    error_log('contact_preview: custom fields: ' . $e->getMessage());
+                }
+                ?>
 
                 <!-- GitHub (tech students, or anyone with a GitHub link) -->
                 <?php
@@ -1450,5 +1461,6 @@ async function toggleStep(contactId, stepName, currentStatus) {
 })();
 </script>
 <script src="<?= crm_asset_url('js/github.js') ?>"></script>
+<script src="<?= crm_asset_url('js/custom-fields.js') ?>"></script>
 </body>
 </html>

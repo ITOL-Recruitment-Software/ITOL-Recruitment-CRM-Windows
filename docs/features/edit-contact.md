@@ -12,7 +12,7 @@ The same layout as the student page (`contact.css`):
 
 - **Header card:** the student's name with profile ID, course, package and assigned user badges, plus **Back to contact** and **Save changes**.
 - **Left column:** Personal information, Professional details, Course & package, Dates.
-- **Right column:** No-guarantee details (only when Guarantee is No), Social profiles, and a Save card that stays in view while scrolling.
+- **Right column:** No-guarantee details (only when Guarantee is No), More details (custom fields, each saved on its own as soon as it is changed; see [custom-fields.md](custom-fields.md)), Social profiles, and a Save card that stays in view while scrolling.
 
 ## What it edits
 

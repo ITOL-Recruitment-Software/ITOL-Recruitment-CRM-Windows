@@ -30,6 +30,7 @@ Each tab shows a count. Rows are coloured by course (`getCourseColorClass()`).
 | Start date from / to | `date_from`, `date_to` | All Contacts, Guarantee (start date); No-Guarantee (enrolled date) |
 | Refund given | `refund_filter` (`yes`, `no`) | Guarantee |
 | Course completed, payment missed, failed exam | `ng_completed`, `ng_payment_missed`, `ng_failed_exam` (`yes`, `no`) | No-Guarantee |
+| Custom field and value ([custom-fields.md](custom-fields.md#contacts-filter-and-export)) | `cf_field`, `cf_value` | All Contacts |
 
 Active filters appear as chips that can be removed one by one. Links from other pages use these parameters, e.g. the dashboard's `contacts.php?placed_filter=placed_no_date`.
 

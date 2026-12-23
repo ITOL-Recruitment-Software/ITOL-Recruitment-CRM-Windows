@@ -3,6 +3,7 @@ session_start();
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/app_settings.php';
+require_once __DIR__ . '/../includes/custom_fields.php';
 
 // ============================
 // SECURITY CHECK
@@ -148,6 +149,28 @@ $stmt->execute();
 $result = $stmt->get_result();
 } // end: not the no-guarantee tab
 
+// Custom fields: one column each (shown fields, in Settings order), and the
+// optional Contacts filter on one field (cf_field + cf_value).
+$rows = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+$cfFields = [];
+$cfValues = [];
+try {
+    $cfFields = cf_fields($conn);
+    $cfValues = cf_values_for_contacts($conn, array_column($rows, 'id'));
+} catch (Throwable $e) {
+    error_log('ExportContacts: custom fields: ' . $e->getMessage());
+}
+$cfFilterField = $cfFields[(int) ($_GET['cf_field'] ?? 0)] ?? null;
+$cfFilterValue = trim(is_string($_GET['cf_value'] ?? null) ? $_GET['cf_value'] : '');
+if ($cfFilterField && $cfFilterValue !== '') {
+    $rows = array_values(array_filter($rows, static function (array $row) use ($cfValues, $cfFilterField, $cfFilterValue): bool {
+        $v = $cfValues[(int) $row['id']][$cfFilterField['id']] ?? '';
+        return $cfFilterField['type'] === 'text'
+            ? $v !== '' && mb_stripos($v, $cfFilterValue) !== false
+            : $v === $cfFilterValue;
+    }));
+}
+
 // ============================
 // SET HEADERS FOR EXCEL DOWNLOAD
 // ============================
@@ -188,12 +211,15 @@ if ($isNoGuarantee) {
     echo "<th>Enrolled Date</th><th>Exam Passed Date</th><th>Time Taken</th><th>Days Taken</th>
           <th>Payment Missed</th><th>Failed Exam</th><th>Other Reason</th>";
 }
+foreach ($cfFields as $f) {
+    echo '<th>' . htmlspecialchars($f['label']) . '</th>';
+}
 echo "</tr>";
 echo "</thead>";
 echo "<tbody>";
 
-if ($result && $result->num_rows > 0) {
-    while ($row = $result->fetch_assoc()) {
+if ($rows) {
+    foreach ($rows as $row) {
         $active     = ((int)($row['active'] ?? 0) === 1) ? 'Yes' : 'No';
         $guaranteed = ((int)($row['guaranteed'] ?? 0) === 1) ? 'Yes' : 'No';
         $placed     = (($row['placed_transitioned'] ?? '') === 'Placed') ? 'Yes' : 'No';
@@ -236,10 +262,15 @@ if ($result && $result->num_rows > 0) {
                 <td>" . $flag(ng_row_value($row, NG_COL_FAILED_EXAM)) . "</td>
                 <td>" . htmlspecialchars((string) (ng_row_value($row, NG_COL_OTHER_REASON) ?? '')) . "</td>";
         }
+        foreach ($cfFields as $f) {
+            // Dates as 2026-01-31 so Excel sorts them; dropdowns and text as typed.
+            $v = $cfValues[(int) $row['id']][$f['id']] ?? '';
+            echo '<td>' . htmlspecialchars($f['type'] === 'date' ? $v : cf_display($f, $v)) . '</td>';
+        }
         echo "</tr>";
     }
 } else {
-    echo "<tr><td colspan='" . ($isNoGuarantee ? 24 : 17) . "' style='text-align:center;'>No contacts found.</td></tr>";
+    echo "<tr><td colspan='" . (($isNoGuarantee ? 24 : 17) + count($cfFields)) . "' style='text-align:center;'>No contacts found.</td></tr>";
 }
 
 echo "</tbody>";

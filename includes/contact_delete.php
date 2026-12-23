@@ -23,7 +23,7 @@ const CONTACT_DELETE_MAX = 500;
 const CONTACT_BIN_DAYS = 30;
 
 /** Tables whose rows belong to one contact (contact_id) and come back on restore. */
-const CONTACT_DELETE_CHILD_TABLES = ['notes', 'calls', 'emails', 'links', 'workflow', 'ats_reports'];
+const CONTACT_DELETE_CHILD_TABLES = ['notes', 'calls', 'emails', 'links', 'workflow', 'ats_reports', 'custom_field_values'];
 
 /** Tables whose rows about a contact are simply deleted. */
 const CONTACT_DELETE_DROP_TABLES = ['notifications'];

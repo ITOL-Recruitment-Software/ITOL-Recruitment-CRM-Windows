@@ -27,6 +27,7 @@ require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/abort.php';
 require_once __DIR__ . '/../includes/departments.php';
 require_once __DIR__ . '/../includes/app_settings.php';
+require_once __DIR__ . '/../includes/custom_fields.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -91,7 +92,7 @@ $departments  = crm_departments();
 $roles        = ['staff' => 'Staff', 'manager' => 'Manager', 'boss' => 'Boss'];
 
 $activeTab = $_GET['tab'] ?? 'users';
-if (!in_array($activeTab, ['users', 'system', 'security'], true)) {
+if (!in_array($activeTab, ['users', 'fields', 'system', 'security'], true)) {
     $activeTab = 'users';
 }
 
@@ -390,6 +391,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             settings_flash("Could not save: the server can't write to config/data/. Check that folder's permissions.", 'error');
         }
+    } elseif (str_starts_with($action, 'cf_')) {
+        // Custom fields (includes/custom_fields.php)
+        $redirectTab = 'fields';
+        $cfId = (int) ($_POST['field_id'] ?? 0);
+        try {
+            if ($action === 'cf_save') {
+                $existing = $cfId > 0 ? cf_field($conn, $cfId) : null;
+                if ($cfId > 0 && !$existing) {
+                    settings_flash('That field no longer exists.', 'error');
+                } else {
+                    [$def, $error] = cf_clean_definition($_POST, $existing);
+                    if ($def === null) {
+                        settings_flash($error, 'error', ['modal' => 'cf', 'id' => $cfId, 'old' => [
+                            'label' => (string) ($_POST['label'] ?? ''), 'type' => (string) ($existing['type'] ?? $_POST['type'] ?? 'text'),
+                            'options' => (string) ($_POST['options'] ?? ''), 'help' => (string) ($_POST['help'] ?? ''),
+                            'staff_can_edit' => !empty($_POST['staff_can_edit']),
+                        ]]);
+                    } elseif ($existing) {
+                        cf_update_field($conn, $cfId, $def);
+                        settings_flash('Saved ' . $def['label'] . '.', 'success');
+                        settings_audit($conn, $hasAudit, $username, 'field.update', 'Custom field: ' . $def['label']);
+                    } else {
+                        cf_create_field($conn, $def, $username);
+                        settings_flash('Added ' . $def['label'] . '. It shows on every student page now.', 'success');
+                        settings_audit($conn, $hasAudit, $username, 'field.create', 'Custom field: ' . $def['label'] . ' (' . CF_TYPES[$def['type']] . ')');
+                    }
+                }
+            } elseif ($action === 'cf_move') {
+                cf_move_field($conn, $cfId, ($_POST['direction'] ?? '') === 'up' ? -1 : 1);
+            } elseif ($action === 'cf_toggle') {
+                $field = cf_field($conn, $cfId);
+                if ($field) {
+                    cf_set_active($conn, $cfId, !$field['active']);
+                    settings_flash(($field['active'] ? 'Hid ' : 'Showing ') . $field['label'] . ($field['active'] ? '. Its values are kept.' : ' again.'), 'success');
+                    settings_audit($conn, $hasAudit, $username, $field['active'] ? 'field.hide' : 'field.show', 'Custom field: ' . $field['label']);
+                }
+            }
+        } catch (LengthException $e) {
+            settings_flash($e->getMessage(), 'error');
+        } catch (Throwable $e) {
+            error_log('settings: custom fields: ' . $e->getMessage());
+            settings_flash('Could not save the field. Please try again.', 'error');
+        }
     }
 
     header('Location: ' . settings_url($redirectTab));
@@ -507,6 +551,20 @@ if ($activeTab === 'security' && $hasAudit) {
     }
 }
 
+// Custom fields tab data
+$cfFields = [];
+$cfCounts = [];
+$cfError = '';
+if ($activeTab === 'fields') {
+    try {
+        $cfFields = cf_fields($conn, true);
+        $cfCounts = cf_value_counts($conn);
+    } catch (Throwable $e) {
+        error_log('settings: custom fields: ' . $e->getMessage());
+        $cfError = 'Custom fields need a one-off database update: run database/migrations/2026_12_29_custom_fields.sql.';
+    }
+}
+
 $phpVersion = PHP_VERSION;
 $dbOk = ($conn && !$conn->connect_error);
 $settingsDir = dirname(crm_settings_file());
@@ -556,6 +614,7 @@ $deptClass = static fn(?string $d): string => 'dept-' . strtolower((string) ($d 
 $actionLabels = [
     'user.create' => 'Added user', 'user.update' => 'Changed user', 'user.delete' => 'Deleted user',
     'user.activate' => 'Activated user', 'user.deactivate' => 'Deactivated user', 'settings.update' => 'Changed settings',
+    'field.create' => 'Added field', 'field.update' => 'Changed field', 'field.hide' => 'Hid field', 'field.show' => 'Showed field',
 ];
 $loginLabels = ['success' => 'Signed in', 'failed' => 'Wrong password', 'inactive' => 'Deactivated account', 'locked_out' => 'Locked out'];
 $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
@@ -591,6 +650,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         <nav class="set-tabs" aria-label="Settings sections">
             <a href="<?= $h(settings_url('users')) ?>" class="set-tab <?= $activeTab === 'users' ? 'active' : '' ?>" <?= $activeTab === 'users' ? 'aria-current="page"' : '' ?>>
                 Users
+            </a>
+            <a href="settings.php?tab=fields" class="set-tab <?= $activeTab === 'fields' ? 'active' : '' ?>" <?= $activeTab === 'fields' ? 'aria-current="page"' : '' ?>>
+                Custom fields
             </a>
             <a href="settings.php?tab=system" class="set-tab <?= $activeTab === 'system' ? 'active' : '' ?>" <?= $activeTab === 'system' ? 'aria-current="page"' : '' ?>>
                 System
@@ -932,6 +994,138 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     </div>
     <?php endif; ?>
 
+    <?php if ($activeTab === 'fields'): ?>
+    <!-- ════════════ CUSTOM FIELDS ════════════ -->
+    <div class="set-grid">
+        <section class="set-card">
+            <div class="set-toolbar">
+                <div>
+                    <h2>Custom fields</h2>
+                    <p class="set-muted">Extra details on every student, such as visa status or a preferred location. <?= count($cfFields) ?> of <?= CF_MAX_FIELDS ?> used.</p>
+                </div>
+                <button type="button" class="set-btn set-btn--primary" id="cfAdd"<?= $cfError ? ' disabled' : '' ?>>Add field</button>
+            </div>
+            <?php if ($cfError): ?>
+                <p class="set-muted"><?= $h($cfError) ?></p>
+            <?php elseif (!$cfFields): ?>
+                <div class="cf-empty">
+                    <strong>No custom fields yet</strong>
+                    <p class="set-muted">Add one and it appears in a "More details" card on every student's page, ready to fill in.</p>
+                </div>
+            <?php else: ?>
+            <div class="set-table-wrap">
+                <table class="set-table cf-table">
+                    <thead><tr><th class="cf-col-order"><span class="sr-only">Order</span></th><th>Field</th><th>Type</th><th>Who can edit</th><th>Filled in</th><th class="set-table__actions"><span class="sr-only">Actions</span></th></tr></thead>
+                    <tbody>
+                    <?php $cfIds = array_keys($cfFields); foreach ($cfFields as $f): $i = array_search($f['id'], $cfIds, true);
+                        $payload = json_encode(['id' => $f['id'], 'label' => $f['label'], 'type' => $f['type'], 'options' => implode("\n", $f['options']), 'help' => $f['help'], 'staff_can_edit' => $f['staff_can_edit']], $jsonFlags); ?>
+                        <tr class="<?= $f['active'] ? '' : 'is-inactive' ?>">
+                            <td class="cf-col-order">
+                                <form method="POST" class="cf-move">
+                                    <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                                    <input type="hidden" name="action" value="cf_move">
+                                    <input type="hidden" name="field_id" value="<?= (int) $f['id'] ?>">
+                                    <button type="submit" name="direction" value="up" class="cf-move__btn" aria-label="Move <?= $h($f['label']) ?> up"<?= $i === 0 ? ' disabled' : '' ?>>&#9650;</button>
+                                    <button type="submit" name="direction" value="down" class="cf-move__btn" aria-label="Move <?= $h($f['label']) ?> down"<?= $i === count($cfIds) - 1 ? ' disabled' : '' ?>>&#9660;</button>
+                                </form>
+                            </td>
+                            <td>
+                                <strong class="cf-name"><?= $h($f['label']) ?><?php if (!$f['active']): ?> <span class="cf-hidden-tag">Hidden</span><?php endif; ?></strong>
+                                <?php if ($f['type'] === 'select'): ?><span class="cf-sub"><?= $h(implode(' · ', $f['options'])) ?></span><?php endif; ?>
+                                <?php if ($f['help'] !== ''): ?><span class="cf-sub"><?= $h($f['help']) ?></span><?php endif; ?>
+                            </td>
+                            <td class="set-nowrap"><?= $h(CF_TYPES[$f['type']] ?? $f['type']) ?></td>
+                            <td class="set-nowrap"><?= $f['staff_can_edit'] ? 'Staff and boss' : 'Boss only' ?></td>
+                            <td class="set-nowrap"><?php $n = (int) ($cfCounts[$f['id']] ?? 0); ?><?= $n ?> student<?= $n === 1 ? '' : 's' ?></td>
+                            <td class="set-table__actions">
+                                <div class="cf-actions">
+                                    <button type="button" class="set-btn" data-cf-edit="<?= $h($payload) ?>">Edit</button>
+                                    <form method="POST">
+                                        <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                                        <input type="hidden" name="action" value="cf_toggle">
+                                        <input type="hidden" name="field_id" value="<?= (int) $f['id'] ?>">
+                                        <button type="submit" class="set-btn"><?= $f['active'] ? 'Hide' : 'Show' ?></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php endif; ?>
+        </section>
+
+        <aside class="set-side">
+            <section class="set-card">
+                <h3>How custom fields work</h3>
+                <ul class="set-tips">
+                    <li>Fields show in a <strong>More details</strong> card on the student page and on Edit contact, in the order set here.</li>
+                    <li><strong>Staff and boss:</strong> staff can fill it in on their own students. <strong>Boss only:</strong> staff can see it but not change it.</li>
+                    <li>Every value shows when it was last changed and by whom.</li>
+                    <li>Hiding a field keeps what was filled in; show it again to bring it back.</li>
+                    <li>Custom fields can be used in the Contacts filters and are included in exports.</li>
+                </ul>
+            </section>
+            <section class="set-card">
+                <h3>Field types</h3>
+                <ul class="set-env">
+                    <li><span>Text box</span><strong>Any text, up to <?= CF_MAX_TEXT ?> characters</strong></li>
+                    <li><span>Date</span><strong>A date picker</strong></li>
+                    <li><span>Dropdown</span><strong>One of your choices</strong></li>
+                    <li><span>Yes / No</span><strong>Yes or No</strong></li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+
+    <div id="cfModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cfTitle" style="--crm-modal-width:520px;">
+        <form method="POST" class="crm-modal__dialog" id="cfForm">
+            <div class="crm-modal__header">
+                <div>
+                    <h2 class="crm-modal__title" id="cfTitle">Add field</h2>
+                    <p class="crm-modal__subtitle">It shows on every student's page.</p>
+                </div>
+                <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="crm-modal__body">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="cf_save">
+                <input type="hidden" name="field_id" id="cf_id" value="0">
+                <p class="crm-modal__error" id="cfError" role="alert" hidden></p>
+                <div class="crm-field">
+                    <label for="cf_label">Name</label>
+                    <input type="text" id="cf_label" name="label" required maxlength="<?= CF_MAX_LABEL ?>" placeholder="For example: Visa status">
+                </div>
+                <div class="crm-field">
+                    <label for="cf_type">Type</label>
+                    <select id="cf_type" name="type" class="crm-select">
+                        <?php foreach (CF_TYPES as $tk => $tl): ?><option value="<?= $h($tk) ?>"><?= $h($tl) ?></option><?php endforeach; ?>
+                    </select>
+                    <p class="crm-field__hint" id="cf_type_hint" hidden>The type can't be changed once the field exists.</p>
+                </div>
+                <div class="crm-field" id="cf_options_wrap" hidden>
+                    <label for="cf_options">Choices</label>
+                    <textarea id="cf_options" name="options" rows="5" placeholder="One per line, for example:&#10;Not needed&#10;Applied&#10;Granted"></textarea>
+                    <p class="crm-field__hint">One choice per line, up to <?= CF_MAX_OPTIONS ?>.</p>
+                </div>
+                <div class="crm-field">
+                    <label for="cf_help">Hint <span class="cf-optional">(optional)</span></label>
+                    <input type="text" id="cf_help" name="help" maxlength="<?= CF_MAX_HELP ?>" placeholder="Shown under the field, for example: As on their visa letter">
+                </div>
+                <label class="cf-check">
+                    <input type="checkbox" id="cf_staff" name="staff_can_edit" value="1" checked>
+                    <span><strong>Staff can edit</strong><span>Staff can fill it in on their own students. Untick to make it boss only.</span></span>
+                </label>
+            </div>
+            <div class="crm-modal__footer">
+                <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+                <button type="submit" class="crm-btn crm-btn--primary" id="cfSubmit">Add field</button>
+            </div>
+        </form>
+    </div>
+    <?php endif; ?>
+
     <?php if ($activeTab === 'system'): ?>
     <!-- ════════════ SYSTEM ════════════ -->
     <div class="set-grid">
@@ -1194,6 +1388,41 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     });
   }
 
+  // Custom fields: add / edit popup
+  var cfModal = document.getElementById('cfModal');
+  function cfOpen(f, error) {
+    if (!cfModal) return;
+    f = f || {};
+    var isNew = !f.id;
+    document.getElementById('cf_id').value = f.id || 0;
+    document.getElementById('cf_label').value = f.label || '';
+    var type = document.getElementById('cf_type');
+    type.value = f.type || 'text';
+    type.disabled = !isNew;
+    document.getElementById('cf_type_hint').hidden = isNew;
+    document.getElementById('cf_options').value = f.options || '';
+    document.getElementById('cf_help').value = f.help || '';
+    document.getElementById('cf_staff').checked = f.staff_can_edit !== false;
+    document.getElementById('cfTitle').textContent = isNew ? 'Add field' : 'Edit ' + (f.label || 'field');
+    document.getElementById('cfSubmit').textContent = isNew ? 'Add field' : 'Save changes';
+    cfShowOptions();
+    var err = document.getElementById('cfError');
+    err.textContent = error || '';
+    err.hidden = !error;
+    CrmModal.open(cfModal);
+  }
+  function cfShowOptions() {
+    document.getElementById('cf_options_wrap').hidden = document.getElementById('cf_type').value !== 'select';
+  }
+  if (cfModal) {
+    document.getElementById('cf_type').addEventListener('change', cfShowOptions);
+    var cfAdd = document.getElementById('cfAdd');
+    if (cfAdd) cfAdd.addEventListener('click', function () { cfOpen(null); });
+    document.querySelectorAll('[data-cf-edit]').forEach(function (btn) {
+      btn.addEventListener('click', function () { cfOpen(JSON.parse(btn.getAttribute('data-cf-edit'))); });
+    });
+  }
+
   // After a failed save, re-open the popup with what was typed and the reason.
   var reopen = <?= json_encode($flash['reopen'] ?? null, $jsonFlags) ?>;
   var reopenMsg = <?= json_encode(!empty($flash['reopen']) ? (string) $flash['message'] : '', $jsonFlags) ?>;
@@ -1208,6 +1437,10 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
         if (d) d.value = o.department || '';
         showError('createUserError', reopenMsg);
         CrmModal.open('createUserModal');
+      } else if (reopen.modal === 'cf') {
+        var cf = reopen.old || {};
+        cf.id = reopen.id || 0;
+        cfOpen(cf, reopenMsg);
       } else if (reopen.modal === 'edit') {
         var btn = Array.prototype.find.call(document.querySelectorAll('[data-edit-user]'), function (b) {
           return JSON.parse(b.getAttribute('data-edit-user')).id === reopen.id;
