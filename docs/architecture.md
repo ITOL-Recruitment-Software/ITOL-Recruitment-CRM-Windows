@@ -49,7 +49,7 @@ The CRM is plain PHP 8.1 with mysqli and no framework. Each page is one PHP file
 | `pages/notifications.php` | Notifications centre | [notifications](features/notifications.md) |
 | `pages/support.php` | Support tickets | [support](features/support.md) |
 | `pages/settings.php` | Settings (bosses) | [settings](features/settings.md) |
-| `pages/create_contact.php` | Older contact form handler; the current form posts to `actions/save_contact.php` instead | [contacts](features/contacts.md) |
+| `pages/create_contact.php` | Retired; redirects to the New contact popup (`contacts.php?new=1`) | [contacts](features/contacts.md) |
 | `pages/errors/*.php` | Error pages 400, 401, 403, 404, 500, 503, `maintenance.php` and `desktop_app_required.php` | below |
 
 ### Actions (JSON endpoints)

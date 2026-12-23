@@ -1,7 +1,8 @@
 <?php
 /**
- * Delete one or more contacts (boss only). POST: csrf_token, ids[] (or "ids"
- * as a comma list). Answers JSON: {success, deleted}.
+ * Move one or more contacts to the recycle bin (boss only). POST: csrf_token,
+ * ids[] (or "ids" as a comma list). Answers JSON: {success, deleted}.
+ * See includes/contact_delete.php; restoring is actions/contact_bin.php.
  */
 session_start();
 header('Content-Type: application/json');
@@ -48,7 +49,7 @@ if (count($ids) > CONTACT_DELETE_MAX) {
 }
 
 try {
-    $result = contact_delete_many($conn, $ids);
+    $result = contact_delete_many($conn, $ids, $username);
 } catch (Throwable $e) {
     error_log('delete_contacts: ' . $e->getMessage());
     delete_contacts_fail(500, 'Database error: nothing was deleted');
@@ -56,7 +57,7 @@ try {
 
 if ($result['deleted'] > 0) {
     $names = implode(', ', array_slice($result['names'], 0, 5)) . (count($result['names']) > 5 ? ', …' : '');
-    $details = mb_substr('Deleted ' . $result['deleted'] . ' contact(s): ' . $names, 0, 255);
+    $details = mb_substr('Moved ' . $result['deleted'] . ' contact(s) to the recycle bin: ' . $names, 0, 255);
     $action = 'delete_contacts';
     $ip = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
     try {
@@ -67,6 +68,13 @@ if ($result['deleted'] > 0) {
     } catch (Throwable $e) {
         error_log('delete_contacts: audit log failed: ' . $e->getMessage());
     }
+}
+
+// Entries past their 30 days go now, rather than needing a scheduled job.
+try {
+    contact_bin_purge_expired($conn);
+} catch (Throwable $e) {
+    error_log('delete_contacts: bin clean-up failed: ' . $e->getMessage());
 }
 
 echo json_encode(['success' => true, 'deleted' => $result['deleted']]);

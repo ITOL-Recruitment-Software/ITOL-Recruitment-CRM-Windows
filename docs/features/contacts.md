@@ -72,12 +72,30 @@ The Assigned User list contains every user who isn't a boss or developer.
 - **One contact:** each row also has its own **Delete** button.
 - **Confirmation:** a popup lists the names before anything is deleted.
 
-`actions/delete_contacts.php` (POST, CSRF token, role read from the database, at most 500 at a time) calls `contact_delete_many()` in `includes/contact_delete.php`. In one transaction it:
+Deleting moves the contacts to the **Recycle bin**. `actions/delete_contacts.php` (POST, CSRF token, role read from the database, at most 500 at a time) calls `contact_delete_many()` in `includes/contact_delete.php`. In one transaction, for each contact it:
 
-- deletes the contacts and their notes, calls, emails, links, workflow steps, ATS reports, alerts and file records;
-- keeps tasks, clearing their `contact_id`.
+- saves the contact's row and its notes, calls, emails, links, workflow steps, ATS reports and file records as JSON in a `contact_bin` row (with who deleted it and when);
+- removes those rows from their tables, so no other page shows the contact;
+- keeps tasks, clearing their `contact_id` (the bin remembers which tasks to link again);
+- deletes alerts about the contact (they don't come back).
 
-After that, the uploaded files are removed from disk, and the delete is written to `audit_log`.
+After the transaction:
+
+- the uploaded files are moved to `actions/uploads/.bin/<key>/`, which the uploads folder's `.htaccess` keeps private;
+- the delete is written to `audit_log`.
+
+### Recycle bin (bosses only)
+
+`contacts.php?tab=bin`, shown as the **Recycle bin** tab with a count.
+
+- **What it shows:** each deleted contact with who deleted it, when, and how many days are left.
+- **Restore:** puts the contact back with the **same id**, so old links still work. Its records and files come back too, and its tasks are linked again. A contact is skipped (and stays in the bin) if its id is somehow in use again.
+- **Delete forever:** removes the entry and its files.
+- **Selecting:** tick several entries to restore or delete them together. Every action is confirmed in a popup and written to `audit_log`.
+- **After 30 days** (`CONTACT_BIN_DAYS`), entries are removed for good. There's no scheduled job: `contact_bin_purge_expired()` runs whenever a boss opens the Contacts page or deletes contacts.
+- **Table:** `contact_bin` is created automatically (`contact_bin_ensure()`); `database/migrations/2026_12_28_contact_bin.sql` is the same table for a manual run.
+
+Actions: `actions/contact_bin.php` (POST, CSRF token, role from the database, `op` = `restore` or `purge`). Script: `assets/js/contact-bin.js`.
 
 ## Who can use it
 
@@ -94,13 +112,14 @@ After that, the uploaded files are removed from disk, and the delete is written 
 | `pages/contacts.php` | Queries (sections numbered `// 5. Filter inputs` to `// 9. Helpers`), tabs, filters, tables, Add form, scripts |
 | `pages/ExportContacts.php` | Export (same filters) |
 | `actions/save_contact.php` | Creates a contact |
-| `actions/delete_contacts.php`, `includes/contact_delete.php` | Deletes selected contacts and their records |
+| `actions/delete_contacts.php`, `includes/contact_delete.php` | Moves selected contacts and their records to the recycle bin; restore and purge |
+| `actions/contact_bin.php`, `assets/js/contact-bin.js` | Recycle bin: restore or delete forever |
 | `assets/js/contact-select.js` | Row checkboxes, the selection bar and the delete popup |
 | `actions/update_refund.php` | Refund Given (bosses; role read from the database) |
 | `includes/no_guarantee.php` | No-guarantee list query (`ng_list_query()`), validation, duration |
 | `assets/js/no-guarantee.js` | Shows/hides the no-guarantee fields and the live "time taken" |
 | `assets/css/contact.css` | Styles; course row colours are in a `<style>` block in the page |
-| `pages/create_contact.php` | Older handler that the current form doesn't use |
+| `pages/create_contact.php` | Retired: redirects to `contacts.php?new=1` (refuses POST with 410) |
 
 ## Common edits
 

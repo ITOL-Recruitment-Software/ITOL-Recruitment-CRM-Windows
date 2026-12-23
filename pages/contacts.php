@@ -6,6 +6,7 @@ require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/github.php';
+require_once __DIR__ . '/../includes/contact_delete.php';
 
 // 1. Session Timeout
 $timeout = 7200;
@@ -308,6 +309,21 @@ foreach ($ghc_stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $ghc) {
 $ghc_stmt->close();
 $gh_total_all = array_sum($gh_counts);
 
+// Recycle bin (boss only): entries past their 30 days are removed first.
+$bin_count = 0;
+$bin_rows  = [];
+if ($current_role === 'boss') {
+    try {
+        contact_bin_purge_expired($conn);
+        $bin_count = contact_bin_count($conn);
+        if ($active_tab === 'bin') {
+            $bin_rows = contact_bin_list($conn);
+        }
+    } catch (Throwable $e) {
+        error_log('contacts: recycle bin: ' . $e->getMessage());
+    }
+}
+
 $gh_students = [];
 if ($active_tab === 'github') {
     $gh_sql_where = $gh_where;
@@ -491,6 +507,18 @@ html[data-theme="dark"] .sel-bar { background: #1f2937; border: 1px solid rgba(2
 .dc-text { margin: 0 0 8px; font-weight: 600; }
 .dc-names { margin: 0 0 12px; padding-left: 18px; max-height: 160px; overflow: auto; font-size: .9rem; }
 .dc-note { margin: 0; font-size: .82rem; color: var(--crm-text-muted, #64748b); }
+/* Recycle bin */
+.bin-intro { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.bin-intro__title { margin: 0 0 4px; font-size: 1.1rem; font-weight: 800; }
+.bin-intro__text { margin: 0; font-size: .86rem; color: var(--crm-text-muted, #64748b); max-width: 70ch; }
+.bin-table tbody tr { cursor: default; }
+.bin-days { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: .74rem; font-weight: 700; background: #f1f5f9; color: #475569; }
+.bin-days--soon { background: #fee2e2; color: #991b1b; }
+html[data-theme="dark"] .bin-days { background: rgba(148, 163, 184, .15); color: #cbd5e1; }
+html[data-theme="dark"] .bin-days--soon { background: rgba(239, 68, 68, .16); color: #fca5a5; }
+.bin-empty { text-align: center; padding: 28px !important; color: var(--crm-text-muted, #64748b); }
+.sel-bar__btn--primary { background: var(--color-vibrant-teal, #00b2a9); border-color: var(--color-vibrant-teal, #00b2a9); }
+.sel-bar__btn--primary:hover { background: #009a92; }
 /* New contact popup: white fields with black text in light and dark mode */
 .ac-modal .crm-modal__body { gap: 22px; }
 .ac-section { display: flex; flex-direction: column; gap: 12px; }
@@ -553,6 +581,12 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                     GitHub Students
                     <?php if ($gh_total_all > 0): ?><span class="tab-count"><?= $gh_total_all ?></span><?php endif; ?>
                 </a>
+                <?php if ($current_role === 'boss'): ?>
+                <a href="contacts.php?tab=bin" class="contacts-tab <?= $active_tab === 'bin' ? 'active' : '' ?>">
+                    Recycle bin
+                    <?php if ($bin_count > 0): ?><span class="tab-count"><?= $bin_count ?></span><?php endif; ?>
+                </a>
+                <?php endif; ?>
             </div>
             <?php if ($current_role === 'boss'): ?>
                 <button class="cta-button" id="openModalBtn">+ New Contact</button>
@@ -810,6 +844,43 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
+            </div>
+
+            <?php elseif ($active_tab === 'bin' && $current_role === 'boss'): ?>
+            <!-- ===================== RECYCLE BIN ===================== -->
+            <div class="bin-intro">
+                <div>
+                    <h2 class="bin-intro__title">Recycle bin</h2>
+                    <p class="bin-intro__text">Deleted contacts stay here for <?= CONTACT_BIN_DAYS ?> days with their notes and files, then they're removed for good. Restore puts them back exactly as they were, and links their tasks again.</p>
+                </div>
+            </div>
+            <div class="table-container">
+                <table class="contacts-table bin-table">
+                    <thead>
+                        <tr>
+                            <th class="sel-col"><input type="checkbox" class="bin-all" aria-label="Select everything in the recycle bin"></th>
+                            <th>Name</th><th>Profile ID</th><th>Course</th><th>Assigned User</th>
+                            <th>Deleted by</th><th>Deleted</th><th>Removed for good</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php if ($bin_rows): foreach ($bin_rows as $b): $daysLeft = (int) $b['days_left']; ?>
+                        <tr data-bin-id="<?= (int) $b['id'] ?>" data-bin-name="<?= htmlspecialchars($b['full_name']) ?>">
+                            <td class="sel-col"><input type="checkbox" class="bin-row" value="<?= (int) $b['id'] ?>" aria-label="Select <?= htmlspecialchars($b['full_name']) ?>"></td>
+                            <td><?= htmlspecialchars($b['full_name']) ?></td>
+                            <td><?= htmlspecialchars($b['profile_id']) ?></td>
+                            <td><?= htmlspecialchars($b['course']) ?></td>
+                            <td><?= htmlspecialchars($b['assigned_user']) ?></td>
+                            <td><?= htmlspecialchars($b['deleted_by'] !== '' ? $b['deleted_by'] : '—') ?></td>
+                            <td><?= htmlspecialchars(date('j M Y, H:i', strtotime((string) $b['deleted_at']))) ?></td>
+                            <td><span class="bin-days<?= $daysLeft <= 3 ? ' bin-days--soon' : '' ?>"><?= $daysLeft <= 0 ? 'Today' : 'In ' . $daysLeft . ' day' . ($daysLeft === 1 ? '' : 's') ?></span></td>
+                            <td class="row-actions"><button type="button" class="edit-btn" data-bin-restore="<?= (int) $b['id'] ?>">Restore</button><button type="button" class="edit-btn row-delete" data-bin-purge="<?= (int) $b['id'] ?>">Delete forever</button></td>
+                        </tr>
+                    <?php endforeach; else: ?>
+                        <tr><td colspan="9" class="bin-empty">The recycle bin is empty.</td></tr>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
             </div>
 
             <?php elseif ($active_tab !== 'no_guarantee'): ?>
@@ -1327,7 +1398,7 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
         <div class="crm-modal__header">
             <div>
                 <h2 class="crm-modal__title" id="dcTitle">Delete contact</h2>
-                <p class="crm-modal__subtitle">This can't be undone.</p>
+                <p class="crm-modal__subtitle">You can restore them from the Recycle bin for <?= CONTACT_BIN_DAYS ?> days.</p>
             </div>
             <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
@@ -1335,7 +1406,7 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
             <p class="crm-modal__error" id="dcError" role="alert" hidden></p>
             <p class="dc-text" id="dcText"></p>
             <ul class="dc-names" id="dcNames"></ul>
-            <p class="dc-note">Their notes, uploaded files, calls, emails, workflow steps, ATS reports and alerts are deleted too. Tasks about them are kept, without the link.</p>
+            <p class="dc-note">Their notes, uploaded files, calls, emails, workflow steps and ATS reports go to the Recycle bin with them. Tasks about them are kept and linked again if you restore. Alerts about them are cleared.</p>
         </div>
         <div class="crm-modal__footer">
             <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
@@ -1344,6 +1415,34 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
     </div>
 </div>
 <script src="<?= crm_asset_url('js/contact-select.js') ?>"></script>
+<?php if ($active_tab === 'bin'): ?>
+<div class="sel-bar" id="binBar" hidden role="region" aria-label="Selected in the recycle bin">
+    <span class="sel-bar__count" id="binCount" aria-live="polite">0 selected</span>
+    <button type="button" class="sel-bar__btn" id="binClear">Clear</button>
+    <button type="button" class="sel-bar__btn sel-bar__btn--primary" id="binRestore">Restore</button>
+    <button type="button" class="sel-bar__btn sel-bar__btn--danger" id="binPurge">Delete forever</button>
+</div>
+<div id="binModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="binTitle" style="--crm-modal-width:460px;" data-csrf="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+    <div class="crm-modal__dialog">
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="binTitle">Restore</h2>
+                <p class="crm-modal__subtitle" id="binSubtitle"></p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <p class="crm-modal__error" id="binError" role="alert" hidden></p>
+            <ul class="dc-names" id="binNames"></ul>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="button" class="crm-btn crm-btn--primary" id="binConfirm">Restore</button>
+        </div>
+    </div>
+</div>
+<script src="<?= crm_asset_url('js/contact-bin.js') ?>"></script>
+<?php endif; ?>
 <?php endif; ?>
 <script src="../assets/js/no-guarantee.js?v=<?= filemtime(__DIR__ . '/../assets/js/no-guarantee.js') ?>"></script>
 <?php if ($active_tab === 'github'): ?><script src="<?= crm_asset_url('js/github.js') ?>"></script><?php endif; ?>
