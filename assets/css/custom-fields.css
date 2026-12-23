@@ -36,12 +36,48 @@ html[data-theme="dark"] .cf-error { color: #fca5a5; }
 .cf-view[hidden], .cf-error[hidden] { display: none; }
 /* Dark mode: keep the edit box white with black text (as in the New contact popup);
    this beats the theme's dark inputs rule in theme.css. */
-html[data-theme="dark"] .cf-card .cf-form :is(input.cf-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select.cf-input) {
+html[data-theme="dark"] .cf-card .cf-form :is(input.cf-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select.cf-input, textarea.cf-input) {
     background: #ffffff !important;
     color: #0f172a !important;
     -webkit-text-fill-color: #0f172a;
     border-color: #cbd5e1 !important;
 }
-html[data-theme="dark"] .cf-card .cf-form :is(input.cf-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select.cf-input):focus {
+html[data-theme="dark"] .cf-card .cf-form :is(input.cf-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select.cf-input, textarea.cf-input):focus {
     border-color: var(--color-vibrant-teal, #00b2a9) !important;
 }
+
+/* Sections, wider rows, links, chips (v1.0.4) */
+.cf-section { margin: 14px 0 2px; padding-top: 12px; border-top: 1px solid var(--crm-border, rgba(15, 23, 42, .08)); font-size: .82rem; font-weight: 700; color: var(--color-vibrant-teal, #00b2a9); letter-spacing: .02em; }
+.cf-card__head + .cf-section { margin-top: 4px; padding-top: 0; border-top: 0; }
+.cf-row--wide { grid-column: 1 / -1; }
+.cf-value a { color: var(--color-vibrant-teal, #00b2a9); font-weight: 600; text-decoration: none; }
+.cf-value a:hover { text-decoration: underline; }
+.cf-chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 10px; border-radius: 999px; background: rgba(0, 178, 169, .12); color: #047a74; font-size: .8rem; font-weight: 600; }
+html[data-theme="dark"] .cf-chip { background: rgba(45, 212, 191, .16); color: #5eead4; }
+html[data-theme="dark"] .cf-value a { color: #5eead4; }
+.cf-row--longtext .cf-value { font-weight: 400; }
+
+/* Changed line + History */
+.cf-changed:has(> .cf-history-btn[hidden]) { display: none; }
+.cf-history-btn { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--color-vibrant-teal, #00b2a9); font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer; }
+.cf-history-btn:hover, .cf-history-btn:focus-visible { text-decoration: underline; }
+.cf-history { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, .04); font-size: .8rem; }
+.cf-history[hidden] { display: none; }
+.cf-history__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.cf-history__list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.cf-history__what { overflow-wrap: anywhere; }
+.cf-history__what s { color: var(--crm-text-muted, #94a3b8); }
+.cf-history__who { color: var(--crm-text-muted, #64748b); font-size: .74rem; white-space: nowrap; }
+.cf-history__empty { margin: 0; color: var(--crm-text-muted, #64748b); }
+html[data-theme="dark"] .cf-history { background: rgba(255, 255, 255, .05); }
+
+/* Edit form: long text and tick several stack the buttons underneath */
+.cf-form--stack { flex-direction: column; align-items: stretch; }
+.cf-form__btns { display: flex; gap: 6px; flex: none; }
+.cf-form--stack .cf-form__btns { justify-content: flex-end; }
+textarea.cf-input { height: auto; min-height: 90px; padding: 8px 10px; line-height: 1.45; resize: vertical; }
+.cf-multi { height: auto; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.cf-multi__opt { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; cursor: pointer; }
+.cf-multi__opt input { width: 16px !important; height: 16px; margin: 0; padding: 0; accent-color: var(--color-vibrant-teal, #00b2a9); }
+html[data-theme="dark"] .cf-card .cf-form .cf-multi { background: #fff !important; color: #0f172a !important; }
+html[data-theme="dark"] .cf-card h4.cf-section { color: #5eead4; }

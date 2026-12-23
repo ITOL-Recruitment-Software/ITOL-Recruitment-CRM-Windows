@@ -574,3 +574,18 @@ html[data-theme="dark"] .dash-bar .dash-tabs {
 html[data-theme="dark"] .dash-greet__line { color: #f8fafc; }
 html[data-theme="dark"] .dash-greet__date { color: #5eead4; }
 html[data-theme="dark"] .dash-greet__summary { color: #94a3b8; }
+
+/* Custom field counts (Settings → Custom fields → Counts on the dashboard) */
+.cfd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 28px; }
+.cfd-field h4 { margin: 0 0 8px; font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--crm-text-muted, #64748b); }
+.cfd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cfd-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 36px; align-items: center; gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: 9px; color: inherit; text-decoration: none; font-size: .9rem; }
+.cfd-row:hover, .cfd-row:focus-visible { background: rgba(0, 178, 169, .08); }
+.cfd-row--zero { opacity: .55; }
+.cfd-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfd-bar { height: 6px; border-radius: 3px; background: rgba(100, 116, 139, .15); overflow: hidden; }
+.cfd-bar span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #00b2a9, #22d3ee); }
+.cfd-n { text-align: right; font-variant-numeric: tabular-nums; }
+.cfd-empty { margin: 0; font-size: .85rem; color: var(--crm-text-muted, #94a3b8); }
+html[data-theme="dark"] .cfd-row:hover { background: rgba(45, 212, 191, .1); }
+html[data-theme="dark"] .cfd-bar { background: rgba(148, 163, 184, .18); }

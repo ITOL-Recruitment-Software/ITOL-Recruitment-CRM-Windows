@@ -27,7 +27,8 @@ $field = static fn(string $type, array $extra = []): array => array_merge([
 $visa = $field('select', ['options' => ['Not needed', 'Applied', 'Granted']]);
 
 // Types
-$check(array_keys(CF_TYPES) === ['text', 'date', 'select', 'yesno'], 'text box, date, dropdown and yes/no');
+$check(array_slice(array_keys(CF_TYPES), 0, 4) === ['text', 'date', 'select', 'yesno'], 'the original four types are unchanged and first');
+$check(array_slice(array_keys(CF_TYPES), 4) === ['longtext', 'number', 'email', 'phone', 'url', 'multi'], 'new types: long text, number, email, phone, web link, tick several');
 
 // Checking values
 $check(cf_normalise_value($field('text'), '  London  ') === [true, 'London'], 'text is trimmed');
@@ -134,6 +135,110 @@ $check(str_contains($migration, 'PRIMARY KEY (contact_id, field_id)'), 'one valu
 $js = $src('assets/js/custom-fields.js');
 $check(str_contains($js, "e.key === 'Enter'") && str_contains($js, 'preventDefault'), "Enter saves the field, not the Edit contact form");
 $check(!str_contains($js, 'innerHTML'), 'values are shown as text, never as HTML');
+$check(!str_contains($src('assets/js/contact-bulk-field.js'), 'innerHTML'), 'bulk edit never inserts HTML');
+
+// ── v1.0.4: more types ──────────────────────────────────────────
+$work = $field('multi', ['options' => ['Remote', 'London', 'Manchester']]);
+$check(cf_normalise_value($work, ['London', 'Remote']) === [true, '["Remote","London"]'], 'tick several: stored as a list in choice order');
+$check(cf_normalise_value($work, ['London', 'London']) === [true, '["London"]'], 'tick several: no duplicates');
+$check(cf_normalise_value($work, []) === [true, ''] && cf_normalise_value($work, '') === [true, ''], 'tick several: nothing ticked clears it');
+$check(cf_normalise_value($work, ['Paris'])[0] === false, 'tick several: unlisted choice refused');
+$check(cf_normalise_value($work, '["Manchester"]') === [true, '["Manchester"]'], 'tick several: a stored list is accepted');
+$check(cf_display($work, '["Remote","London"]') === 'Remote, London', 'tick several reads as a list');
+$check(cf_multi_values('["A","B"]') === ['A', 'B'] && cf_multi_values('') === [], 'tick several: values read back');
+$check(cf_normalise_value($field('number'), ' 1,250.50 ') === [true, '1250.5'], 'number: commas and trailing zeros tidied');
+$check(cf_normalise_value($field('number'), '007') === [true, '7'] && cf_normalise_value($field('number'), '-0') === [true, '0'], 'number: leading zeros, minus zero');
+$check(cf_normalise_value($field('number'), '-3.25') === [true, '-3.25'], 'number: negative decimals');
+$check(cf_normalise_value($field('number'), '12abc')[0] === false && cf_normalise_value($field('number'), '1e5')[0] === false, 'number: not a number refused');
+$check(cf_normalise_value($field('email'), 'sam@example.com') === [true, 'sam@example.com'], 'email: valid');
+$check(cf_normalise_value($field('email'), 'sam@')[0] === false, 'email: invalid refused');
+$check(cf_normalise_value($field('phone'), '+44 (0)7700 900123') === [true, '+44 (0)7700 900123'], 'phone: usual formats');
+$check(cf_normalise_value($field('phone'), 'call me')[0] === false && cf_normalise_value($field('phone'), '12')[0] === false, 'phone: letters or too short refused');
+$check(cf_normalise_value($field('url'), 'github.com/sam') === [true, 'https://github.com/sam'], 'web link: https:// added');
+$check(cf_normalise_value($field('url'), 'http://example.com/a?b=1') === [true, 'http://example.com/a?b=1'], 'web link: http kept');
+$check(cf_normalise_value($field('url'), 'javascript:alert(1)')[0] === false && cf_normalise_value($field('url'), 'ftp://x.com')[0] === false, 'web link: only http and https');
+$check(cf_normalise_value($field('url'), 'exa mple.com')[0] === false, 'web link: spaces refused');
+$check(cf_normalise_value($field('longtext'), str_repeat('a', CF_MAX_LONG))[0] === true && cf_normalise_value($field('longtext'), str_repeat('a', CF_MAX_LONG + 1))[0] === false, 'long text: up to ' . CF_MAX_LONG);
+$check(cf_normalise_value($field('longtext'), "a\r\nb") === [true, "a\nb"], 'long text keeps lines');
+
+// Filters for the new types
+[$sql, $t, $p] = cf_filter_sql($work, 'London');
+$check(str_contains($sql, 'LIKE') && $p === [7, '%"London"%'], 'filter: tick several matches one choice');
+[$sql, $t, $p] = cf_filter_sql($work, '50%_off');
+$check($p[1] === '%"50\\%\\_off"%', 'filter: wildcards in a choice are escaped');
+[$sql, $t, $p] = cf_filter_sql($field('email'), 'example');
+$check(str_contains($sql, 'LIKE') && $p[1] === '%example%', 'filter: email matches part of the address');
+[$sql, $t, $p] = cf_filter_sql($field('number'), '007');
+$check(str_contains($sql, 'cfv.value = ?') && $p[1] === '7', 'filter: number matches exactly, tidied');
+
+// Sections and courses
+$a = $field('text', ['id' => 1, 'section' => 'Visa']);
+$b = $field('text', ['id' => 2, 'section' => '']);
+$c = $field('date', ['id' => 3, 'section' => 'Visa', 'courses' => ['Coding', 'Cyber']]);
+$check(array_keys(cf_group_by_section([1 => $a, 2 => $b, 3 => $c])) === ['Visa', ''], 'sections in the order of their first field');
+$check(array_keys(cf_group_by_section([1 => $a, 2 => $b, 3 => $c])['Visa']) === [1, 3], 'fields of a section stay in order');
+$check(cf_sections([1 => $a, 2 => $b, 3 => $c]) === ['Visa'], 'section suggestions');
+$check(cf_applies_to($a, 'PM') && cf_applies_to($c, 'Coding') && !cf_applies_to($c, 'PM') && !cf_applies_to($c, null), 'courses: empty means every course');
+$shown = cf_fields_for_contact([1 => $a, 3 => $c], [], 'PM');
+$check(array_keys($shown) === [1], 'a course-only field is hidden on other courses');
+$shown = cf_fields_for_contact([1 => $a, 3 => $c], [3 => ['value' => '2027-01-01']], 'PM');
+$check(array_keys($shown) === [1, 3], '...but always shown once it has a value');
+
+// Field definitions: older fields keep today's behaviour
+$old = cf_shape(['id' => '5', 'label' => 'Old', 'type' => 'text', 'options' => null, 'help' => '', 'staff_can_edit' => '1', 'sort_order' => '10', 'active' => '1']);
+$check($old['section'] === '' && $old['courses'] === [] && !$old['show_in_list'] && !$old['on_create'] && !$old['on_dashboard'], 'a field from before v1.0.4 reads with everything new off');
+[$def] = cf_clean_definition(['label' => 'Work', 'type' => 'multi', 'options' => "Remote\nLondon", 'section' => '  Job   wishes ', 'courses' => ['Coding', '', 'Coding'], 'show_in_list' => '1', 'on_create' => '1', 'on_dashboard' => '1']);
+$check($def !== null && $def['options'] === ['Remote', 'London'] && $def['section'] === 'Job wishes' && $def['courses'] === ['Coding'], 'definition: tick several with section and courses');
+$check($def['show_in_list'] && $def['on_create'] && $def['on_dashboard'], 'definition: where it shows');
+[$def] = cf_clean_definition(['label' => 'Note', 'type' => 'longtext', 'on_dashboard' => '1']);
+$check($def !== null && $def['on_dashboard'] === false, 'dashboard counts only for choice fields');
+[$def, $err] = cf_clean_definition(['label' => 'Work', 'type' => 'multi', 'options' => 'Only one']);
+$check($def === null && str_contains($err, 'two choices'), 'tick several needs two choices');
+[$def, $err] = cf_clean_definition(['label' => 'X', 'type' => 'text', 'section' => str_repeat('s', CF_MAX_SECTION + 1)]);
+$check($def === null, 'section name too long refused');
+[$def] = cf_clean_definition(['label' => 'X', 'type' => 'text']);
+$check($def['section'] === '' && $def['courses'] === [] && !$def['show_in_list'] && !$def['on_create'], 'definition: new settings default off');
+$check(cf_extra_columns(['courses' => []])[1] === null, 'no courses stored as NULL (every course)');
+
+// New contact popup values
+$fields = [
+    1 => $field('text', ['id' => 1, 'on_create' => true]),
+    2 => $field('yesno', ['id' => 2, 'on_create' => true]),
+    3 => $field('text', ['id' => 3, 'on_create' => false]),
+    4 => $field('date', ['id' => 4, 'on_create' => true, 'courses' => ['Coding']]),
+    5 => $field('multi', ['id' => 5, 'on_create' => true, 'options' => ['A', 'B']]),
+];
+[$vals, $err] = cf_values_from_create_form($fields, ['1' => ' Leeds ', '2' => '1', '3' => 'ignored', '4' => '2027-01-01', '5' => ['B']], 'PM');
+$check($err === '' && $vals === [1 => 'Leeds', 2 => '1', 5 => '["B"]'], 'new contact: only fields set to show, and for the course');
+[$vals, $err] = cf_values_from_create_form($fields, ['4' => '2027-13-01'], 'Coding');
+$check($vals === [] && str_contains($err, 'Test: '), 'new contact: a bad value names the field');
+[$vals, $err] = cf_values_from_create_form($fields, 'nope', 'PM');
+$check($vals === [] && $err === '', 'new contact: nothing posted, nothing saved');
+
+// Who can see a student (history)
+$check(cf_can_view('boss', 'b', ['assigned_user' => 'x']) && cf_can_view('manager', 'm', ['assigned_user' => 'x']), 'boss and manager see every student');
+$check(cf_can_view('staff', 'katy', ['assigned_user' => 'katy']) && !cf_can_view('staff', 'katy', ['assigned_user' => 'tom']), 'staff see only their own');
+$check(!cf_can_view('staff', '', ['assigned_user' => '']), 'no username, no access');
+
+// Wiring
+$action = $src('actions/custom_fields.php');
+$check(str_contains($action, "'history'") && str_contains($action, 'cf_can_view('), 'action: history checks who can see the student');
+$check(str_contains($action, "'bulk'") && str_contains($action, "\$role !== 'boss'") && str_contains($action, "'field.bulk'"), 'action: bulk edit is boss only and audit-logged');
+$check(str_contains($action, "if (\$op !== 'history')") && str_contains($action, 'CsrfToken::verify'), 'action: every change needs the CSRF token');
+$contacts = $src('pages/contacts.php');
+$check(str_contains($contacts, 'cf_list_fields') && str_contains($contacts, 'cf_render_create_inputs(') && str_contains($contacts, 'setFieldModal'), 'contacts: columns, New contact boxes, Set field');
+$check(str_contains($src('actions/save_contact.php'), 'cf_values_from_create_form('), 'new contact saves its custom fields');
+$check(str_contains($src('pages/Boss_dashboard.php'), 'cf_dashboard_counts('), 'dashboard counts');
+$check(in_array('custom_field_history', CONTACT_DELETE_CHILD_TABLES, true), 'history goes to the recycle bin with the student');
+require_once $root . '/includes/contact_duplicates.php';
+$check(in_array('custom_field_history', DUP_MOVE_TABLES, true), 'history moves to the kept record on a merge');
+$mig = $src('database/migrations/2026_12_31_custom_fields_more.sql');
+$check(!preg_match('/\b(DROP|MODIFY|CHANGE|UPDATE|DELETE)\b(?![^\n]*--)/', preg_replace('/^--.*$/m', '', $mig)), 'migration only adds: no DROP, MODIFY, UPDATE or DELETE');
+foreach (array_keys(CF_NEW_COLUMNS) as $col) {
+    $check(str_contains($mig, "COLUMN_NAME = '$col'"), "migration adds $col only if missing");
+}
+$ensure = $src('includes/custom_fields.php');
+$check(str_contains($ensure, 'ALTER TABLE custom_fields ADD COLUMN') && !preg_match('/ALTER TABLE custom_fields (MODIFY|CHANGE|DROP)/', $ensure), 'automatic upgrade only adds columns');
 
 echo $failures === 0 ? "OK: $checks checks passed\n" : "$failures of $checks checks failed\n";
 exit($failures === 0 ? 0 : 1);

@@ -24,7 +24,7 @@ const DUP_STRONG     = ['email', 'phone', 'profile_id'];
 const DUP_REASONS    = ['email' => 'Same email', 'phone' => 'Same phone', 'profile_id' => 'Same profile ID', 'name' => 'Same name'];
 
 /** Tables whose rows move to the kept contact (contact_id column). */
-const DUP_MOVE_TABLES = ['notes', 'calls', 'emails', 'links', 'files', 'ats_reports', 'tasks', 'notifications'];
+const DUP_MOVE_TABLES = ['notes', 'calls', 'emails', 'links', 'files', 'ats_reports', 'tasks', 'notifications', 'custom_field_history'];
 
 /**
  * Contact details that can be chosen when merging, in the order shown.

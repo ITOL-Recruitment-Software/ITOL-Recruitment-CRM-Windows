@@ -1016,3 +1016,17 @@ html[data-theme="dark"] .cf-move__btn { border-color: rgba(255, 255, 255, 0.14);
 html[data-theme="dark"] .cf-sub,
 html[data-theme="dark"] .cf-check span span { color: #94a3b8; }
 html[data-theme="dark"] .cf-check { border-color: rgba(255, 255, 255, 0.1); }
+/* Custom fields popup: "Where it shows" (v1.0.4) */
+.cf-more { border: 1px solid rgba(15, 23, 42, 0.1); border-radius: 12px; padding: 0 14px; }
+.cf-more[open] { padding-bottom: 14px; }
+.cf-more summary { padding: 12px 0; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.cf-more > * + * { margin-top: 10px; }
+.cf-courses { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cf-courses legend { font-weight: 700; font-size: 0.85rem; padding: 0; }
+.cf-courses .crm-field__hint { margin: 2px 0 8px; }
+.cf-courses__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.cf-course { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid rgba(15, 23, 42, 0.1); border-radius: 9px; font-size: 0.82rem; cursor: pointer; }
+.cf-course input { width: 15px !important; height: 15px; margin: 0; padding: 0; flex: none; accent-color: var(--color-vibrant-teal, #00b2a9); }
+.cf-course:has(input:checked) { border-color: var(--color-vibrant-teal, #00b2a9); background: rgba(0, 178, 169, 0.08); }
+.cf-check[hidden] { display: none; }
+html[data-theme="dark"] .cf-more, html[data-theme="dark"] .cf-course { border-color: rgba(255, 255, 255, 0.1); }
