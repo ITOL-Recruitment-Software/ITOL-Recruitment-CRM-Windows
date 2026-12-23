@@ -116,6 +116,7 @@ This is the end of the rate limiting Hopefully it works :) and does not crash th
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/custom_fields.php';
 
 if (!isset($conn) || !$conn) {
     die('Database connection unavailable.');
@@ -250,6 +251,14 @@ $author = $qrow['author'];
 $safeUser = $conn->real_escape_string($username);
 $whereC   = $isBoss ? "1=1" : "assigned_user = '$safeUser'";
 $whereJ   = $isBoss ? "1=1" : "c.assigned_user = '$safeUser'";
+
+// Custom field counts the boss chose to show (Settings → Custom fields → Counts on the dashboard).
+$cfDashboard = [];
+try {
+    $cfDashboard = cf_dashboard_counts($conn, cf_fields($conn), $isBoss ? null : (string) $username);
+} catch (Throwable $e) {
+    error_log('dashboard: custom field counts: ' . $e->getMessage());
+}
 
 // ════════════════════════════════════════════════════════
 //  STATS BLOCK 1 — Headline numbers
@@ -1009,6 +1018,38 @@ $job_sites = [
                 </div>
             </section>
         </div>
+
+        <?php if ($cfDashboard): ?>
+        <!-- Custom field counts -->
+        <section class="dash-panel home-card">
+            <header class="home-card__head">
+                <h3><?= $isBoss ? 'Students by detail' : 'Your students by detail' ?></h3>
+                <?php if ($isBoss): ?><a href="settings.php?tab=fields" class="home-card__link">Manage</a><?php endif; ?>
+            </header>
+            <div class="cfd-grid">
+                <?php foreach ($cfDashboard as $cfd): $cf = $cfd['field']; $max = max(1, max($cfd['counts'] ?: [0])); ?>
+                <div class="cfd-field">
+                    <h4><?= htmlspecialchars($cf['label']) ?></h4>
+                    <?php if (!$cfd['total']): ?>
+                        <p class="cfd-empty">Not filled in for any student yet.</p>
+                    <?php else: ?>
+                    <ul class="cfd-list">
+                        <?php foreach ($cfd['counts'] as $choice => $n): $choice = (string) $choice; ?>
+                        <li>
+                            <a href="contacts.php?<?= htmlspecialchars(http_build_query(['cf_field' => $cf['id'], 'cf_value' => $choice])) ?>" class="cfd-row<?= $n ? '' : ' cfd-row--zero' ?>">
+                                <span class="cfd-label"><?= htmlspecialchars(cf_display($cf, $cf['type'] === 'multi' ? json_encode([$choice], JSON_UNESCAPED_UNICODE) : $choice)) ?></span>
+                                <span class="cfd-bar" aria-hidden="true"><span style="width:<?= round($n / $max * 100) ?>%"></span></span>
+                                <strong class="cfd-n"><?= (int) $n ?></strong>
+                            </a>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        </section>
+        <?php endif; ?>
 
         <!-- Job boards -->
         <div class="dash-panel home-card">

@@ -8,7 +8,7 @@ require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/github.php';
 require_once __DIR__ . '/../includes/contact_delete.php';
 require_once __DIR__ . '/../includes/contact_duplicates.php';
-require_once __DIR__ . '/../includes/custom_fields.php';
+require_once __DIR__ . '/../includes/custom_fields_ui.php';
 
 // 1. Session Timeout
 $timeout = 7200;
@@ -146,6 +146,8 @@ $cf_filter_value = $cf_filter_field ? cf_filter_value($cf_filter_field, is_strin
 if ($cf_filter_value === '') {
     $cf_filter_field = null;
 }
+// Custom fields the boss chose to show as columns in the All contacts table.
+$cf_list_fields = array_slice(array_filter($cf_fields, static fn($f) => $f['show_in_list']), 0, CF_MAX_LIST_COLUMNS, true);
 
 // 6. All Contacts Query
 $sql    = "SELECT * FROM contacts WHERE 1=1";
@@ -590,8 +592,21 @@ html[data-theme="dark"] .ac-hint { color: #94a3b8; }
 html[data-theme="dark"] .ac-duration { color: #7dd3fc; }
 html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25) !important; background: rgba(14, 165, 233, .08); }
 @media (max-width: 720px) { .ac-grid, .ac-grid--3 { grid-template-columns: 1fr; } }
+/* Custom fields: New contact boxes, table columns, bulk "Set field" (v1.0.4) */
+.ac-field[hidden] { display: none; }
+.ac-label { font-size: .82rem; font-weight: 600; color: #334155; }
+.ac-modal .ac-field textarea { width: 100%; box-sizing: border-box; margin: 0; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #ffffff !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a; color-scheme: light; font: inherit; font-size: .92rem; resize: vertical; outline: none; }
+.ac-modal .ac-field textarea:focus { border-color: var(--color-vibrant-teal, #00b2a9); box-shadow: 0 0 0 3px rgba(0, 178, 169, .18); }
+.ac-multi { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; }
+.ac-modal .ac-multi__opt { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; font-weight: 500; color: #0f172a; cursor: pointer; }
+.ac-modal .ac-multi__opt input { width: 16px; height: 16px; padding: 0; accent-color: var(--color-vibrant-teal, #00b2a9); }
+html[data-theme="dark"] .ac-label { color: #cbd5e1; }
+.cf-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-cell--empty { color: var(--crm-text-muted, #94a3b8); }
+.bf-value .cf-input { width: 100%; }
 </style>
 <?= crm_head_assets() ?>
+<link rel="stylesheet" href="<?= crm_asset_url('css/custom-fields.css') ?>">
 </head>
 <body>
 <?= crm_top_nav(['username' => $username ?? '', 'profile_pic' => $profile_pic ?? '']) ?>
@@ -778,11 +793,25 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                         <tr>
                             <?php if ($current_role === 'boss'): ?><th class="sel-col"><input type="checkbox" class="sel-all" aria-label="Select all contacts on this page"></th><?php endif; ?><th>Profile ID</th><th>Name</th><th>Start Date</th><th>Course</th>
                             <th>Package</th><th>Company</th><th>Assigned User</th><th>Status</th>
+                            <?php foreach ($cf_list_fields as $lf): ?><th><?= htmlspecialchars($lf['label']) ?></th><?php endforeach; ?>
                             <?php if ($current_role === 'boss'): ?><th>Actions</th><?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
-                    <?php if ($result && $result->num_rows > 0):
+                    <?php
+                    // Values for the custom field columns, read once for every row on the page.
+                    $cf_list_values = [];
+                    if ($cf_list_fields && $result && $result->num_rows > 0) {
+                        $listIds = [];
+                        $result->data_seek(0);
+                        while ($r = $result->fetch_assoc()) { $listIds[] = (int) $r['id']; }
+                        try {
+                            $cf_list_values = cf_values_for_contacts($conn, $listIds);
+                        } catch (Throwable $e) {
+                            error_log('contacts: custom field columns: ' . $e->getMessage());
+                        }
+                    }
+                    if ($result && $result->num_rows > 0):
                         $result->data_seek(0);
                         while ($row = $result->fetch_assoc()):
                             $rowClass = getCourseColorClass($row['course']);
@@ -813,12 +842,15 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                                 <span style="display:inline-block;padding:2px 8px;border-radius:20px;background:<?= $bg ?>;color:<?= $color ?>;font-size:.72rem;font-weight:700;margin:1px;"><?= $label ?></span>
                                 <?php endforeach; ?>
                             </td>
+                            <?php foreach ($cf_list_fields as $lf): $lv = cf_display($lf, $cf_list_values[(int) $row['id']][$lf['id']] ?? ''); ?>
+                            <td class="cf-cell<?= $lv === '' ? ' cf-cell--empty' : '' ?>" title="<?= htmlspecialchars($lv) ?>"><?= $lv === '' ? '—' : htmlspecialchars($lv) ?></td>
+                            <?php endforeach; ?>
                             <?php if ($current_role === 'boss'): ?>
                             <td class="row-actions" onclick="event.stopPropagation()"><a href="editContact.php?id=<?= (int)$row['id'] ?>" class="edit-btn">Edit</a><button type="button" class="edit-btn row-delete" data-delete-one="<?= (int)$row['id'] ?>">Delete</button></td>
                             <?php endif; ?>
                         </tr>
                     <?php endwhile; else: ?>
-                        <tr><td colspan="10" style="text-align:center;padding:20px;">No contacts found.</td></tr>
+                        <tr><td colspan="<?= 10 + count($cf_list_fields) ?>" style="text-align:center;padding:20px;">No contacts found.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
@@ -1484,6 +1516,13 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
                 </div>
             </section>
 
+            <?php $cfCreateHtml = cf_render_create_inputs($cf_fields); if ($cfCreateHtml !== ''): ?>
+            <section class="ac-section" data-cf-create>
+                <h3 class="crm-modal__section-title">More details</h3>
+                <div class="ac-grid"><?= $cfCreateHtml ?></div>
+            </section>
+            <?php endif; ?>
+
             <!-- Used instead of the Enrolled Date field while it is hidden (Guarantee = Yes) -->
             <input type="hidden" name="enrolled_date" value="<?= date('Y-m-d') ?>" data-ng-hidden-enrolled>
             <input type="hidden" name="rr_received" value="0">
@@ -1502,8 +1541,44 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
 <div class="sel-bar" id="selBar" hidden role="region" aria-label="Selected contacts">
     <span class="sel-bar__count" id="selCount" aria-live="polite">0 selected</span>
     <button type="button" class="sel-bar__btn" id="selClear">Clear</button>
+    <?php if ($cf_fields): ?><button type="button" class="sel-bar__btn" id="selSetField">Set field</button><?php endif; ?>
     <button type="button" class="sel-bar__btn sel-bar__btn--danger" id="selDelete">Delete</button>
 </div>
+
+<?php if ($cf_fields): ?>
+<!-- Bulk edit: set one custom field on every selected student (assets/js/contact-bulk-field.js) -->
+<div id="setFieldModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bfTitle" style="--crm-modal-width:480px;" data-csrf="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+    <form class="crm-modal__dialog" id="bfForm" novalidate>
+        <div class="crm-modal__header">
+            <div>
+                <h2 class="crm-modal__title" id="bfTitle">Set a field</h2>
+                <p class="crm-modal__subtitle" id="bfSubtitle"></p>
+            </div>
+            <button type="button" class="crm-modal__close" data-modal-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="crm-modal__body">
+            <p class="crm-modal__error" id="bfError" role="alert" hidden></p>
+            <div class="crm-field">
+                <label for="bfField">Field</label>
+                <select id="bfField" class="crm-select">
+                    <?php foreach ($cf_fields as $f): ?>
+                    <option value="<?= (int) $f['id'] ?>" data-field="<?= htmlspecialchars(json_encode(['id' => $f['id'], 'type' => $f['type'], 'options' => $f['options'], 'label' => $f['label'], 'max' => $f['type'] === 'longtext' ? CF_MAX_LONG : CF_MAX_TEXT], JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>"><?= htmlspecialchars($f['label']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="crm-field cf-card">
+                <span class="crm-field__label" id="bfValueLabel">New value</span>
+                <div class="bf-value cf-form" id="bfValue"></div>
+                <p class="crm-field__hint">Leave it empty to clear the field. Every change is kept in the field's history.</p>
+            </div>
+        </div>
+        <div class="crm-modal__footer">
+            <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="crm-btn crm-btn--primary" id="bfConfirm">Set field</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
 
 <div id="deleteContactsModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="dcTitle" style="--crm-modal-width:460px;" data-csrf="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <div class="crm-modal__dialog">
@@ -1527,6 +1602,10 @@ html[data-theme="dark"] .ac-section--ng { border-color: rgba(125, 211, 252, .25)
     </div>
 </div>
 <script src="<?= crm_asset_url('js/contact-select.js') ?>"></script>
+<?php if ($cf_fields): ?>
+<script src="<?= crm_asset_url('js/custom-fields.js') ?>"></script>
+<script src="<?= crm_asset_url('js/contact-bulk-field.js') ?>"></script>
+<?php endif; ?>
 <?php if ($active_tab === 'duplicates'): ?>
 <div id="dupModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="dupTitle" style="--crm-modal-width:860px;">
     <div class="crm-modal__dialog">
@@ -1605,6 +1684,25 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const addForm = document.getElementById('addContactForm');
     if (addForm) addForm.addEventListener('submit', (e) => { e.preventDefault(); submitContact(); });
+
+    // New contact: custom fields for some courses only show when one of those courses is picked.
+    const acCourse = document.getElementById('acCourse');
+    const cfCreate = document.querySelector('[data-cf-create]');
+    if (acCourse && cfCreate) {
+        const showForCourse = () => {
+            let any = false;
+            cfCreate.querySelectorAll('.ac-field').forEach((f) => {
+                const only = f.dataset.cfCourses ? JSON.parse(f.dataset.cfCourses) : null;
+                const show = !only || only.includes(acCourse.value);
+                f.hidden = !show;
+                f.querySelectorAll('input, select, textarea').forEach((i) => { i.disabled = !show; });
+                if (show) any = true;
+            });
+            cfCreate.hidden = !any;
+        };
+        acCourse.addEventListener('change', showForCourse);
+        showForCourse();
+    }
 
     const startInput = document.getElementById('start_date');
     const endInput = document.getElementById('end_date');
@@ -1743,7 +1841,7 @@ window.onclick = function (event) {
         var current = group.querySelector('[name="cf_value"]');
         var value = current ? current.value : '';
         var control;
-        if (type === 'select' || type === 'yesno') {
+        if (type === 'select' || type === 'yesno' || type === 'multi') {
             control = document.createElement('select');
             var choices = type === 'yesno' ? [['1', 'Yes'], ['0', 'No']]
                 : JSON.parse(opt.getAttribute('data-options') || '[]').map(function (o) { return [o, o]; });
@@ -1752,7 +1850,7 @@ window.onclick = function (event) {
         } else {
             control = document.createElement('input');
             control.type = type === 'date' ? 'date' : 'text';
-            control.placeholder = type === 'date' ? '' : 'Contains…';
+            control.placeholder = type === 'date' ? '' : (type === 'number' ? 'Equals…' : 'Contains…');
             control.value = (type === 'date') === /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
         }
         control.name = 'cf_value';

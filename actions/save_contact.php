@@ -14,6 +14,7 @@ session_start();
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/no_guarantee.php';
+require_once __DIR__ . '/../includes/custom_fields.php';
 
 function sendJsonResponse(int $statusCode, array $data): void
 {
@@ -127,6 +128,21 @@ if ($noGuarantee['error'] !== null) {
 // Before the migration has run, contacts are saved exactly as before.
 $saveNoGuarantee = ng_columns_ready($conn);
 
+// Custom fields filled in on the New contact popup (cf[field id]). Checked
+// before the contact is saved; with none posted, nothing here runs.
+$customValues = [];
+if (!empty($_POST['cf']) && is_array($_POST['cf'])) {
+    try {
+        [$customValues, $cfError] = cf_values_from_create_form(cf_fields($conn), $_POST['cf'], $course);
+    } catch (Throwable $e) {
+        error_log('Save contact: custom fields: ' . $e->getMessage());
+        [$customValues, $cfError] = [[], ''];
+    }
+    if ($cfError !== '') {
+        sendJsonResponse(422, ['success' => false, 'message' => $cfError]);
+    }
+}
+
 // Convert empty dates to real SQL NULL
 $start_date = $start_date === '' ? null : $start_date;
 $end_date   = $end_date   === '' ? null : $end_date;
@@ -219,6 +235,15 @@ try {
 
     $insertedId = (int)$stmt->insert_id;
     $stmt->close();
+
+    // The contact is saved; a problem with its custom fields is logged, not shown as a failure.
+    foreach ($customValues as $fieldId => $value) {
+        try {
+            cf_set_value($conn, (int) $fieldId, $insertedId, $value, (string) $_SESSION['username']);
+        } catch (Throwable $e) {
+            error_log('Save contact: custom field ' . $fieldId . ': ' . $e->getMessage());
+        }
+    }
 
     CsrfToken::rotate();
 

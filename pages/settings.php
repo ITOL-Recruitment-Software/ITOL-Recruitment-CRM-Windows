@@ -28,6 +28,7 @@ require_once __DIR__ . '/../includes/abort.php';
 require_once __DIR__ . '/../includes/departments.php';
 require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/custom_fields.php';
+require_once __DIR__ . '/../includes/crm_lists.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -402,11 +403,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     settings_flash('That field no longer exists.', 'error');
                 } else {
                     [$def, $error] = cf_clean_definition($_POST, $existing);
+                    if ($def !== null && $def['show_in_list']) {
+                        $listed = array_filter(cf_fields($conn, true), static fn($f) => $f['show_in_list'] && $f['id'] !== $cfId);
+                        if (count($listed) >= CF_MAX_LIST_COLUMNS) {
+                            [$def, $error] = [null, 'Contacts can show at most ' . CF_MAX_LIST_COLUMNS . ' custom field columns. Turn one off first.'];
+                        }
+                    }
                     if ($def === null) {
                         settings_flash($error, 'error', ['modal' => 'cf', 'id' => $cfId, 'old' => [
                             'label' => (string) ($_POST['label'] ?? ''), 'type' => (string) ($existing['type'] ?? $_POST['type'] ?? 'text'),
                             'options' => (string) ($_POST['options'] ?? ''), 'help' => (string) ($_POST['help'] ?? ''),
                             'staff_can_edit' => !empty($_POST['staff_can_edit']),
+                            'section' => (string) ($_POST['section'] ?? ''),
+                            'courses' => array_values(array_filter((array) ($_POST['courses'] ?? []), 'is_string')),
+                            'show_in_list' => !empty($_POST['show_in_list']), 'on_create' => !empty($_POST['on_create']),
+                            'on_dashboard' => !empty($_POST['on_dashboard']),
                         ]]);
                     } elseif ($existing) {
                         cf_update_field($conn, $cfId, $def);
@@ -1018,7 +1029,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <thead><tr><th class="cf-col-order"><span class="sr-only">Order</span></th><th>Field</th><th>Type</th><th>Who can edit</th><th>Filled in</th><th class="set-table__actions"><span class="sr-only">Actions</span></th></tr></thead>
                     <tbody>
                     <?php $cfIds = array_keys($cfFields); foreach ($cfFields as $f): $i = array_search($f['id'], $cfIds, true);
-                        $payload = json_encode(['id' => $f['id'], 'label' => $f['label'], 'type' => $f['type'], 'options' => implode("\n", $f['options']), 'help' => $f['help'], 'staff_can_edit' => $f['staff_can_edit']], $jsonFlags); ?>
+                        $payload = json_encode(['id' => $f['id'], 'label' => $f['label'], 'type' => $f['type'], 'options' => implode("\n", $f['options']), 'help' => $f['help'], 'staff_can_edit' => $f['staff_can_edit'],
+                            'section' => $f['section'], 'courses' => $f['courses'], 'show_in_list' => $f['show_in_list'], 'on_create' => $f['on_create'], 'on_dashboard' => $f['on_dashboard']], $jsonFlags);
+                        $where = array_filter([$f['show_in_list'] ? 'Contacts column' : '', $f['on_create'] ? 'New contact' : '', $f['on_dashboard'] ? 'Dashboard' : '']); ?>
                         <tr class="<?= $f['active'] ? '' : 'is-inactive' ?>">
                             <td class="cf-col-order">
                                 <form method="POST" class="cf-move">
@@ -1031,7 +1044,10 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                             </td>
                             <td>
                                 <strong class="cf-name"><?= $h($f['label']) ?><?php if (!$f['active']): ?> <span class="cf-hidden-tag">Hidden</span><?php endif; ?></strong>
-                                <?php if ($f['type'] === 'select'): ?><span class="cf-sub"><?= $h(implode(' · ', $f['options'])) ?></span><?php endif; ?>
+                                <?php if ($f['section'] !== ''): ?><span class="cf-sub">Section: <?= $h($f['section']) ?></span><?php endif; ?>
+                                <?php if ($f['type'] === 'select' || $f['type'] === 'multi'): ?><span class="cf-sub"><?= $h(implode(' · ', $f['options'])) ?></span><?php endif; ?>
+                                <?php if ($f['courses']): ?><span class="cf-sub">Only for: <?= $h(implode(', ', $f['courses'])) ?></span><?php endif; ?>
+                                <?php if ($where): ?><span class="cf-sub">Also on: <?= $h(implode(' · ', $where)) ?></span><?php endif; ?>
                                 <?php if ($f['help'] !== ''): ?><span class="cf-sub"><?= $h($f['help']) ?></span><?php endif; ?>
                             </td>
                             <td class="set-nowrap"><?= $h(CF_TYPES[$f['type']] ?? $f['type']) ?></td>
@@ -1065,6 +1081,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <li>Every value shows when it was last changed and by whom.</li>
                     <li>Hiding a field keeps what was filled in; show it again to bring it back.</li>
                     <li>Custom fields can be used in the Contacts filters and are included in exports.</li>
+                    <li><strong>Section</strong> groups fields under a heading. <strong>Courses</strong> shows a field only for students on those courses (a field already filled in always shows).</li>
+                    <li>Each field can also be a <strong>column in Contacts</strong> (up to <?= CF_MAX_LIST_COLUMNS ?>), a box in the <strong>New contact</strong> popup, and, for choices, <strong>counts on the dashboard</strong>.</li>
+                    <li><strong>History</strong> on the student page lists every change. To set a field on many students at once, select them in Contacts and choose <strong>Set field</strong>.</li>
                 </ul>
             </section>
             <section class="set-card">
@@ -1074,12 +1093,18 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <li><span>Date</span><strong>A date picker</strong></li>
                     <li><span>Dropdown</span><strong>One of your choices</strong></li>
                     <li><span>Yes / No</span><strong>Yes or No</strong></li>
+                    <li><span>Long text</span><strong>Several lines, up to <?= CF_MAX_LONG ?> characters</strong></li>
+                    <li><span>Number</span><strong>A whole or decimal number</strong></li>
+                    <li><span>Email</span><strong>Checked and clickable</strong></li>
+                    <li><span>Phone</span><strong>Clickable to call</strong></li>
+                    <li><span>Web link</span><strong>Opens in a new tab</strong></li>
+                    <li><span>Tick several</span><strong>Any number of your choices</strong></li>
                 </ul>
             </section>
         </aside>
     </div>
 
-    <div id="cfModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cfTitle" style="--crm-modal-width:520px;">
+    <div id="cfModal" class="crm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cfTitle" style="--crm-modal-width:560px;">
         <form method="POST" class="crm-modal__dialog" id="cfForm">
             <div class="crm-modal__header">
                 <div>
@@ -1110,6 +1135,12 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <p class="crm-field__hint">One choice per line, up to <?= CF_MAX_OPTIONS ?>.</p>
                 </div>
                 <div class="crm-field">
+                    <label for="cf_section">Section <span class="cf-optional">(optional)</span></label>
+                    <input type="text" id="cf_section" name="section" maxlength="<?= CF_MAX_SECTION ?>" list="cf_section_list" placeholder="For example: Visa" autocomplete="off">
+                    <datalist id="cf_section_list"><?php foreach (cf_sections($cfFields) as $sec): ?><option value="<?= $h($sec) ?>"><?php endforeach; ?></datalist>
+                    <p class="crm-field__hint">Fields with the same section are grouped under that heading on the student page.</p>
+                </div>
+                <div class="crm-field">
                     <label for="cf_help">Hint <span class="cf-optional">(optional)</span></label>
                     <input type="text" id="cf_help" name="help" maxlength="<?= CF_MAX_HELP ?>" placeholder="Shown under the field, for example: As on their visa letter">
                 </div>
@@ -1117,6 +1148,30 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <input type="checkbox" id="cf_staff" name="staff_can_edit" value="1" checked>
                     <span><strong>Staff can edit</strong><span>Staff can fill it in on their own students. Untick to make it boss only.</span></span>
                 </label>
+                <details class="cf-more" id="cf_more">
+                    <summary>Where it shows</summary>
+                    <fieldset class="cf-courses">
+                        <legend>Courses</legend>
+                        <p class="crm-field__hint">Leave all unticked to show it for every course.</p>
+                        <div class="cf-courses__grid">
+                            <?php foreach (crm_courses($conn) as $ci => $course): ?>
+                            <label class="cf-course"><input type="checkbox" name="courses[]" value="<?= $h($course) ?>" data-cf-course><span><?= $h($course) ?></span></label>
+                            <?php endforeach; ?>
+                        </div>
+                    </fieldset>
+                    <label class="cf-check">
+                        <input type="checkbox" id="cf_list" name="show_in_list" value="1">
+                        <span><strong>Column in Contacts</strong><span>Shows as a column in the All contacts table (up to <?= CF_MAX_LIST_COLUMNS ?> fields).</span></span>
+                    </label>
+                    <label class="cf-check">
+                        <input type="checkbox" id="cf_create" name="on_create" value="1">
+                        <span><strong>Ask in New contact</strong><span>A box for it in the New contact popup.</span></span>
+                    </label>
+                    <label class="cf-check" id="cf_dash_wrap">
+                        <input type="checkbox" id="cf_dash" name="on_dashboard" value="1">
+                        <span><strong>Counts on the dashboard</strong><span>How many students have each choice, each a link to that list. For dropdown, tick several and yes/no fields.</span></span>
+                    </label>
+                </details>
             </div>
             <div class="crm-modal__footer">
                 <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
@@ -1403,6 +1458,13 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     document.getElementById('cf_options').value = f.options || '';
     document.getElementById('cf_help').value = f.help || '';
     document.getElementById('cf_staff').checked = f.staff_can_edit !== false;
+    document.getElementById('cf_section').value = f.section || '';
+    var courses = f.courses || [];
+    document.querySelectorAll('[data-cf-course]').forEach(function (box) { box.checked = courses.indexOf(box.value) !== -1; });
+    document.getElementById('cf_list').checked = !!f.show_in_list;
+    document.getElementById('cf_create').checked = !!f.on_create;
+    document.getElementById('cf_dash').checked = !!f.on_dashboard;
+    document.getElementById('cf_more').open = courses.length > 0 || !!f.show_in_list || !!f.on_create || !!f.on_dashboard;
     document.getElementById('cfTitle').textContent = isNew ? 'Add field' : 'Edit ' + (f.label || 'field');
     document.getElementById('cfSubmit').textContent = isNew ? 'Add field' : 'Save changes';
     cfShowOptions();
@@ -1412,7 +1474,12 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     CrmModal.open(cfModal);
   }
   function cfShowOptions() {
-    document.getElementById('cf_options_wrap').hidden = document.getElementById('cf_type').value !== 'select';
+    var t = document.getElementById('cf_type').value;
+    document.getElementById('cf_options_wrap').hidden = t !== 'select' && t !== 'multi';
+    // Dashboard counts are only for fields with a fixed set of choices.
+    var choice = t === 'select' || t === 'multi' || t === 'yesno';
+    document.getElementById('cf_dash_wrap').hidden = !choice;
+    if (!choice) document.getElementById('cf_dash').checked = false;
   }
   if (cfModal) {
     document.getElementById('cf_type').addEventListener('change', cfShowOptions);
