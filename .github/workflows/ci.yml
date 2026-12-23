@@ -77,6 +77,9 @@ jobs:
       - name: Run contact delete tests
         run: php tests/contacts/contact_delete_test.php
 
+      - name: Run duplicate finder tests
+        run: php tests/contacts/contact_duplicates_test.php
+
       - name: Run custom fields tests
         run: php tests/custom-fields/custom_fields_test.php
 

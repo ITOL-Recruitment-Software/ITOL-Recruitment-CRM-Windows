@@ -36,7 +36,7 @@ This folder is the source of truth for the whole project. When you need to chang
 | Doc | Feature |
 |---|---|
 | [features/dashboard.md](features/dashboard.md) | Dashboard (home page): welcome strip, cards, my tasks, week ahead, charts, leaderboard, weekly notice |
-| [features/contacts.md](features/contacts.md) | Contacts list: tabs, filters, export, Add New Contact, no-guarantee tracking |
+| [features/contacts.md](features/contacts.md) | Contacts list: tabs, filters, export, Add New Contact, delete and recycle bin, duplicates and merging, no-guarantee tracking |
 | [features/contact-preview.md](features/contact-preview.md) | A student's page: status switches, placement date, workflow, notes, files, socials, notices |
 | [features/edit-contact.md](features/edit-contact.md) | Edit Contact form (bosses only) |
 | [features/ats.md](features/ats.md) | ATS CV Checker |
