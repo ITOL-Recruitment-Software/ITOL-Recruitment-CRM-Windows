@@ -445,7 +445,7 @@ $todayYmd   = date('Y-m-d');
 $weekEndYmd = date('Y-m-d', strtotime('+7 days'));
 $hour       = (int) date('G');
 $greeting   = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
-// Festive greeting on Christmas Eve/Day/Boxing Day and New Year's Eve/Day (Settings → Festive themes).
+// Festive greeting on Christmas Eve/Day/Boxing Day, New Year's Eve/Day and Valentine's Day (Settings → Festive themes).
 $festiveOn  = function_exists('crm_season') && crm_season() !== '';
 if ($festiveOn && ($fg = crm_festive_greeting($todayYmd)) !== null) {
     $greeting = $fg;
@@ -856,22 +856,35 @@ $job_sites = [
 <div class="main-content">
 
     <!-- TAB BAR (tabs on the left, greeting on the right) -->
-    <?php
-                    $bits = [];
-                    if ($tasksReady) {
-                        $bits[] = $taskToday . ' task' . ($taskToday === 1 ? '' : 's') . ' due today';
-                        if ($taskOverdue) $bits[] = $taskOverdue . ' overdue';
-                    }
-                    $dl7 = count(array_filter($deadlineSoon, fn($d) => $d['end_date'] <= $weekEndYmd));
-                    $bits[] = $dl7 . ' deadline' . ($dl7 === 1 ? '' : 's') . ' this week';
-                    if ($nextHoliday) {
-                        $hk = array_key_first($nextHoliday);
-                        $bits[] = 'next bank holiday ' . date('j M', strtotime($hk));
-                    }
-                    if ($festiveOn && ($xmas = crm_christmas_countdown($todayYmd)) !== null) {
-                        $bits[] = $xmas;
+    <?php
+
+                    $bits = [];
+
+                    if ($tasksReady) {
+
+                        $bits[] = $taskToday . ' task' . ($taskToday === 1 ? '' : 's') . ' due today';
+
+                        if ($taskOverdue) $bits[] = $taskOverdue . ' overdue';
+
                     }
-                    $dashSummary = ucfirst(implode(' · ', $bits));
+
+                    $dl7 = count(array_filter($deadlineSoon, fn($d) => $d['end_date'] <= $weekEndYmd));
+
+                    $bits[] = $dl7 . ' deadline' . ($dl7 === 1 ? '' : 's') . ' this week';
+
+                    if ($nextHoliday) {
+
+                        $hk = array_key_first($nextHoliday);
+
+                        $bits[] = 'next bank holiday ' . date('j M', strtotime($hk));
+
+                    }
+
+                    if ($festiveOn && ($countdown = crm_festive_countdown($todayYmd)) !== null) {
+                        $bits[] = $countdown;
+                    }
+                    $dashSummary = ucfirst(implode(' · ', $bits));
+
                     ?>
     <div class="dash-bar">
     <div class="dash-tabs" role="tablist">

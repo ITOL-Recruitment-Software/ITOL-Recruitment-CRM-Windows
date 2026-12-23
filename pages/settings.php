@@ -1150,7 +1150,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     'Shows staff who were active in the last 15 minutes on the dashboard and in Settings.',
                     $settings['show_online_status'], 'bi-activity'); ?>
                 <?php settings_switch('festive_theme', 'Festive themes',
-                    'Christmas (1–27 Dec) and New Year (28 Dec – 3 Jan) look: snow, lights and festive greetings. Everyone can still turn it off for themselves with the button in the top bar.',
+                    'Christmas (1–27 Dec), New Year (28 Dec – 3 Jan) and Valentine\'s (7–14 Feb) looks: snow, lights, sparkles, hearts and festive greetings. Everyone can still turn it off for themselves in their account menu.',
                     $settings['festive_theme'], 'bi-snowflake'); ?>
                 <div class="set-actions">
                     <button type="submit" class="set-btn set-btn--primary">Save settings</button>

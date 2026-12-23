@@ -10,7 +10,7 @@
  *  - the shared popup style and script (crm-modal);
  *  - the notifications bell style and script (see crm_notification_bell()).
  * assets/js/theme.js adds the sun/moon switch to the top bar.
- *  - in December / early January, the festive theme (includes/seasonal.php,
+ *  - in December, early January and 7–14 February, the festive theme (includes/seasonal.php,
  *    assets/css/seasonal.css, assets/js/seasonal.js).
  */
 

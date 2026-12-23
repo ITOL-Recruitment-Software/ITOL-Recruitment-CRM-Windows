@@ -1,6 +1,6 @@
 /*
  * Festive themes (see includes/seasonal.php).
- * <html data-season="christmas|newyear"> is set before the page draws;
+ * <html data-season="christmas|newyear|valentine"> is set before the page draws;
  * assets/js/seasonal.js adds the lights, the snow / sparkle layer and the
  * on/off button. Everything here is decoration: no layout changes.
  */
@@ -27,6 +27,7 @@
 .festive-toggle:focus-visible { outline: 2px solid #00b2a9; outline-offset: 2px; }
 .festive-toggle[aria-pressed="true"] { color: #c81e3a; }
 html[data-season="newyear"] .festive-toggle[aria-pressed="true"] { color: #b7791f; }
+html[data-season="valentine"] .festive-toggle[aria-pressed="true"] { color: #e11d48; }
 html[data-theme="dark"] .festive-toggle {
     background: #1f2937;
     border-color: rgba(255, 255, 255, 0.1);
@@ -35,6 +36,7 @@ html[data-theme="dark"] .festive-toggle {
 html[data-theme="dark"] .festive-toggle:hover { background: #374151; }
 html[data-theme="dark"] .festive-toggle[aria-pressed="true"] { color: #f87171; }
 html[data-theme="dark"][data-season="newyear"] .festive-toggle[aria-pressed="true"] { color: #fcd34d; }
+html[data-theme="dark"][data-season="valentine"] .festive-toggle[aria-pressed="true"] { color: #fb7185; }
 .festive-toggle--floating {
     position: fixed;
     top: 18px;
@@ -117,7 +119,36 @@ html[data-theme="dark"] .season-lights::before {
     to   { background-position: 0 0; }
 }
 
-/* ── Snow / sparkle layer ─────────────────────────────────────────────── */
+/* ── Valentine's: heartbeat line under the top bar ────────────────────── */
+.season-pulse {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -9px;
+    height: 18px;
+    pointer-events: none;
+    z-index: 2;
+    overflow: visible;
+}
+.season-pulse svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.season-pulse path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.season-pulse__base { stroke: rgba(244, 63, 94, .28); stroke-width: 1.5; }
+.season-pulse__glow,
+.season-pulse__beam {
+    stroke: url(#seasonPulseGrad);
+    stroke-dasharray: 90 910;
+    animation: season-pulse 4.5s linear infinite;
+}
+.season-pulse__glow { stroke-width: 6; opacity: .35; filter: blur(3px); }
+.season-pulse__beam { stroke-width: 2.2; filter: drop-shadow(0 0 3px rgba(244, 63, 94, .9)); }
+@keyframes season-pulse {
+    from { stroke-dashoffset: 1000; }
+    to   { stroke-dashoffset: 0; }
+}
+html[data-theme="dark"] .season-pulse__base { stroke: rgba(251, 113, 133, .3); }
+html[data-theme="dark"] .season-pulse__glow { opacity: .55; }
+
+/* ── Snow / sparkle / heart layer ─────────────────────────────────────── */
 .season-canvas {
     position: fixed;
     inset: 0;
@@ -132,6 +163,8 @@ html[data-season="christmas"] .dash-greet__date { color: #c81e3a; }
 html[data-season="newyear"] .dash-greet__date { color: #b7791f; }
 html[data-theme="dark"][data-season="christmas"] .dash-greet__date { color: #fca5a5; }
 html[data-theme="dark"][data-season="newyear"] .dash-greet__date { color: #fcd34d; }
+html[data-season="valentine"] .dash-greet__date { color: #e11d48; }
+html[data-theme="dark"][data-season="valentine"] .dash-greet__date { color: #fb7185; }
 html[data-season] .dash-greet__line strong::after {
     display: inline-block;
     margin-left: 6px;
@@ -139,12 +172,24 @@ html[data-season] .dash-greet__line strong::after {
 }
 html[data-season="christmas"] .dash-greet__line strong::after { content: "\1F384"; }  /* tree */
 html[data-season="newyear"] .dash-greet__line strong::after { content: "\2728"; }      /* sparkles */
+html[data-season="valentine"] .dash-greet__line strong::after {                          /* heart with arrow, beating */
+    content: "\1F498";
+    animation: season-heartbeat 1.6s ease-in-out infinite;
+}
+@keyframes season-heartbeat {
+    0%, 40%, 100% { transform: scale(1); }
+    10%           { transform: scale(1.22); }
+    20%           { transform: scale(1); }
+    30%           { transform: scale(1.14); }
+}
 
 /* People who prefer less motion get the look without the movement */
 @media (prefers-reduced-motion: reduce) {
-    .season-bulb, .season-shimmer { animation: none; }
+    .season-bulb, .season-shimmer, .season-pulse path,
+    html[data-season="valentine"] .dash-greet__line strong::after { animation: none; }
+    .season-pulse__glow, .season-pulse__beam { stroke-dasharray: none; opacity: .5; }
     .season-canvas { display: none; }
 }
 @media print {
-    .season-lights, .season-shimmer, .season-canvas, .festive-toggle { display: none !important; }
+    .season-lights, .season-shimmer, .season-pulse, .season-canvas, .festive-toggle { display: none !important; }
 }

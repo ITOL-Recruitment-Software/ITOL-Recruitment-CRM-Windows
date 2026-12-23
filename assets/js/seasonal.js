@@ -1,14 +1,17 @@
 /**
- * Festive themes: Christmas and New Year (see includes/seasonal.php).
+ * Festive themes: Christmas, New Year and Valentine's (see includes/seasonal.php).
  *
- * <html data-season-available="christmas|newyear"> says a season is on today;
+ * <html data-season-available="christmas|newyear|valentine"> says a season is on today;
  * <html data-season="…"> says it is showing (not turned off on this device).
  * Adds:
  *  - a snowflake / sparkle button in the top bar to turn it off or on
  *    (saved on this device: localStorage crm-festive = off);
  *  - Christmas: fairy lights under the top bar and gentle snowfall;
  *  - New Year: a gold shimmer under the top bar, drifting sparkles and, on
- *    31 Dec and 1 Jan, a short confetti burst once a day.
+ *    31 Dec and 1 Jan, a short confetti burst once a day;
+ *  - Valentine's: a glowing heartbeat line under the top bar, hearts floating
+ *    up the page, and a heart burst once on 14 Feb and when the theme is
+ *    turned back on.
  * No movement for people who ask their system for reduced motion.
  */
 (function () {
@@ -16,7 +19,9 @@
 
     var root = document.documentElement;
     var season = root.getAttribute('data-season-available');
-    if (season !== 'christmas' && season !== 'newyear') return;
+    if (season !== 'christmas' && season !== 'newyear' && season !== 'valentine') return;
+    var NAMES = { christmas: 'Christmas theme', newyear: 'New Year theme', valentine: "Valentine's theme" };
+    var ICONS = { christmas: 'bi-snowflake', newyear: 'bi-stars', valentine: 'bi-heart' };
 
     var KEY = 'crm-festive';
     var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,9 +36,13 @@
     function drawLights() {
         var nav = topNav();
         if (!nav) return;
-        var old = nav.querySelector('.season-lights, .season-shimmer');
+        var old = nav.querySelector('.season-lights, .season-shimmer, .season-pulse');
         if (old) old.remove();
         if (!isOn()) return;
+        if (season === 'valentine') {
+            nav.appendChild(heartbeatLine(nav.clientWidth));
+            return;
+        }
         if (season === 'newyear') {
             var line = document.createElement('div');
             line.className = 'season-shimmer';
@@ -55,11 +64,112 @@
         nav.appendChild(wrap);
     }
 
-    /* ── Snow / sparkles ───────────────────────────────────────────── */
+    /* A heartbeat (ECG) trace across the bottom of the top bar, with a bright pulse running along it. */
+    function heartbeatLine(width) {
+        var NS = 'http://www.w3.org/2000/svg';
+        var h = 18, mid = 11, period = 300;
+        var d = 'M0 ' + mid;
+        for (var x = 0; x < width; x += period) {
+            var b = x + period * 0.55;                     // where this beat starts
+            d += ' L' + b + ' ' + mid
+               + ' Q' + (b + 8) + ' ' + (mid - 3) + ' ' + (b + 16) + ' ' + mid   // small bump
+               + ' L' + (b + 24) + ' ' + mid
+               + ' L' + (b + 29) + ' ' + (mid + 3)                                 // dip
+               + ' L' + (b + 36) + ' 1'                                            // spike
+               + ' L' + (b + 43) + ' ' + (h - 1)                                   // drop
+               + ' L' + (b + 49) + ' ' + mid
+               + ' L' + (b + 64) + ' ' + mid
+               + ' Q' + (b + 76) + ' ' + (mid - 5) + ' ' + (b + 88) + ' ' + mid;   // recovery
+        }
+        d += ' L' + width + ' ' + mid;
+
+        var wrap = document.createElement('div');
+        wrap.className = 'season-pulse';
+        wrap.setAttribute('aria-hidden', 'true');
+        var svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 ' + width + ' ' + h);
+        svg.setAttribute('preserveAspectRatio', 'none');
+        var defs = document.createElementNS(NS, 'defs');
+        var grad = document.createElementNS(NS, 'linearGradient');
+        grad.setAttribute('id', 'seasonPulseGrad');
+        [['0', '#fb7185'], ['0.5', '#f43f5e'], ['1', '#ec4899']].forEach(function (st) {
+            var stop = document.createElementNS(NS, 'stop');
+            stop.setAttribute('offset', st[0]);
+            stop.setAttribute('stop-color', st[1]);
+            grad.appendChild(stop);
+        });
+        defs.appendChild(grad);
+        svg.appendChild(defs);
+        ['season-pulse__base', 'season-pulse__glow', 'season-pulse__beam'].forEach(function (cls) {
+            var path = document.createElementNS(NS, 'path');
+            path.setAttribute('d', d);
+            path.setAttribute('pathLength', '1000');
+            path.setAttribute('class', cls);
+            svg.appendChild(path);
+        });
+        wrap.appendChild(svg);
+        return wrap;
+    }
+
+    /* ── Snow / sparkles / hearts ──────────────────────────────────── */
+    var HEART_COLOURS = ['#f43f5e', '#fb7185', '#ec4899', '#e11d48', '#f472b6', '#fda4af'];
+    var heartShape = null;
+
+    /* A heart about 2 units wide, centred on 0,0. */
+    function heart() {
+        if (heartShape || typeof Path2D === 'undefined') return heartShape;
+        heartShape = new Path2D();
+        for (var i = 0; i <= 48; i++) {
+            var t = (i / 48) * Math.PI * 2;
+            var x = 16 * Math.pow(Math.sin(t), 3) / 16;
+            var y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16;
+            if (i === 0) heartShape.moveTo(x, y); else heartShape.lineTo(x, y);
+        }
+        heartShape.closePath();
+        return heartShape;
+    }
+
+    function drawHeart(x, y, size, rot, colour, alpha, glow, outline) {
+        var shape = heart();
+        if (!shape) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.scale(size, size);
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = colour;
+        ctx.shadowBlur = glow;
+        if (outline) {
+            ctx.lineWidth = 0.22;
+            ctx.strokeStyle = colour;
+            ctx.stroke(shape);
+        } else {
+            ctx.fillStyle = colour;
+            ctx.fill(shape);
+            ctx.shadowBlur = 0;                            // a little shine
+            ctx.globalAlpha = alpha * 0.35;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(-0.42, -0.3, 0.22, 0.13, -0.6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
     function rand(a, b) { return a + Math.random() * (b - a); }
 
     function makeParticle(anywhere) {
         var w = canvas.width, h = canvas.height, dpr = window.devicePixelRatio || 1;
+        if (season === 'valentine') {
+            var size = rand(5, 13);
+            return {
+                x: rand(0, w), y: anywhere ? rand(0, h) : h + rand(10, 40) * dpr,
+                r: size * dpr, vy: -rand(0.35, 0.95) * dpr * (1.15 - size / 26), sway: rand(0.4, 1.1) * dpr,
+                phase: rand(0, Math.PI * 2), spin: rand(-0.3, 0.3), beat: rand(0, Math.PI * 2),
+                colour: HEART_COLOURS[Math.floor(rand(0, HEART_COLOURS.length))],
+                outline: Math.random() < 0.18, a: rand(0.45, 0.85)
+            };
+        }
         if (season === 'christmas') {
             return {
                 x: rand(0, w), y: anywhere ? rand(0, h) : rand(-20, -5) * dpr,
@@ -82,7 +192,9 @@
         canvas.height = Math.floor(window.innerHeight * dpr);
         var target = season === 'christmas'
             ? Math.min(80, Math.round(window.innerWidth / 20))
-            : Math.min(45, Math.round(window.innerWidth / 34));
+            : season === 'valentine'
+                ? Math.min(24, Math.round(window.innerWidth / 60))
+                : Math.min(45, Math.round(window.innerWidth / 34));
         particles = [];
         for (var i = 0; i < target; i++) particles.push(makeParticle(true));
     }
@@ -110,7 +222,15 @@
             p.phase += 0.02;
             p.y += p.vy;
             p.x += Math.sin(p.phase) * p.sway * 0.5;
-            if (p.y > h + 10 || p.x < -20 || p.x > w + 20) { particles[i] = makeParticle(false); continue; }
+            if (p.y > h + 60 || p.y < -40 || p.x < -40 || p.x > w + 40) { particles[i] = makeParticle(false); continue; }
+            if (season === 'valentine') {
+                p.beat += 0.09;
+                var pulse = 1 + 0.08 * Math.max(0, Math.sin(p.beat * 2));      // a soft double beat
+                var fade = Math.min(1, p.y / (h * 0.25));                       // fade out near the top
+                drawHeart(p.x, p.y, p.r * pulse, Math.sin(p.phase) * p.spin, p.colour,
+                          p.a * fade, (dark ? 14 : 8) * (window.devicePixelRatio || 1), p.outline);
+                continue;
+            }
             if (season === 'christmas') {
                 ctx.globalAlpha = p.a;
                 ctx.fillStyle = '#ffffff';
@@ -135,6 +255,10 @@
                 var c = confetti[j];
                 c.vy += 0.06 * c.dpr; c.vx *= 0.99; c.x += c.vx; c.y += c.vy; c.rot += c.vr; c.life--;
                 if (c.life <= 0 || c.y > h + 20) { confetti.splice(j, 1); continue; }
+                if (c.heart) {
+                    drawHeart(c.x, c.y, c.s, c.rot * 0.3, c.colour, Math.min(1, c.life / 40), 8 * c.dpr, false);
+                    continue;
+                }
                 ctx.globalAlpha = Math.min(1, c.life / 40);
                 ctx.save();
                 ctx.translate(c.x, c.y);
@@ -169,6 +293,30 @@
         }
     }
 
+    /* Hearts bursting out from a point (fractions of the window): once on 14 Feb, and when turned back on. */
+    function burstHearts(fx, fy, count, force) {
+        if (!canvas) return;
+        if (!force) {
+            var md = new Date();
+            if (!(md.getMonth() === 1 && md.getDate() === 14) && !/[?&]season=valentine/.test(location.search)) return;
+            var today = md.getFullYear() + '-2-14';
+            try {
+                if (localStorage.getItem('crm-festive-hearts') === today && !/[?&]season=/.test(location.search)) return;
+                localStorage.setItem('crm-festive-hearts', today);
+            } catch (e) { /* private mode: show it anyway */ }
+        }
+        var dpr = window.devicePixelRatio || 1;
+        for (var i = 0; i < count; i++) {
+            var angle = rand(0, Math.PI * 2), speed = rand(2, 9);
+            confetti.push({
+                heart: true, x: canvas.width * fx, y: canvas.height * fy,
+                vx: Math.cos(angle) * speed * dpr, vy: (Math.sin(angle) * speed - 3) * dpr,
+                rot: rand(-1, 1), vr: rand(-0.05, 0.05), s: rand(5, 12) * dpr,
+                life: Math.round(rand(90, 150)), dpr: dpr, colour: HEART_COLOURS[i % HEART_COLOURS.length]
+            });
+        }
+    }
+
     function startCanvas() {
         if (reduced || canvas) return;
         canvas = document.createElement('canvas');
@@ -178,6 +326,7 @@
         ctx = canvas.getContext('2d');
         sizeCanvas();
         if (season === 'newyear') burstConfetti();
+        if (season === 'valentine') burstHearts(0.5, 0.35, 90, false);
         raf = requestAnimationFrame(frame);
     }
 
@@ -191,7 +340,7 @@
     /* ── On/off button ──────────────────────────────────────────────── */
     function paint(btn) {
         var on = isOn();
-        var name = season === 'christmas' ? 'Christmas theme' : 'New Year theme';
+        var name = NAMES[season];
         if (btn.classList.contains('festive-toggle--menu')) {
             // Account menu item: "Christmas theme: On"
             btn.textContent = name + ': ' + (on ? 'On' : 'Off');
@@ -200,7 +349,7 @@
             btn.removeAttribute('title');
             return;
         }
-        btn.innerHTML = '<i class="bi ' + (season === 'christmas' ? 'bi-snowflake' : 'bi-stars') + '" aria-hidden="true"></i>';
+        btn.innerHTML = '<i class="bi ' + ICONS[season] + '" aria-hidden="true"></i>';
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         btn.setAttribute('aria-label', (on ? 'Turn off the ' : 'Turn on the ') + name);
         btn.title = (on ? 'Turn off the ' : 'Turn on the ') + name;
@@ -224,6 +373,9 @@
         } else {
             root.setAttribute('data-season', season);
             try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+            apply();
+            if (season === 'valentine') burstHearts(0.85, 0.12, 40, true);   // a little "welcome back" from the account menu
+            return;
         }
         apply();
     }
