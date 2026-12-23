@@ -86,6 +86,8 @@ jobs:
         run: php tests/lists-tags/lists_tags_test.php
       - name: Run workflow steps, message templates and reminders tests
         run: php tests/workflow-messages/workflow_messages_test.php
+      - name: Run dashboard layout and cards tests
+        run: php tests/dashboard-cards/dashboard_cards_test.php
 
   desktop-check:
     name: Desktop source check

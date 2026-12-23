@@ -30,6 +30,10 @@ Management, Recruitment, Mentor or Developer (`crm_departments()` in `includes/d
 
 `settings.php?tab=workflow`: the workflow steps on the student page (add, hide, reorder, limit to courses) and message templates with fill-ins. See [workflow-and-messages.md](workflow-and-messages.md).
 
+## Dashboard tab
+
+`settings.php?tab=dashboard`: which Dashboard blocks each role sees and in what order, and custom cards that count students by a custom field (such as "Visa expiring this month"). See [dashboard-cards.md](dashboard-cards.md).
+
 ## Custom fields tab
 
 `settings.php?tab=fields`: add, edit, reorder and hide the extra fields shown on every student. A date field can have a reminder N days before. See [custom-fields.md](custom-fields.md).

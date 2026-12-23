@@ -117,6 +117,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/custom_fields.php';
+require_once __DIR__ . '/../includes/dashboard_cards.php';
 
 if (!isset($conn) || !$conn) {
     die('Database connection unavailable.');
@@ -251,6 +252,12 @@ $author = $qrow['author'];
 $safeUser = $conn->real_escape_string($username);
 $whereC   = $isBoss ? "1=1" : "assigned_user = '$safeUser'";
 $whereJ   = $isBoss ? "1=1" : "c.assigned_user = '$safeUser'";
+
+// Dashboard layout for this role and custom cards (Settings → Dashboard)
+$dashSections = dash_sections_for($conn, (string) $current_role);
+$dashCards = in_array('cards', $dashSections, true)
+    ? dash_cards_for_user($conn, (string) $current_role, $isBoss, (string) $username, date('Y-m-d'))
+    : [];
 
 // Custom field counts the boss chose to show (Settings → Custom fields → Counts on the dashboard).
 $cfDashboard = [];
@@ -915,6 +922,13 @@ $job_sites = [
     <div class="tab-panel active" id="tab-dashboard">
 
 
+        <?php
+        // Each block is captured, then shown in the order set for this role in
+        // Settings → Dashboard (includes/dashboard_cards.php). With nothing set,
+        // that is the standard order below.
+        $dashBlocks = [];
+        ob_start();
+        ?>
         <!-- Key numbers -->
         <div class="snap-grid">
             <a href="contacts.php?status_filter=active" class="snap-card" style="--snap:#1a7f5a">
@@ -942,8 +956,7 @@ $job_sites = [
                 </div>
             </a>
         </div>
-
-        <div class="home-grid">
+        <?php $dashBlocks['numbers'] = ob_get_clean(); ob_start(); ?>
             <!-- My tasks -->
             <section class="dash-panel home-card">
                 <header class="home-card__head">
@@ -977,7 +990,7 @@ $job_sites = [
                     </ul>
                 <?php endif; ?>
             </section>
-
+        <?php $dashBlocks['tasks'] = ob_get_clean(); ob_start(); ?>
             <!-- The week ahead -->
             <section class="dash-panel home-card">
                 <header class="home-card__head">
@@ -1017,8 +1030,41 @@ $job_sites = [
                     <?php endif; ?>
                 </div>
             </section>
-        </div>
-
+        <?php $dashBlocks['week'] = ob_get_clean(); ob_start(); ?>
+        <?php if ($dashCards): ?>
+        <!-- Custom cards (Settings → Dashboard) -->
+        <section class="dash-panel home-card dc-wrap">
+            <header class="home-card__head">
+                <h3><?= $isBoss ? 'Cards' : 'Your cards' ?></h3>
+                <?php if ($isBoss): ?><a href="settings.php?tab=dashboard" class="home-card__link">Manage</a><?php endif; ?>
+            </header>
+            <div class="dc-grid">
+                <?php foreach ($dashCards as $dc): $card = $dc['card']; $d = $dc['data']; ?>
+                <article class="dc-card dc-card--<?= htmlspecialchars($card['colour']) ?>">
+                    <div class="dc-card__top">
+                        <h4><?= htmlspecialchars($card['title']) ?></h4>
+                        <strong class="dc-card__n"><?= (int) $d['count'] ?></strong>
+                    </div>
+                    <p class="dc-card__sub"><?= htmlspecialchars($dc['summary']) ?></p>
+                    <?php if ($d['rows']): ?>
+                    <ul class="dc-list">
+                        <?php foreach ($d['rows'] as $r): ?>
+                        <li><a href="contact_preview.php?id=<?= (int) $r['id'] ?>"><span><?= htmlspecialchars($r['name']) ?></span><?php if ($r['value'] !== '' && $card['rule'] !== 'is'): ?><em><?= htmlspecialchars($r['value']) ?></em><?php endif; ?></a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php if ($d['count'] > count($d['rows'])): ?>
+                        <?php if ($d['link']): ?><a class="dc-more" href="<?= htmlspecialchars($d['link']) ?>">See all <?= (int) $d['count'] ?> in Contacts</a>
+                        <?php else: ?><p class="dc-more">and <?= $d['count'] - count($d['rows']) ?> more</p><?php endif; ?>
+                    <?php endif; ?>
+                    <?php else: ?>
+                    <p class="dc-empty">No students right now.</p>
+                    <?php endif; ?>
+                </article>
+                <?php endforeach; ?>
+            </div>
+        </section>
+        <?php endif; ?>
+        <?php $dashBlocks['cards'] = ob_get_clean(); ob_start(); ?>
         <?php if ($cfDashboard): ?>
         <!-- Custom field counts -->
         <section class="dash-panel home-card">
@@ -1050,7 +1096,7 @@ $job_sites = [
             </div>
         </section>
         <?php endif; ?>
-
+        <?php $dashBlocks['details'] = ob_get_clean(); ob_start(); ?>
         <!-- Job boards -->
         <div class="dash-panel home-card">
             <header class="home-card__head">
@@ -1070,6 +1116,7 @@ $job_sites = [
                 <button class="strip-btn" type="button" onclick="document.getElementById('js').scrollBy({left:320,behavior:'smooth'})" aria-label="Scroll right"><i class="bi bi-chevron-right"></i></button>
             </div>
         </div>
+        <?php $dashBlocks['jobs'] = ob_get_clean(); ob_start(); ?>
 
         <!-- Headlines -->
         <section class="dash-panel home-card">
@@ -1096,6 +1143,17 @@ $job_sites = [
                 </div>
             <?php endif; ?>
         </section>
+        <?php
+        $dashBlocks['news'] = ob_get_clean();
+        // Show the blocks in this role's order. Two side-by-side blocks share a row.
+        foreach (dash_rows(array_values(array_filter($dashSections, static fn($k) => trim($dashBlocks[$k] ?? '') !== ''))) as $row) {
+            if (count($row) === 2) {
+                echo "\n        <div class=\"home-grid\">", $dashBlocks[$row[0]], $dashBlocks[$row[1]], "        </div>\n";
+            } else {
+                echo $dashBlocks[$row[0]];
+            }
+        }
+        ?>
     </div>
 
     <!-- ══════════ TAB: OVERVIEW ══════════ -->
