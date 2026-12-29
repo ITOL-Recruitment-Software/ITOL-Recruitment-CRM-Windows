@@ -1096,3 +1096,14 @@ html[data-theme="dark"] .cf-sub--remind { color: #fcd34d; }
 @media (max-width: 560px) { .dc-form-row { grid-template-columns: 1fr; } }
 html[data-theme="dark"] .dl-role { border-color: rgba(255, 255, 255, 0.14); }
 html[data-theme="dark"] .dl-role.is-active { color: #04201e; }
+
+/* Two-step sign-in (Security tab) */
+.set-tf-policy fieldset { border: 0; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.set-tf-policy legend { margin-bottom: 8px; }
+.set-radio { display: inline-flex; align-items: center; gap: 6px; font-size: 0.92rem; cursor: pointer; }
+.set-radio input { accent-color: var(--set-teal); }
+.set-tf-policy + .set-table-wrap { margin-top: 16px; }
+.set-btn--small { padding: 6px 12px; font-size: 0.8rem; border-radius: 10px; background: var(--set-soft); color: var(--set-ink); border: 1px solid var(--set-line); }
+.set-btn--small:hover { border-color: #dc2626; color: #b91c1c; }
+.set-table tr.is-muted td { opacity: 0.6; }
+html[data-theme="dark"] .set-btn--small:hover { color: #fca5a5; }

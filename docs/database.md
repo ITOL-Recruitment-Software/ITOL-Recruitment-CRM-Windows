@@ -30,6 +30,7 @@ Columns below come from the migrations in `database/migrations/` and from the SQ
 | `cv_versions`, `ats_report_cv` | Which uploaded files are a student's CVs (version, current), and which CV each ATS report scored | Created by `includes/cv_versions.php`; same as `2027_01_04` | Student page → CV versions, ATS check |
 | `badge_settings`, `advisor_targets`, `advisor_badges` | Streaks and badges settings, monthly placement targets, badges earned | Created by `includes/badges.php`; same as `2027_01_05` | Settings → Targets & badges, Dashboard, Reports |
 | `support_attachments` | Screen recordings and app logs sent with support tickets from the Windows app (the files are in `actions/uploads/support/`) | Created by `includes/support_attachments.php`; same as `2027_01_06` | Support |
+| `user_two_factor`, `user_backup_codes`, `two_factor_settings` | Two-step sign-in: each person's authenticator key (on or still being set up, last code step used), their backup codes (hashed; used ones dated), and who must use it (`none`, `bosses`, `everyone`) | Created by `includes/two_factor.php`; same as `2027_01_08` | Sign-in, Sign-in & security, Settings → Security |
 
 Tables referenced by old, unused code and **not** created anywhere: `applications` (`actions/save_application.php`, `atsSystem/apply.php`), `crm_ai_chat` (`api/gemini-chat.php`), `user_activity_log` (`system/log_activity.php`).
 
@@ -119,7 +120,7 @@ Rows are created (all `incomplete`) the first time someone opens the student's p
 
 | Table | Columns | Notes |
 |---|---|---|
-| `login_logs` | `id`, `username_attempted`, `status` (`success`, `failed`, `inactive`, `locked_out`, `ip_locked`), `created_at`, `ip_address` (added by `2027_01_07`; NULL on older rows) | Five failures in 15 minutes locks the username out; 30 from one IP address locks that computer out. Last 15 shown in Settings → Security. |
+| `login_logs` | `id`, `username_attempted`, `status` (`success`, `failed`, `failed_2fa`, `inactive`, `locked_out`, `ip_locked`), `created_at`, `ip_address` (added by `2027_01_07`; NULL on older rows) | Five failures (wrong passwords or wrong two-step codes) in 15 minutes locks the username out; 30 from one IP address locks that computer out. Last 15 shown in Settings → Security. |
 | `weekly_quotes` | `id`, `quote`, `author`, `updated_at` | The dashboard shows the newest row. Bosses' edits update row `id = 1` (or insert the first row). |
 | `audit_log` | `id`, `username`, `action`, `details`, `ip_address`, `created_at` | Actions: `user.create`, `user.update`, `user.activate`, `user.deactivate`, `user.delete`, `settings.update` |
 
@@ -170,6 +171,9 @@ On cPanel you can also paste the file into phpMyAdmin's SQL tab with the CRM dat
 | 8 | `2026_12_28_contact_bin.sql` | Creates `contact_bin` (the CRM also creates it itself) | Yes | `DROP TABLE contact_bin;` |
 | 9 | `2026_12_29_custom_fields.sql` | Creates `custom_fields` and `custom_field_values` (the CRM also creates them itself) | Yes | `DROP TABLE custom_field_values; DROP TABLE custom_fields;` |
 | 10 | `2026_12_30_contact_duplicate_ignores.sql` | Creates `contact_duplicate_ignores` (the CRM also creates it itself) | Yes | `DROP TABLE contact_duplicate_ignores;` (hidden pairs show again) |
+| 11–16 | `2026_12_31_custom_fields_more.sql` to `2027_01_06_support_attachments.sql` | New tables (and new `custom_fields` columns with defaults) for custom-field extras, lists and tags, workflow and messages, dashboard cards, CV versions, badges and support recordings (see the table above and each file) | Yes | See each file |
+| 17 | `2027_01_07_login_security.sql` | Adds `login_logs.ip_address` (NULL for old rows) and an index, for the lockout per computer | Yes (checks `information_schema`) | See file |
+| 18 | `2027_01_08_two_factor.sql` | Creates `user_two_factor`, `user_backup_codes`, `two_factor_settings` (the CRM also creates them itself) | Yes | See file (turns two-step sign-in off for everyone) |
 
 Writing a new migration: name it `YYYY_MM_DD_short_name.sql`, start with a comment saying what it does, how to run it and how to roll it back, and make it idempotent. For new columns copy the `information_schema` pattern from migration 2; for new tables use `CREATE TABLE IF NOT EXISTS`. Then make the code check for the column or table (`crm_column_exists()` / `crm_table_exists()` in `includes/departments.php`) so the CRM keeps working before the migration runs. Add the table to this page.
 

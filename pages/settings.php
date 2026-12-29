@@ -37,6 +37,7 @@ require_once __DIR__ . '/../includes/message_templates.php';
 require_once __DIR__ . '/../includes/date_reminders.php';
 require_once __DIR__ . '/../includes/dashboard_cards.php';
 require_once __DIR__ . '/../includes/badges_ui.php';
+require_once __DIR__ . '/../includes/two_factor.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -370,6 +371,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 settings_flash('Could not delete the user.', 'error');
             }
             $stmt->close();
+        }
+    } elseif ($action === 'tf_policy' || $action === 'tf_reset') {
+        // Two-step sign-in (includes/two_factor.php)
+        $redirectTab = 'security';
+        try {
+            if ($action === 'tf_policy') {
+                $policy = (string) ($_POST['required_for'] ?? 'none');
+                if (!isset(TF_POLICIES[$policy])) {
+                    throw new DomainException('Choose who must use two-step sign-in.');
+                }
+                if ($policy !== tf_policy($conn)) {
+                    tf_set_policy($conn, $policy, $username);
+                    settings_audit($conn, $hasAudit, $username, 'two_factor.policy', TF_POLICIES[$policy]);
+                }
+                settings_flash('Saved. ' . ($policy === 'none'
+                    ? 'Two-step sign-in is optional.'
+                    : 'Anyone who must use it and hasn\'t set it up will be asked to at their next sign-in.'), 'success');
+            } else {
+                $who = (string) ($_POST['username'] ?? '');
+                if (!tf_get($conn, $who)) {
+                    throw new DomainException('Two-step sign-in is not set up for ' . $who . '.');
+                }
+                tf_disable($conn, $who);
+                settings_audit($conn, $hasAudit, $username, 'two_factor.reset', $who);
+                settings_flash('Reset two-step sign-in for ' . $who . '. They sign in with just their password'
+                    . ' until they set it up again.', 'success');
+            }
+        } catch (DomainException $e) {
+            settings_flash($e->getMessage(), 'error');
+        } catch (Throwable $e) {
+            error_log('settings: two-step: ' . $e->getMessage());
+            settings_flash('Could not save. Please try again.', 'error');
         }
     } elseif ($action === 'save_settings') {
         $scope = (string) ($_POST['scope'] ?? 'system');
@@ -788,10 +821,19 @@ if ($activeTab === 'security' && $hasLoginLogs) {
     if ($r) {
         $recentLogins = $r->fetch_all(MYSQLI_ASSOC);
     }
-    $r = $conn->query("SELECT COUNT(*) FROM login_logs WHERE status IN ('failed','locked_out','ip_locked') AND created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)");
+    $r = $conn->query("SELECT COUNT(*) FROM login_logs WHERE status IN ('failed','locked_out','ip_locked','failed_2fa') AND created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)");
     if ($r) {
         $failed24h = (int) $r->fetch_row()[0];
     }
+}
+$tfPolicy = 'none';
+$tfTeam = [];
+$tfUsers = [];
+if ($activeTab === 'security') {
+    $tfPolicy = tf_policy($conn);
+    $tfTeam = tf_team_status($conn);
+    $r = $conn->query('SELECT username, role, active FROM users ORDER BY active DESC, username');
+    $tfUsers = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
 }
 $auditRows = [];
 if ($activeTab === 'security' && $hasAudit) {
@@ -951,9 +993,10 @@ $deptClass = static fn(?string $d): string => 'dept-' . strtolower((string) ($d 
 $actionLabels = [
     'user.create' => 'Added user', 'user.update' => 'Changed user', 'user.delete' => 'Deleted user',
     'user.activate' => 'Activated user', 'user.deactivate' => 'Deactivated user', 'settings.update' => 'Changed settings',
+    'two_factor.policy' => 'Two-step sign-in rule', 'two_factor.reset' => 'Reset two-step sign-in',
     'field.create' => 'Added field', 'field.update' => 'Changed field', 'field.hide' => 'Hid field', 'field.show' => 'Showed field',
 ];
-$loginLabels = ['success' => 'Signed in', 'failed' => 'Wrong password', 'inactive' => 'Deactivated account', 'locked_out' => 'Locked out', 'ip_locked' => 'Computer locked out'];
+$loginLabels = ['success' => 'Signed in', 'failed' => 'Wrong password', 'inactive' => 'Deactivated account', 'locked_out' => 'Locked out', 'ip_locked' => 'Computer locked out', 'failed_2fa' => 'Wrong two-step code'];
 $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 ?>
 <!DOCTYPE html>
@@ -2210,6 +2253,56 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                 </form>
             </section>
 
+            <section class="set-card" id="two-step">
+                <div class="set-toolbar">
+                    <div>
+                        <h2>Two-step sign-in</h2>
+                        <p class="set-muted">A code from an authenticator app after the password. Each person sets it up in their profile menu → Sign-in &amp; security.</p>
+                    </div>
+                </div>
+                <form method="POST" class="set-tf-policy">
+                    <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                    <input type="hidden" name="action" value="tf_policy">
+                    <fieldset>
+                        <legend class="set-muted">Who must use it</legend>
+                        <?php foreach (TF_POLICIES as $k => $label): ?>
+                            <label class="set-radio"><input type="radio" name="required_for" value="<?= $h($k) ?>"<?= $tfPolicy === $k ? ' checked' : '' ?>> <?= $h($label) ?><?= $k === 'bosses' ? ' <span class="set-muted">(and developers)</span>' : '' ?></label>
+                        <?php endforeach; ?>
+                    </fieldset>
+                    <p class="set-muted">People who must use it and haven't set it up are taken to set it up straight after their next sign-in. Nobody is signed out.</p>
+                    <div class="set-actions"><button type="submit" class="set-btn set-btn--primary">Save</button></div>
+                </form>
+                <?php if ($tfUsers): ?>
+                <div class="set-table-wrap">
+                    <table class="set-table">
+                        <thead><tr><th>User</th><th>Role</th><th>Two-step</th><th><span class="sr-only">Reset</span></th></tr></thead>
+                        <tbody>
+                        <?php foreach ($tfUsers as $u):
+                            $st = $tfTeam[$u['username']] ?? null;
+                            $on = $st && $st['on'];
+                            $needs = !$on && tf_required_for($tfPolicy, (string) $u['role']); ?>
+                            <tr<?= (int) $u['active'] === 1 ? '' : ' class="is-muted"' ?>>
+                                <td><?= $h($u['username']) ?><?= (int) $u['active'] === 1 ? '' : ' <span class="set-muted">(deactivated)</span>' ?></td>
+                                <td><?= $h(ucfirst((string) $u['role'])) ?></td>
+                                <td><span class="status-pill <?= $on ? 'is-on' : 'is-off' ?> is-static"><span class="status-dot"></span><?= $on ? 'On' : ($needs ? 'Not set up yet' : 'Off') ?></span></td>
+                                <td class="set-nowrap">
+                                    <?php if ($st): ?>
+                                    <form method="POST" data-confirm="Reset two-step sign-in for <?= $h($u['username']) ?>? Use this when they've lost their phone and backup codes.">
+                                        <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                                        <input type="hidden" name="action" value="tf_reset">
+                                        <input type="hidden" name="username" value="<?= $h($u['username']) ?>">
+                                        <button type="submit" class="set-btn set-btn--small">Reset</button>
+                                    </form>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <?php endif; ?>
+            </section>
+
             <section class="set-card">
                 <div class="set-toolbar">
                     <div>
@@ -2274,6 +2367,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                 <ul class="set-env">
                     <li><span>Session timeout</span><strong>2 hours idle</strong></li>
                     <li><span>Wrong passwords</span><strong>Locked 15 min after 5</strong></li>
+                    <li><span>Two-step sign-in</span><strong<?= $tfPolicy === 'none' ? '' : ' class="ok"' ?>><?= $h(TF_POLICIES[$tfPolicy]) ?></strong></li>
                     <li><span>Passwords</span><strong class="ok">Hashed</strong></li>
                     <li><span>Form protection</span><strong class="ok">CSRF tokens</strong></li>
                 </ul>

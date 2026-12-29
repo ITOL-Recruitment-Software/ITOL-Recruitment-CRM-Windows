@@ -64,7 +64,8 @@ function auth_log_attempt(mysqli $conn, string $username, string $status, string
 function auth_user_failures(mysqli $conn, string $username): int
 {
     $minutes = AUTH_LOCK_MINUTES;
-    $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM login_logs WHERE username_attempted = ? AND status = 'failed' AND created_at > NOW() - INTERVAL ? MINUTE");
+    // Wrong passwords and wrong two-step codes both count.
+    $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM login_logs WHERE username_attempted = ? AND status IN ('failed', 'failed_2fa') AND created_at > NOW() - INTERVAL ? MINUTE");
     $stmt->bind_param('si', $username, $minutes);
     $stmt->execute();
     $n = (int) ($stmt->get_result()->fetch_assoc()['n'] ?? 0);
@@ -181,5 +182,28 @@ function crm_session_guard(mysqli $conn): void
     if ($decision === 'role') {
         $_SESSION['role'] = (string) $row['role'];
         $_SESSION['developer_mode'] = ($row['role'] === 'developer');
+    }
+
+    // Two-step sign-in is required for this person but not set up yet: only
+    // the set-up page (and sign-out) can be used until it is
+    // (includes/two_factor.php).
+    if (!empty($_SESSION['tf_setup_required'])) {
+        require_once __DIR__ . '/two_factor.php';
+        if (tf_enabled($conn, $username) || !tf_required_for(tf_policy($conn), (string) $row['role'])) {
+            unset($_SESSION['tf_setup_required']);
+            return;
+        }
+        $script = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
+        if (tf_setup_allowed($script)) {
+            return;
+        }
+        if (basename(dirname($script)) === 'pages' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            header('Location: account_security.php?setup=1');
+            exit;
+        }
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Set up two-step sign-in first (Sign-in & security).', 'error' => 'Two-step sign-in required']);
+        exit;
     }
 }
