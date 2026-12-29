@@ -139,7 +139,11 @@ In development (`npm start`), and in builds where electron-updater can't load. U
 
 - An **ITOL icon in the notification area** (system tray). It gets a **red dot** when there are unread alerts, the taskbar button gets a red dot too, and hovering shows the count.
 - **Click** the icon to bring the CRM to the front. **Right-click** for: Open CRM, the **latest 5 alerts** (unread ones marked ●; click to open), **Pause alerts for 1 hour** (or Resume, showing until when), **Keep running in the tray when the window is closed**, and **Quit**.
-- **New alerts** pop up in the bottom-right corner (up to three at a time, for 12 seconds, longer while the mouse is over them) with:
+- **New alerts** pop up. They look like the CRM's Notifications list (same card, colours, and the CRM's light or dark mode):
+  - when the CRM window is in front, inside the page, top right;
+  - when it isn't (minimised, behind other windows or in the tray), in the bottom-right corner of the screen, on top of other apps.
+
+  Up to three at a time, for 12 seconds (longer while the mouse is over them), with:
   - **Open student** (or **Open** for other alerts): opens the page in the app and marks the alert read;
   - **Snooze 1 hour**: hides it; it pops up again in an hour if it is still unread;
   - **Mark as read**, and × to just close it.

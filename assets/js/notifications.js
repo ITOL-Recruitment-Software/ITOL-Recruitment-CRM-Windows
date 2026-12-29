@@ -6,12 +6,13 @@
  *  - the dropdown lists the latest notifications; clicking one marks it read
  *    and opens its link; "Mark all read"; "View all" opens the full page;
  *  - checks for new ones every 60 seconds while the tab is visible;
- *  - in the Windows app, shows a Windows notification for each new unread
- *    one (window.itolDesktop.notify, when the app provides it). Newer apps
- *    have a tray icon instead: they get the unread count and latest alerts
- *    (itolDesktop.tray), show their own pop-up (itolDesktop.alerts), and ask
- *    the page to mark an alert as read. With the tray, checking goes on while
- *    the window is hidden in the tray.
+ *  - new unread ones pop up (Open, Snooze 1 hour, Mark as read), styled like
+ *    the dropdown: in the page while you're looking at it, otherwise, in the
+ *    Windows app, outside the window (see announce() below);
+ *  - in the Windows app, sends the tray icon the unread count and latest
+ *    alerts (itolDesktop.tray), and marks an alert read when the tray or the
+ *    app's pop-up asks. With the tray, checking goes on while the window is
+ *    hidden in the tray.
  *
  * Other scripts can use window.CrmNotify.refresh() after changing
  * notifications, and listen for 'crm-notify-unread' (e.detail.unread).
@@ -143,43 +144,173 @@
     list.appendChild(ul);
   }
 
-  /* ── Windows app notifications ───────────────────── */
-  function desktopNotify(items) {
-    var desk = window.itolDesktop;
-    if (!desk || typeof desk.notify !== 'function') return;
-    var key = 'crm-notify-last-id:' + user;
+  /* ── New-alert pop-ups ───────────────────────────── */
+  // New unread alerts pop up once (the last one announced is remembered per
+  // user, so old ones aren't replayed):
+  //  - in the CRM page, top right, while you're looking at it;
+  //  - in the Windows app when it isn't in front (minimised, behind other
+  //    windows or in the tray): the app's own pop-up in the corner of the
+  //    screen (itolDesktop.alerts), or a Windows notification in older apps.
+  // Both look like the Alerts list and offer Open, Snooze 1 hour and Mark as read.
+  var POP_MS = 12000;
+  var SNOOZE_MS = 3600000;
+  var lastKey = 'crm-notify-last-id:' + user;
+  var snoozeKey = 'crm-notify-snooze:' + user;
+
+  function meta(n) { return (n.time || 'Just now') + (n.type_label ? ' · ' + n.type_label : ''); }
+  function absUrl(n) { return new URL(n.url || pageUrl, window.location.href).href; }
+  function isStudent(n) { return /(^|\/)contact_preview\.php(\?|$)/.test(n.url || ''); }
+  function theme() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+  function store(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
+  function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+
+  function snoozed() {
+    var map = {};
+    try { map = JSON.parse(read(snoozeKey) || '{}') || {}; } catch (e) { map = {}; }
+    return map;
+  }
+
+  function announce(items) {
     var maxId = 0;
     items.forEach(function (n) { if (n.id > maxId) maxId = n.id; });
-    var last = NaN;
-    try { last = parseInt(localStorage.getItem(key), 10); } catch (e) { /* private mode */ }
+    var last = parseInt(read(lastKey), 10);
     if (isNaN(last)) {
       // First time on this device: don't replay old notifications.
-      try { localStorage.setItem(key, String(maxId)); } catch (e) { /* ignore */ }
+      store(lastKey, String(maxId));
       return;
     }
-    var fresh = items.filter(function (n) { return n.unread && n.id > last; })
-      .sort(function (a, b) { return a.id - b.id; })
-      .slice(-MAX_DESKTOP);
-    if (fresh.length && desk.alerts && typeof desk.alerts.show === 'function') {
-      // The app's own pop-up, with Open, Snooze 1 hour and Mark as read.
-      try {
-        var shown = desk.alerts.show(fresh.map(function (n) {
-          return { id: n.id, title: n.title, body: n.body || '', url: new URL(n.url || pageUrl, window.location.href).href };
-        }));
-        if (shown && typeof shown.catch === 'function') shown.catch(function () { /* ignore */ });
-      } catch (e) { /* ignore */ }
-      fresh = [];
-    }
-    fresh.forEach(function (n) {
-      var url = new URL(n.url || pageUrl, window.location.href).href;
-      try {
-        var p = desk.notify(n.title, n.body || '', url);
-        if (p && typeof p.catch === 'function') p.catch(function () { /* ignore */ });
-      } catch (e) { /* ignore */ }
+    var fresh = items.filter(function (n) { return n.unread && n.id > last; });
+    if (maxId > last) store(lastKey, String(maxId));
+
+    // Snoozed alerts come back after an hour if they're still unread.
+    var snooze = snoozed();
+    var now = Date.now();
+    var changed = false;
+    Object.keys(snooze).forEach(function (id) {
+      if (snooze[id] > now) return;
+      var n = items.filter(function (x) { return String(x.id) === id && x.unread; })[0];
+      if (n && fresh.indexOf(n) < 0) fresh.push(n);
+      delete snooze[id];
+      changed = true;
     });
-    if (maxId > last) {
-      try { localStorage.setItem(key, String(maxId)); } catch (e) { /* ignore */ }
+    if (changed) store(snoozeKey, JSON.stringify(snooze));
+
+    fresh = fresh.sort(function (a, b) { return a.id - b.id; }).slice(-MAX_DESKTOP);
+    if (!fresh.length) return;
+
+    var desk = window.itolDesktop;
+    if (desk && desk.alerts && typeof desk.alerts.show === 'function') {
+      // The app decides: its own pop-up outside the window, or "page" when
+      // the CRM window is in front (a hidden window still looks visible here).
+      try {
+        Promise.resolve(desk.alerts.show(fresh.map(function (n) {
+          return { id: n.id, title: n.title, body: n.body || '', url: absUrl(n), meta: meta(n) };
+        }), { theme: theme() })).then(function (where) {
+          if (where === 'page') popShow(fresh);
+        }, function () { /* ignore */ });
+      } catch (e) { /* ignore */ }
+      return;
     }
+    if (desk && (document.hidden || !document.hasFocus())) {
+      if (typeof desk.notify === 'function') {
+        fresh.forEach(function (n) {
+          try {
+            var p = desk.notify(n.title, n.body || '', absUrl(n));
+            if (p && typeof p.catch === 'function') p.catch(function () { /* ignore */ });
+          } catch (e) { /* ignore */ }
+        });
+        return;
+      }
+    }
+    if (!document.hidden) popShow(fresh);
+  }
+
+  /* In-page pop-up (top right), same look as the Alerts list. */
+  var pop = null;
+  var popItems = [];
+  var popTimer = null;
+  var popHover = false;
+
+  function popHide() {
+    clearTimeout(popTimer);
+    popItems = [];
+    if (pop) pop.hidden = true;
+  }
+
+  function popTimerStart() {
+    clearTimeout(popTimer);
+    if (!popHover) popTimer = setTimeout(popHide, POP_MS);
+  }
+
+  function popAction(op, id) {
+    var n = popItems.filter(function (x) { return x.id === id; })[0];
+    if (!n) return;
+    popItems = popItems.filter(function (x) { return x !== n; });
+    if (op === 'snooze') {
+      var map = snoozed();
+      map[String(id)] = Date.now() + SNOOZE_MS;
+      store(snoozeKey, JSON.stringify(map));
+    } else if (op === 'read' || op === 'open') {
+      state.items.forEach(function (x) { if (x.id === id && x.unread) { x.unread = false; setUnread(state.unread - 1); } });
+      render();
+      trayUpdate();
+      var done = api({ action: 'mark_read', ids: id }, { keepalive: true });
+      if (op === 'open') {
+        var go = function () { window.location.href = n.url || pageUrl; };
+        var t = setTimeout(go, 800);
+        done.then(function () { clearTimeout(t); go(); });
+      }
+    }
+    popRender();
+  }
+
+  function popRender() {
+    if (!popItems.length) { popHide(); return; }
+    if (!pop) {
+      pop = h('section', { class: 'nb-pop', 'aria-label': 'New alerts', hidden: true });
+      pop.addEventListener('mouseenter', function () { popHover = true; clearTimeout(popTimer); });
+      pop.addEventListener('mouseleave', function () { popHover = false; popTimerStart(); });
+      pop.addEventListener('focusin', function () { popHover = true; clearTimeout(popTimer); });
+      pop.addEventListener('focusout', function (e) { if (!pop.contains(e.relatedTarget)) { popHover = false; popTimerStart(); } });
+      document.body.appendChild(pop);
+    }
+    var close = h('button', { type: 'button', class: 'nb-pop__close', 'aria-label': 'Close', text: '×' });
+    close.addEventListener('click', popHide);
+    var head = h('header', { class: 'nb-pop__head' }, [
+      h('p', { class: 'nb-panel__title', text: 'Notifications' }),
+      popItems.length > 1 ? h('span', { class: 'nb-pop__count', text: popItems.length + ' new' }) : null,
+      close
+    ]);
+    var ul = h('ul', { class: 'nb-list', 'aria-live': 'polite' });
+    popItems.forEach(function (n) {
+      var btn = function (label, op, cls) {
+        var b = h('button', { type: 'button', class: cls, text: label });
+        b.addEventListener('click', function () { popAction(op, n.id); });
+        return b;
+      };
+      ul.appendChild(h('li', { class: 'nb-item nb-item--pop is-unread' }, [
+        h('span', { class: 'nb-item__main' }, [
+          h('span', { class: 'nb-item__title', text: n.title }),
+          n.body ? h('span', { class: 'nb-item__body', text: n.body }) : null,
+          h('span', { class: 'nb-item__time', title: n.created_at, text: meta(n) }),
+          h('span', { class: 'nb-pop__actions' }, [
+            btn(isStudent(n) ? 'Open student' : 'Open', 'open', 'nb-pop__open'),
+            btn('Snooze 1 hour', 'snooze', 'nb-link'),
+            btn('Mark as read', 'read', 'nb-link')
+          ])
+        ]),
+        h('span', { class: 'nb-dot' }, [h('span', { class: 'nb-sr', text: 'Unread' })])
+      ]));
+    });
+    pop.replaceChildren(head, ul);
+    pop.hidden = false;
+    popTimerStart();
+  }
+
+  function popShow(list) {
+    var ids = list.map(function (n) { return n.id; });
+    popItems = popItems.filter(function (n) { return ids.indexOf(n.id) < 0; }).concat(list).slice(-MAX_DESKTOP);
+    popRender();
   }
 
   /* ── Windows app tray icon ───────────────────────── */
@@ -192,7 +323,7 @@
       deskTray.update({
         unread: state.unread,
         items: state.items.slice(0, 5).map(function (n) {
-          return { id: n.id, title: n.title, body: n.body || '', url: new URL(n.url || pageUrl, window.location.href).href, unread: !!n.unread };
+          return { id: n.id, title: n.title, body: n.body || '', url: absUrl(n), meta: meta(n), unread: !!n.unread };
         })
       });
     } catch (e) { /* ignore */ }
@@ -203,6 +334,8 @@
       var id = action ? +action.id : 0;
       if (action && action.op === 'read' && id > 0) {
         state.items.forEach(function (n) { if (n.id === id && n.unread) { n.unread = false; setUnread(state.unread - 1); } });
+        popItems = popItems.filter(function (n) { return n.id !== id; });
+        popRender();
         render();
         trayUpdate();
         api({ action: 'mark_read', ids: id }, { keepalive: true }).then(function () { refresh(); });
@@ -239,7 +372,7 @@
       setUnread(res.unread);
       render();
       trayUpdate();
-      desktopNotify(state.items);
+      announce(state.items);
     });
   }
 

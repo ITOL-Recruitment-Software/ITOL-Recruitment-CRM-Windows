@@ -108,3 +108,28 @@ test("pop-up page builds its content without innerHTML and checks its sender", (
   assert.match(win, /sandbox: true/);
   assert.match(win, /event\.sender === win\.webContents/);
 });
+
+test("pop-ups look like the CRM's alerts and follow its light or dark mode", () => {
+  const a = tray.sanitizeAlert({ id: 3, title: "T", url: "contact_preview.php?id=1", meta: "Just now\u0007 ·  Date\nreminders" }, CRM);
+  assert.equal(a.meta, "Just now · Date reminders");
+  assert.equal(tray.sanitizeAlert({ id: 4, title: "T", meta: "x".repeat(200) }, CRM).meta.length, 80);
+  assert.equal(tray.sanitizeTheme("dark"), "dark");
+  assert.equal(tray.sanitizeTheme("light"), "light");
+  assert.equal(tray.sanitizeTheme("<script>"), "");
+  const css = fs.readFileSync(path.join(__dirname, "../../desktop/alerts/popup.css"), "utf8");
+  assert.match(css, /border-radius: 16px/);
+  assert.match(css, /html\[data-theme="dark"\] \.panel/);
+  const html = fs.readFileSync(path.join(__dirname, "../../desktop/alerts/popup.html"), "utf8");
+  assert.match(html, />Notifications</);
+});
+
+test("the app's pop-up is only used when the CRM window isn't in front; otherwise the page shows it", () => {
+  const main = fs.readFileSync(path.join(__dirname, "../../desktop/main.js"), "utf8");
+  assert.match(main, /mainWindow\.isVisible\(\) && !mainWindow\.isMinimized\(\) && mainWindow\.isFocused\(\)\) return "page"/);
+  const page = fs.readFileSync(path.join(__dirname, "../../assets/js/notifications.js"), "utf8");
+  assert.match(page, /if \(where === 'page'\) popShow\(fresh\)/);
+  assert.match(page, /class: 'nb-pop'/);
+  assert.doesNotMatch(page, /innerHTML/);
+  const css = fs.readFileSync(path.join(__dirname, "../../assets/css/notify-bell.css"), "utf8");
+  assert.match(css, /html\[data-theme="dark"\] \.nb-pop \{/);
+});

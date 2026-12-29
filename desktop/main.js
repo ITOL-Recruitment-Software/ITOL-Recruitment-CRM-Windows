@@ -11,7 +11,7 @@ const { THEMES, getTheme, isThemeId, loadThemeId, saveThemeId, publicTheme } = r
 const { loadSettings, saveSettings, withRecent } = require("./app-settings.js");
 const { registerScheme, ORIGIN: TOOLS_ORIGIN } = require("./tools/protocol.js");
 const { createTools } = require("./tools/tools.js");
-const { sanitizeTrayState, sanitizePopupAlerts, isPaused, tooltipText, trayMenuTemplate, createSnoozes, addDot, dotBitmap, PAUSE_MS } = require("./tray.js");
+const { sanitizeTrayState, sanitizePopupAlerts, sanitizeTheme, isPaused, tooltipText, trayMenuTemplate, createSnoozes, addDot, dotBitmap, PAUSE_MS } = require("./tray.js");
 const { createAlertPopup } = require("./alerts/alerts-window.js");
 const { createRecorder } = require("./recorder/recorder.js");
 
@@ -1226,11 +1226,15 @@ function setupDesktopBridge() {
 
   // New alerts: the pop-up with Open, Snooze 1 hour and Mark as read.
   const allowPopup = createRateLimiter(5, 60 * 1000);
-  ipcMain.handle("itol:alerts-show", (event, payload) => {
-    if (!isTrustedSender(event) || !appSettings.notifications || isPaused(alertsPausedUntil) || !alertPopup) return false;
+  // Returns "page" when the CRM window is in front (the page shows its own
+  // pop-up), true when the app's pop-up was shown, false when not.
+  ipcMain.handle("itol:alerts-show", (event, payload, opts) => {
+    if (!isTrustedSender(event)) return false;
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused()) return "page";
+    if (!appSettings.notifications || isPaused(alertsPausedUntil) || !alertPopup) return false;
     const list = sanitizePopupAlerts(payload, CRM_URL).filter((a) => !snoozes.has(a.id));
     if (!list.length || !allowPopup()) return false;
-    alertPopup.show(list);
+    alertPopup.show(list, sanitizeTheme(opts?.theme));
     return true;
   });
 
