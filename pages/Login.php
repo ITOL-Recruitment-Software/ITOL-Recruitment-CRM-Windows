@@ -12,6 +12,7 @@ require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/auth_security.php';
 require_once __DIR__ . '/../includes/two_factor.php';
 require_once __DIR__ . '/../includes/user_sessions.php';
+require_once __DIR__ . '/../includes/auth_brand.php';
 
 // =============================
 // Developer Mode Configuration
@@ -186,13 +187,14 @@ function logAttempt($conn, $username, $status) {
 <?= crm_head_assets() ?>
 </head>
 <body>
-    <!-- Main Form Content Wrapper -->
-    <div class="login-wrapper">
+    <div class="auth-shell">
+    <?= auth_brand_panel() ?>
+    <main class="auth-main">
         <div class="login-card">
 
             <div class="login-header">
-                <h1>Welcome Back</h1>
-                <p>Please enter your details to sign in to your dashboard.</p>
+                <h1>Welcome back</h1>
+                <p>Sign in to the ITOL Recruitment CRM.</p>
             </div>
 
             <?php if (!empty($message)): ?>
@@ -234,25 +236,16 @@ function logAttempt($conn, $username, $status) {
                     <span>Sign in</span>
                 </button>
 
-                <!-- New Redirection Area -->
                 <div class="form-redirect">
                     <span>Looking for careers?</span>
                     <a href="https://www.itolrecruit.com/" class="redirect-link">Go to ITOLRecruit</a>
                 </div>
             </form>
         </div>
-    </div>
 
-    <!-- Fixed Bottom Left Secondary Logo Area -->
-    <div class="bottom-left-logo">
-        <img src="../assets/img/ITOL_logo.png" alt="Company Logo">
+        <p class="login-help">Trouble signing in? Ask your CRM administrator to reset your password.</p>
+    </main>
     </div>
-
-    <footer class="login-footer">
-        <span>Trouble signing in? Ask your CRM administrator to reset your password.</span>
-        <span class="login-footer__sep" aria-hidden="true">•</span>
-        <span>&copy; <?= date('Y') ?> IT Online Learning</span>
-    </footer>
 
     <script>
         // Show or hide the password

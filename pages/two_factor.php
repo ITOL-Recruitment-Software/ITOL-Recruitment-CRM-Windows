@@ -18,6 +18,7 @@ require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/auth_security.php';
 require_once __DIR__ . '/../includes/two_factor.php';
 require_once __DIR__ . '/../includes/user_sessions.php';
+require_once __DIR__ . '/../includes/auth_brand.php';
 
 header('Cache-Control: no-store');
 
@@ -102,7 +103,9 @@ $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 <?= crm_head_assets() ?>
 </head>
 <body>
-    <div class="login-wrapper">
+    <div class="auth-shell">
+    <?= auth_brand_panel() ?>
+    <main class="auth-main">
         <div class="login-card">
             <div class="login-header">
                 <h1>Two-step sign-in</h1>
@@ -141,15 +144,10 @@ $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
                 </div>
             </form>
         </div>
-    </div>
 
-    <div class="bottom-left-logo">
-        <img src="../assets/img/ITOL_logo.png" alt="Company Logo">
+        <p class="login-help">No phone and no backup codes? Ask a boss to reset two-step sign-in for you in Settings → Security.</p>
+    </main>
     </div>
-
-    <footer class="login-footer">
-        <span>No phone and no backup codes? Ask a boss to reset two-step sign-in for you in Settings → Security.</span>
-    </footer>
 
     <script>
         (function () {
