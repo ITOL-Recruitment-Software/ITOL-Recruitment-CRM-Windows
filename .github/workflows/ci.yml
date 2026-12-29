@@ -92,6 +92,9 @@ jobs:
       - name: Run CV versions tests
         run: php tests/cv-versions/cv_versions_test.php
 
+      - name: Run streaks and badges tests
+        run: php tests/badges/badges_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

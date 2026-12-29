@@ -88,6 +88,8 @@ if (!function_exists('notify_types')) {
                 'description' => 'The status of your support ticket changes.', 'available' => true],
             'message'          => ['label' => 'Team messages', 'icon' => 'bi-chat-dots', 'category' => 'messages',
                 'description' => 'Direct and team messages. Coming in 2027.', 'available' => false],
+            'badge_earned'     => ['label' => 'Badges earned', 'icon' => 'bi-award', 'category' => 'system',
+                'description' => 'You earn a badge (when the boss has turned on Targets & badges).', 'available' => true],
             'system'           => ['label' => 'CRM updates', 'icon' => 'bi-info-circle', 'category' => 'system',
                 'description' => 'News about the CRM itself, such as new features.', 'available' => true],
         ];

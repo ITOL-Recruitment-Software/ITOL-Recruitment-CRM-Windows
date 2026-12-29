@@ -96,6 +96,7 @@ require_once __DIR__ . '/../includes/app_settings.php';
 require_once __DIR__ . '/../includes/departments.php';
 require_once __DIR__ . '/../includes/reports_data.php';
 require_once __DIR__ . '/../includes/note_types.php';
+require_once __DIR__ . '/../includes/badges_ui.php';
 
 // Fetch User Role & Profile Picture
 $role_stmt = $conn->prepare("
@@ -158,6 +159,25 @@ $kpis     = rp_kpis($conn, $f);
 $monthly  = rp_monthly($conn, $f);
 $pipeline = rp_pipeline($conn, $f);
 $courses  = rp_courses($conn, $f);
+
+// Targets & badges team view (Settings → Targets & badges). Only when turned on.
+$bdSettings = badge_settings($conn);
+$bdTeam = [];
+if ($bdSettings['enabled']) {
+    try {
+        $bdSeeAll = $isBoss || strtolower((string) $current_role) === 'manager' || $bdSettings['team_visible'];
+        foreach (badge_advisors($conn) as $adv) {
+            if ($bdSeeAll || $adv['username'] === (string) $username) {
+                $sum = badge_summary($conn, $adv['username'], $bdSettings);
+                if ($sum) {
+                    $bdTeam[] = $sum;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('reports: badges: ' . $e->getMessage());
+    }
+}
 $staffRows = rp_staff($conn, $f, $deptAvailable);
 $lists = [
     'deadlines' => rp_deadlines($conn, $f),
@@ -239,6 +259,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="../assets/css/reports.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/reports.css'); ?>">
+    <?php if ($bdSettings['enabled']): ?><link rel="stylesheet" href="<?= crm_asset_url('css/badges.css') ?>"><?php endif; ?>
 <?= crm_head_assets() ?>
 </head>
 <body>
@@ -506,6 +527,44 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
             <div class="rp-empty">No contacts match these filters.</div>
         <?php endif; ?>
     </section>
+
+    <?php if ($bdTeam): ?>
+    <!-- Targets & badges -->
+    <section class="rp-card" id="badges">
+        <div class="rp-card__head">
+            <div>
+                <h2 class="rp-card__title"><?= count($bdTeam) > 1 ? 'Team targets and badges' : 'Your targets and badges' ?></h2>
+                <p class="rp-card__sub">This month's placements against target, streaks in working days, and badges earned · set in Settings → Targets &amp; badges</p>
+            </div>
+        </div>
+        <div class="rp-table-wrap">
+            <table class="rp-table">
+                <thead>
+                <tr>
+                    <th>Advisor</th>
+                    <th class="num"><?= $e(date('F')) ?> placed</th>
+                    <th class="num">Target</th>
+                    <th class="num">Notes streak</th>
+                    <th class="num">Follow-up streak</th>
+                    <th>Badges</th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($bdTeam as $bt): ?>
+                <tr>
+                    <td><strong><?= $e($bt['username']) ?></strong></td>
+                    <td class="num"><?= (int) $bt['month']['placed'] ?></td>
+                    <td class="num"><?= $bt['month']['target'] > 0 ? (int) $bt['month']['target'] . ($bt['month']['placed'] >= $bt['month']['target'] ? ' ✓' : '') : '–' ?></td>
+                    <td class="num"><?= (int) $bt['notes']['current'] ?> <span class="bd-muted">(best <?= (int) $bt['notes']['best'] ?>)</span></td>
+                    <td class="num"><?= (int) $bt['followup'] ?></td>
+                    <td><span class="bd-team-badges"><?php foreach ($bt['badges'] as $b) { if ($b['earned']) { echo badge_icon($b, 'sm'); } } ?><?= $bt['earned_count'] ? '' : '<span class="bd-muted">None yet</span>' ?></span></td>
+                </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <?php endif; ?>
 
     <?php if ($noteTypeRows): $ntTotal = array_sum(array_column($noteTypeRows, 'total')); ?>
     <!-- Notes by type -->

@@ -118,6 +118,7 @@ require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/custom_fields.php';
 require_once __DIR__ . '/../includes/dashboard_cards.php';
+require_once __DIR__ . '/../includes/badges_ui.php';
 
 if (!isset($conn) || !$conn) {
     die('Database connection unavailable.');
@@ -258,6 +259,23 @@ $dashSections = dash_sections_for($conn, (string) $current_role);
 $dashCards = in_array('cards', $dashSections, true)
     ? dash_cards_for_user($conn, (string) $current_role, $isBoss, (string) $username, date('Y-m-d'))
     : [];
+
+// Streaks and badges (Settings → Targets & badges). Off until the boss turns them on.
+$bdSettings = badge_settings($conn);
+$bdMine = null;
+$bdUnseen = [];
+if ($bdSettings['enabled']) {
+    try {
+        $bdIsAdvisor = !empty(badge_targets($conn)[$username])
+            || (bool) badge_rows($conn, 'SELECT 1 FROM contacts WHERE assigned_user = ? LIMIT 1', 's', [(string) $username]);
+        if ($bdIsAdvisor) {
+            $bdMine = badge_summary($conn, (string) $username, $bdSettings);
+            $bdUnseen = badge_unseen($conn, (string) $username, $bdSettings['off']);
+        }
+    } catch (Throwable $e) {
+        error_log('dashboard: badges: ' . $e->getMessage());
+    }
+}
 
 // Custom field counts the boss chose to show (Settings → Custom fields → Counts on the dashboard).
 $cfDashboard = [];
@@ -593,6 +611,7 @@ $job_sites = [
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/dashboard.css'); ?>">
     <link rel="stylesheet" href="../assets/css/home.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/home.css'); ?>">
+    <?php if ($bdSettings['enabled']): ?><link rel="stylesheet" href="<?= crm_asset_url('css/badges.css') ?>"><?php endif; ?>
     <style>
     .dash-panel {
         background: rgba(255,255,255,.68);
@@ -1145,6 +1164,9 @@ $job_sites = [
         </section>
         <?php
         $dashBlocks['news'] = ob_get_clean();
+        if ($bdMine) {
+            echo badge_progress_card($bdMine, $isBoss || $bdSettings['team_visible'] || strtolower((string) $current_role) === 'manager');
+        }
         // Show the blocks in this role's order. Two side-by-side blocks share a row.
         foreach (dash_rows(array_values(array_filter($dashSections, static fn($k) => trim($dashBlocks[$k] ?? '') !== ''))) as $row) {
             if (count($row) === 2) {
@@ -1577,5 +1599,9 @@ new Chart(document.getElementById('packageChart'),{
   });
 })();
 </script>
+<?php if ($bdSettings['enabled']): ?>
+<?= badge_celebration($bdUnseen, $csrfToken) ?>
+<script src="<?= crm_asset_url('js/badges.js') ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

@@ -49,6 +49,7 @@ Defined in `notify_types()` in `includes/notifications.php`. Each type belongs t
 | `task_overdue` | Tasks | Overdue tasks |
 | `support_reply` | Support | Support replies |
 | `support_status` | Support | Support ticket updates |
+| `badge_earned` | System (shown under All) | Badges earned (only when Targets & badges is on, see [badges.md](badges.md)) |
 | `message` | Messages | Team messages (reserved, "coming in 2027"; never produced) |
 | `system` | System (no tab of its own; shown under All) | CRM updates (nothing produces it yet) |
 
