@@ -7,7 +7,16 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <main id="list" aria-live="polite" aria-label="New CRM alerts"></main>
+  <!-- Same look as the CRM's Notifications panel (assets/css/notify-bell.css). -->
+  <section class="panel" aria-label="New CRM alerts">
+    <header class="panel__head">
+      <img class="panel__logo" src="../assets/itol-logo.png" alt="ITOL">
+      <h1 class="panel__title">Notifications</h1>
+      <span class="panel__count" id="count"></span>
+      <button type="button" class="panel__close" id="closeAll" aria-label="Close">×</button>
+    </header>
+    <ul class="list" id="list" aria-live="polite"></ul>
+  </section>
   <script src="popup.js"></script>
 </body>
 </html>

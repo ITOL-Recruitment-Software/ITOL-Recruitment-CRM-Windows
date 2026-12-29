@@ -12,7 +12,7 @@
   - grouped into Today, Yesterday and Earlier;
   - mark read or remove each one, or clear everything already read.
 - **Preferences:** each type can be switched off.
-- **In the Windows app,** new notifications also pop up in the corner of the screen, up to 5 a minute, with Open student, Snooze 1 hour and Mark as read. A tray icon shows a red dot for unread alerts and lists the latest five (see [desktop-app.md](../desktop-app.md#tray-icon-and-alert-pop-ups)). Older versions of the app show plain Windows notifications instead.
+- **New notifications pop up** with Open student (or Open), Snooze 1 hour and Mark as read, styled like the dropdown. In the CRM page they appear top right while you're looking at it (in a browser too). In the Windows app, when the window isn't in front, they pop up in the corner of the screen instead, up to 5 a minute. Snoozed ones come back after an hour if still unread. Code: `announce()` and `popShow()` in `assets/js/notifications.js`, styles `.nb-pop` in `assets/css/notify-bell.css`. A tray icon shows a red dot for unread alerts and lists the latest five (see [desktop-app.md](../desktop-app.md#tray-icon-and-alert-pop-ups)). Older versions of the app show plain Windows notifications instead.
 
 ## What creates a notification
 

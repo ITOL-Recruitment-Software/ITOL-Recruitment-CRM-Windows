@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld("itolDesktop", {
         title: String(a?.title ?? ""),
         body: String(a?.body ?? ""),
         url: String(a?.url ?? ""),
+        meta: String(a?.meta ?? ""),
         unread: Boolean(a?.unread),
       })) : [],
     }),
@@ -63,13 +64,14 @@ contextBridge.exposeInMainWorld("itolDesktop", {
   },
   /** New alerts for the pop-up with Open, Snooze 1 hour and Mark as read. */
   alerts: {
-    show: (items) => ipcRenderer.invoke("itol:alerts-show", Array.isArray(items) ? items.slice(0, 10).map((a) => ({
+    show: (items, opts) => ipcRenderer.invoke("itol:alerts-show", Array.isArray(items) ? items.slice(0, 10).map((a) => ({
       id: Number(a?.id) || 0,
       title: String(a?.title ?? ""),
       body: String(a?.body ?? ""),
       url: String(a?.url ?? ""),
+      meta: String(a?.meta ?? ""),
       unread: true,
-    })) : []),
+    })) : [], { theme: String(opts?.theme ?? "") }),
   },
   update: {
     status: () => ipcRenderer.invoke("itol:update-status"),

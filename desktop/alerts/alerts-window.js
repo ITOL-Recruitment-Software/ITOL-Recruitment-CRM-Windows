@@ -18,7 +18,7 @@
 const path = require("node:path");
 const { MAX_POPUP_ITEMS } = require("../tray.js");
 
-const WIDTH = 380;
+const WIDTH = 404; // the CRM panel is 380 wide, plus room for its shadow
 const MARGIN = 12;
 const SHOW_MS = 12000;
 
@@ -29,6 +29,7 @@ function createAlertPopup({ BrowserWindow, screen, ipcMain, icon, onAction }) {
   let hideTimer = null;
   let hovering = false;
   let height = 160;
+  let theme = "";
 
   function place() {
     if (!win || win.isDestroyed()) return;
@@ -54,7 +55,7 @@ function createAlertPopup({ BrowserWindow, screen, ipcMain, icon, onAction }) {
       hide();
       return;
     }
-    win.webContents.send("itol-alerts:show", alerts);
+    win.webContents.send("itol-alerts:show", { alerts, theme });
     place();
     if (!win.isVisible()) win.showInactive();
     startTimer();
@@ -131,8 +132,9 @@ function createAlertPopup({ BrowserWindow, screen, ipcMain, icon, onAction }) {
   });
 
   return {
-    show(list) {
+    show(list, newTheme) {
       if (!Array.isArray(list) || !list.length) return;
+      if (newTheme !== undefined) theme = newTheme;
       const ids = new Set(list.map((a) => a.id));
       alerts = [...alerts.filter((a) => !ids.has(a.id)), ...list].slice(-MAX_POPUP_ITEMS);
       if (!win || win.isDestroyed()) create();

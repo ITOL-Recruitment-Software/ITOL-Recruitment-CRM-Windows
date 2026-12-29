@@ -10,7 +10,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("itolAlerts", {
   onShow: (callback) => {
     if (typeof callback !== "function") return;
-    ipcRenderer.on("itol-alerts:show", (_event, alerts) => callback(alerts));
+    ipcRenderer.on("itol-alerts:show", (_event, payload) => callback(payload));
   },
   act: (op, id) => ipcRenderer.send("itol-alerts:act", String(op), Number(id)),
   size: (height) => ipcRenderer.send("itol-alerts:size", Number(height)),

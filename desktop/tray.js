@@ -33,7 +33,26 @@ function sanitizeAlert(raw, crmUrl) {
   } catch {
     isStudent = false;
   }
-  return { id, title: note.title, body: note.body, url: note.url, unread: raw.unread !== false, isStudent };
+  return {
+    id,
+    title: note.title,
+    body: note.body,
+    url: note.url,
+    unread: raw.unread !== false,
+    isStudent,
+    meta: cleanLine(raw.meta, 80),
+  };
+}
+
+/** One line of plain text: no control characters, at most `max` characters. */
+function cleanLine(value, max) {
+  const s = String(value ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
+/** The CRM's light or dark mode for the pop-up ("" = follow Windows). */
+function sanitizeTheme(value) {
+  return value === "dark" || value === "light" ? value : "";
 }
 
 /** The bell's state from the page: {unread, items[≤5]}. */
@@ -182,5 +201,5 @@ function dotBitmap(size) {
 
 module.exports = {
   MAX_TRAY_ITEMS, MAX_POPUP_ITEMS, SNOOZE_MS, PAUSE_MS,
-  sanitizeAlert, sanitizeTrayState, sanitizePopupAlerts, isPaused, tooltipText, trayMenuTemplate, createSnoozes, addDot, dotBitmap,
+  sanitizeAlert, sanitizeTrayState, sanitizePopupAlerts, sanitizeTheme, isPaused, tooltipText, trayMenuTemplate, createSnoozes, addDot, dotBitmap,
 };
