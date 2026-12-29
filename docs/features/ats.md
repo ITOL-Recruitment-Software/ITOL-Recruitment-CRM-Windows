@@ -11,7 +11,7 @@ The report supports the advisor's judgement; it doesn't replace it. It only read
 ### 1. Candidate & CV
 
 - Search for the candidate by name or email. Staff only see candidates assigned to them; managers, developers and bosses see everyone (`ats_load_contact()` in `includes/ats.php`).
-- The most recently uploaded CV on their record (PDF, Word `.docx` or `.txt`) loads automatically. Pick another file from the list, drop a file in, or paste the text.
+- The student's **current CV** ([CV versions](cv-versions.md)) loads automatically. Without one, the CV-looking file most recently uploaded to their record (PDF, Word `.docx` or `.txt`) loads. Pick another file from the list, drop a file in, or paste the text.
 - **Check the CV text box.** A scanned PDF has no text: paste the CV text instead. Old `.doc` files can't be read; save them as `.docx` or PDF.
 - You can check a CV without linking a candidate, but then the report can only be printed, not saved.
 - From a candidate's record, **ATS check** opens the checker with the candidate already selected.

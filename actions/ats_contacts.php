@@ -8,6 +8,7 @@
  * Staff only see contacts assigned to them (same rule as contacts.php).
  */
 require_once __DIR__ . '/../includes/ats.php';
+require_once __DIR__ . '/../includes/cv_versions.php';
 
 [$username, $role] = ats_require_login($conn);
 session_write_close();
@@ -22,7 +23,8 @@ if (isset($_GET['contact_id'])) {
     }
     $contactId = (int) $contact['id'];
 
-    // Uploaded files that can be read as a CV.
+    // Uploaded files that can be read as a CV, with their CV version (includes/cv_versions.php).
+    $cvOf = cv_map($conn, $contactId);
     $files = [];
     $stmt = $conn->prepare('SELECT id, file_name, uploaded_at FROM files WHERE contact_id = ? ORDER BY uploaded_at DESC, id DESC');
     if ($stmt) {
@@ -37,6 +39,8 @@ if (isset($_GET['contact_id'])) {
                     'name'        => (string) $row['file_name'],
                     'uploaded_at' => $row['uploaded_at'],
                     'looks_like_cv' => (bool) preg_match('/\bcv\b|resume|curriculum/i', str_replace(['_', '-'], ' ', (string) $row['file_name'])),
+                    'cv_version'  => $cvOf[(int) $row['id']]['version'] ?? null,
+                    'is_current'  => $cvOf[(int) $row['id']]['is_current'] ?? false,
                 ];
             }
         }
@@ -63,6 +67,12 @@ if (isset($_GET['contact_id'])) {
             }
             $stmt->close();
         }
+        // Which CV version each report scored (only for reports saved since CV versions).
+        $reportCv = cv_report_versions($conn, array_column($reports, 'id'));
+        foreach ($reports as &$r) {
+            $r['cv_version'] = $reportCv[$r['id']]['version'] ?? null;
+        }
+        unset($r);
     }
 
     ats_json([

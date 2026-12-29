@@ -52,6 +52,7 @@ This folder is the source of truth for the whole project. When you need to chang
 | [features/github.md](features/github.md) | GitHub students tab and GitHub card |
 | [features/lists-and-tags.md](features/lists-and-tags.md) | Lists & tags: course/package/company lists, tags, note types, required details |
 | [features/dashboard-cards.md](features/dashboard-cards.md) | Dashboard layout per role and custom cards |
+| [features/cv-versions.md](features/cv-versions.md) | CV versions on the student page, compare two CVs, which CV each ATS check scored |
 | [features/workflow-and-messages.md](features/workflow-and-messages.md) | Workflow steps per course, message templates with fill-ins, date reminders |
 | [features/custom-fields.md](features/custom-fields.md) | Custom fields: set up in Settings, filled in on the student page, filter and export |
 

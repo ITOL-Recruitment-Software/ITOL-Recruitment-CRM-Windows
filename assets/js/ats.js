@@ -19,6 +19,7 @@
         reports: [],
         reportsAvailable: false,
         cvSource: '',           // file name or "Pasted text"
+        cvFileId: null,         // the student's file the CV text came from (CV versions)
         report: null,
         savedMeta: null,        // when viewing a saved report
         saving: false,
@@ -124,9 +125,12 @@
             state.reports = data.reports;
             state.reportsAvailable = data.reports_available;
             renderCandidate();
-            // Load the most likely CV automatically
-            const cv = state.files.find(f => f.looks_like_cv) || state.files[0];
-            if (autoload && cv && !cvText()) loadContactFile(cv);
+            // Load a CV automatically: the one asked for (?file_id=), else the
+            // current CV version, else the most likely looking file.
+            const wanted = Number(new URLSearchParams(location.search).get('file_id')) || 0;
+            const cv = state.files.find(f => f.id === wanted) || state.files.find(f => f.is_current)
+                || state.files.find(f => f.looks_like_cv) || state.files[0];
+            if (autoload && cv && (!cvText() || wanted)) loadContactFile(cv);
         } catch (err) {
             toast(err.message, false);
             $('#ats-candidate').replaceChildren(el('div', { class: 'ats-callout warn', role: 'alert' },
@@ -168,7 +172,7 @@
             files.replaceChildren(
                 el('div', { class: 'ats-label', text: 'CVs on the candidate\'s record' }),
                 ...state.files.map(f => el('button', { type: 'button', class: 'ats-file', onclick: () => loadContactFile(f) },
-                    el('span', { class: 'ats-file-name', text: f.name }),
+                    el('span', { class: 'ats-file-name', text: (f.cv_version ? 'v' + f.cv_version + (f.is_current ? ' (current) · ' : ' · ') : '') + f.name }),
                     el('span', { class: 'ats-file-date', text: f.uploaded_at ? formatDate(f.uploaded_at) : '' }),
                     el('span', { class: 'ats-file-action', text: 'Load' }))));
         } else {
@@ -184,14 +188,15 @@
                 el('span', { class: 'ats-history-score ' + (VERDICT_CLASS[r.verdict] || ''), text: String(r.overall_score) }),
                 el('span', { class: 'ats-history-meta' },
                     el('strong', { text: r.job_title + (r.employer ? ' · ' + r.employer : '') }),
-                    el('span', { text: formatDate(r.created_at) + ' · ' + (VERDICT_LABEL[r.verdict] || r.verdict) + ' · ' + r.created_by + (r.ai_used ? ' · AI' : '') })))));
+                    el('span', { text: formatDate(r.created_at) + ' · ' + (VERDICT_LABEL[r.verdict] || r.verdict) + ' · ' + r.created_by + (r.ai_used ? ' · AI' : '') + (r.cv_version ? ' · CV v' + r.cv_version : '') })))));
         }
     }
 
     // ── Step 1: CV text ─────────────────────────────────────────────────
     function cvText() { return $('#ats-cv-text').value.trim(); }
 
-    function setCvText(text, source) {
+    function setCvText(text, source, fileId) {
+        state.cvFileId = fileId || null;
         $('#ats-cv-text').value = text.replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
         state.cvSource = source;
         updateCvStatus();
@@ -223,7 +228,7 @@
             if (!res.ok) throw new Error(res.status === 404 ? 'File not found on the server' : 'Could not download the file');
             const blob = await res.blob();
             const text = await extractText(new File([blob], file.name));
-            setCvText(text, file.name);
+            setCvText(text, file.name, file.id);
             toast('CV loaded: ' + file.name);
         } catch (err) {
             updateCvStatus();
@@ -597,6 +602,7 @@
                 job_title: r.job.title,
                 employer: r.job.employer,
                 report: JSON.stringify(r),
+                file_id: state.cvFileId || '',
             });
             toast('Saved to ' + state.contact.name + '\'s record.');
             btn.replaceChildren('Saved');
@@ -646,7 +652,7 @@
         $$('.ats-stepper button').forEach(b => b.addEventListener('click', () => goToStep(Number(b.closest('li').dataset.step))));
         $('#ats-search').addEventListener('input', onSearchInput);
         document.addEventListener('click', e => { if (!e.target.closest('#ats-search-wrap')) $('#ats-search-results').hidden = true; });
-        $('#ats-cv-text').addEventListener('input', () => { state.cvSource = state.cvSource || 'Pasted text'; updateCvStatus(); });
+        $('#ats-cv-text').addEventListener('input', () => { state.cvSource = state.cvSource || 'Pasted text'; state.cvFileId = null; updateCvStatus(); });
         $('#ats-clear-cv').addEventListener('click', () => { setCvText('', ''); });
         $('#ats-next-1').addEventListener('click', () => goToStep(2));
         $('#ats-back-2').addEventListener('click', () => goToStep(1));

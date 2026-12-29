@@ -1,0 +1,41 @@
+/* Compare CV versions (pages/cv_compare.php) */
+.cvc-page { padding-bottom: 40px; }
+.cvc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.cvc-head h1 { margin: 4px 0 4px; font-size: 1.6rem; }
+.cvc-back { font-size: .86rem; font-weight: 600; color: #0f766e; text-decoration: none; }
+.cvc-sub { margin: 0; color: #64748b; font-size: .9rem; }
+.cvc-toggle { display: flex; align-items: center; gap: 8px; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.cvc-toggle input { width: 16px !important; height: 16px; accent-color: #00b2a9; }
+.cvc-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 12px 16px; margin-bottom: 14px; border-radius: 14px; background: rgba(255, 255, 255, .85); border: 1px solid rgba(15, 23, 42, .08); font-size: .9rem; }
+.cvc-summary.is-error { color: #b91c1c; }
+.cvc-n { font-size: 1rem; }
+.cvc-n--add { color: #15803d; }
+.cvc-n--del { color: #b91c1c; }
+.cvc-score { margin-left: auto; font-weight: 700; color: #1d4ed8; }
+.cvc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .cvc-grid { grid-template-columns: 1fr; } }
+.cvc-card { background: rgba(255, 255, 255, .92); border: 1px solid rgba(15, 23, 42, .08); border-radius: 16px; padding: 14px 16px; min-width: 0; }
+.cvc-card__head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid rgba(15, 23, 42, .08); }
+.cvc-card__title { display: flex; flex-direction: column; min-width: 0; }
+.cvc-card__title a { font-weight: 700; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvc-card__title a:hover { text-decoration: underline; }
+.cvc-card__title span { font-size: .78rem; color: #64748b; }
+.cvc-ver { flex: none; font-weight: 800; font-size: .82rem; padding: 4px 8px; border-radius: 8px; background: rgba(15, 23, 42, .07); }
+.cvc-ver.is-current { background: #00b2a9; color: #fff; }
+.cvc-msg { margin: 0; }
+.cvc-lines { list-style: none; margin: 0; padding: 0; font-size: .86rem; line-height: 1.45; }
+.cvc-line { padding: 3px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.cvc-line--del { background: rgba(220, 38, 38, .1); color: #991b1b; text-decoration: line-through; text-decoration-color: rgba(153, 27, 27, .4); }
+.cvc-line--add { background: rgba(22, 163, 74, .12); color: #166534; }
+.cvc-changes-only .cvc-line:not(.cvc-line--add):not(.cvc-line--del) { display: none; }
+html[data-theme="dark"] .cvc-summary, html[data-theme="dark"] .cvc-card { background: rgba(15, 23, 42, .85); border-color: rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .cvc-card__head { border-color: rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .cvc-sub, html[data-theme="dark"] .cvc-card__title span { color: #94a3b8; }
+html[data-theme="dark"] .cvc-back { color: #5eead4; }
+html[data-theme="dark"] .cvc-ver { background: rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .cvc-ver.is-current { background: #2dd4bf; color: #04201e; }
+html[data-theme="dark"] .cvc-line--del { background: rgba(248, 113, 113, .14); color: #fca5a5; }
+html[data-theme="dark"] .cvc-line--add { background: rgba(74, 222, 128, .14); color: #86efac; }
+html[data-theme="dark"] .cvc-n--add { color: #86efac; }
+html[data-theme="dark"] .cvc-n--del { color: #fca5a5; }
+html[data-theme="dark"] .cvc-score { color: #93c5fd; }

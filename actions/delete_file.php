@@ -85,6 +85,9 @@ $success = $del->execute();
 $del->close();
 
 if ($success) {
+    // Forget it as a CV version, if it was one (includes/cv_versions.php).
+    require_once __DIR__ . '/../includes/cv_versions.php';
+    cv_forget_file($conn, $fileId);
     echo json_encode(['success' => true]);
 } else {
     error_log("delete_file: DB delete failed for file id {$fileId}: " . $conn->error);

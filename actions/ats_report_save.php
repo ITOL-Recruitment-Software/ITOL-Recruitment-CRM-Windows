@@ -5,6 +5,7 @@
  * POST contact_id, job_title, employer, report (JSON), csrf_token
  */
 require_once __DIR__ . '/../includes/ats.php';
+require_once __DIR__ . '/../includes/cv_versions.php';
 
 [$username, $role] = ats_require_login($conn);
 ats_require_post_csrf();
@@ -67,5 +68,11 @@ if (!$stmt->execute()) {
 }
 $id = (int) $conn->insert_id;
 $stmt->close();
+
+// Record which of the student's files was scored, when the CV came from one (CV versions).
+$fileId = (int) ($_POST['file_id'] ?? 0);
+if ($fileId > 0) {
+    cv_link_report($conn, $id, $fileId, $contactId);
+}
 
 ats_json(['success' => true, 'id' => $id]);

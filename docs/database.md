@@ -27,6 +27,7 @@ Columns below come from the migrations in `database/migrations/` and from the SQ
 | `crm_list_items`, `contact_tags`, `note_type_links`, `crm_required_fields` | Lists (courses, packages, companies, tags, note types), each student's tags, each note's type, required details | Created by `includes/crm_lists.php`, `tags.php`, `note_types.php`, `required_fields.php`; same as `2027_01_01` | Settings → Lists & tags, Contacts, student page, Edit contact, Reports |
 | `workflow_step_templates`, `message_templates`, `custom_field_reminders` | Workflow steps (empty = the usual 10), message templates, reminders on custom date fields | Created by `includes/workflow_steps.php`, `message_templates.php`, `date_reminders.php`; same as `2027_01_02` | Settings → Workflow & messages and Custom fields, student page, notifications |
 | `dashboard_layouts`, `dashboard_cards` | Dashboard blocks per role (no row = standard), custom dashboard cards | Created by `includes/dashboard_cards.php`; same as `2027_01_03` | Settings → Dashboard, Dashboard |
+| `cv_versions`, `ats_report_cv` | Which uploaded files are a student's CVs (version, current), and which CV each ATS report scored | Created by `includes/cv_versions.php`; same as `2027_01_04` | Student page → CV versions, ATS check |
 
 Tables referenced by old, unused code and **not** created anywhere: `applications` (`actions/save_application.php`, `atsSystem/apply.php`), `crm_ai_chat` (`api/gemini-chat.php`), `user_activity_log` (`system/log_activity.php`).
 
