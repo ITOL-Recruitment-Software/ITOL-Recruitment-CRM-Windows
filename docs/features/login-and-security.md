@@ -5,6 +5,7 @@ For the security design as a whole (roles, CSRF, uploads, headers), see [securit
 ## Signing in (`pages/Login.php`)
 
 - Username and password, then a code for anyone using [two-step sign-in](#two-step-sign-in). There is no sign-up and no "forgot password": a boss resets passwords in Settings → Users.
+- Layout (since January 2027): split screen. The left panel (`includes/auth_brand.php`) shows the ITOL logo in white over the city photo with a teal tint, a short welcome line and three points; the right side holds the form, with the help line underneath. Below 900px wide the panel becomes a strip with only the logo, above the form. The two-step code page uses the same layout. Light and dark mode.
 - Messages at the top: errors in red; "Your session has ended" and "You've signed out" in teal.
 - Wrong username, wrong password and deactivated account all show the same message: "Invalid username or password!".
 - **Lockout:** 5 failed attempts for a username within 15 minutes blocks that username for 15 minutes ("Too many failed attempts…"). Also, 30 failed attempts from one computer (IP address) within 15 minutes blocks that computer ("Too many failed attempts from this computer…"), once `login_logs` has the `ip_address` column (migration `2027_01_07_login_security.sql`). Counted from `login_logs`.
@@ -75,7 +76,8 @@ It posts to `actions/update_profile.php` with a CSRF token. Username, role and d
 | File | Role |
 |---|---|
 | `pages/Login.php` | Sign-in page and handler |
-| `assets/css/login.css` | Styles |
+| `assets/css/login.css` | Styles (sign-in and two-step code pages) |
+| `includes/auth_brand.php` | The brand panel on the left of both pages |
 | `pages/logout.php` | Sign-out |
 | `includes/auth_security.php` | Session check on every request, lockout counts, attempt logging |
 | `includes/two_factor.php`, `pages/two_factor.php`, `pages/account_security.php`, `assets/js/account-security.js`, `assets/css/account-security.css`, `assets/vendor/qrcode-generator/` | Two-step sign-in |
