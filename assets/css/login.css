@@ -81,62 +81,6 @@ body {
     filter: invert(1) hue-rotate(180deg) brightness(1.15);
 }
 
-.auth-brand__body {
-    max-width: 460px;
-}
-
-.auth-brand__eyebrow {
-    display: inline-block;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #99f6e4;
-    margin-bottom: 14px;
-}
-
-.auth-brand__body h2 {
-    font-size: clamp(1.9rem, 2.8vw, 2.6rem);
-    font-weight: 800;
-    line-height: 1.15;
-    letter-spacing: -0.03em;
-    margin-bottom: 16px;
-}
-
-.auth-brand__body p {
-    font-size: 1rem;
-    line-height: 1.6;
-    color: rgba(255, 255, 255, 0.82);
-    margin-bottom: 26px;
-}
-
-.auth-brand__points {
-    list-style: none;
-    display: grid;
-    gap: 12px;
-}
-
-.auth-brand__points li {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    font-size: 0.95rem;
-    line-height: 1.45;
-    color: rgba(255, 255, 255, 0.92);
-}
-
-.auth-brand__points li::before {
-    content: "";
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin-top: 1px;
-    border-radius: 50%;
-    background:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat,
-        rgba(0, 178, 169, 0.9);
-}
-
 .auth-brand__foot {
     font-size: 0.8rem;
     color: rgba(255, 255, 255, 0.65);
@@ -397,7 +341,6 @@ body {
         padding: 22px 24px;
         gap: 0;
     }
-    .auth-brand__body,
     .auth-brand__foot {
         display: none;
     }
