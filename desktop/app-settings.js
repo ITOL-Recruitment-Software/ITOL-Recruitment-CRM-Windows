@@ -17,6 +17,7 @@ const DEFAULTS = Object.freeze({
   startWithWindows: false,
   notifications: true,
   openFilesInApp: true, // PDF and Word files from the CRM open in the app's reader
+  closeToTray: false, // closing the window keeps the app running in the tray
   recent: Object.freeze([]), // recently opened documents (full paths), newest first
 });
 
@@ -33,7 +34,7 @@ function isDocPath(p) {
 function normalize(input) {
   const src = input && typeof input === "object" && !Array.isArray(input) ? input : {};
   const out = { ...DEFAULTS, recent: [] };
-  for (const key of ["startWithWindows", "notifications", "openFilesInApp"]) {
+  for (const key of ["startWithWindows", "notifications", "openFilesInApp", "closeToTray"]) {
     if (typeof src[key] === "boolean") out[key] = src[key];
   }
   if (Array.isArray(src.recent)) {

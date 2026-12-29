@@ -47,6 +47,7 @@ The application rejects non-HTTPS or malformed CRM addresses with an error messa
 - The CRM page can use clipboard writes, full screen and notifications. Camera, microphone, location and other device permissions are denied.
 - Keyboard: **F5** reloads the CRM (File menu), **Ctrl+R** / **Ctrl+Shift+R** reload / force-reload (View menu), **F11** toggles full screen.
 - Window size, position and maximised state are remembered.
+- A tray icon shows a red dot for unread alerts and lists the latest five; new alerts pop up with Open student, Snooze 1 hour and Mark as read. Closing the window can keep the app in the tray (Settings, off by default). See `docs/desktop-app.md`.
 
 ## Build the Windows installer
 

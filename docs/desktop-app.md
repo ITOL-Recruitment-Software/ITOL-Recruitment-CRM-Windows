@@ -90,7 +90,8 @@ Three buttons in the title bar, next to Reload. Each opens a menu.
 | Window theme | The five themes (see above) |
 | Page zoom | Zoom the CRM page in or out, or back to actual size |
 | Start with Windows | Opens the app when you sign in to Windows (installed app only) |
-| Desktop notifications | Windows pop-ups for new alerts. Off: alerts still show in the CRM. |
+| Desktop notifications | Pop-ups for new alerts. Off: alerts still show in the CRM and the tray. |
+| Keep running in the tray when the window is closed | Closing the window hides it; the app keeps checking for alerts. **Quit** in the tray menu really closes it. Off by default (closing quits, as before). |
 | Open PDF and Word files from the CRM in the app | See Documents |
 | Check for updates…, About | As in the Help menu |
 
@@ -134,6 +135,19 @@ Apps never downgrade on their own. To roll back, publish a new patch version bui
 
 In development (`npm start`), and in builds where electron-updater can't load. Update activity is logged under "update" in the app log and the debug window.
 
+## Tray icon and alert pop-ups
+
+- An **ITOL icon in the notification area** (system tray). It gets a **red dot** when there are unread alerts, the taskbar button gets a red dot too, and hovering shows the count.
+- **Click** the icon to bring the CRM to the front. **Right-click** for: Open CRM, the **latest 5 alerts** (unread ones marked ●; click to open), **Pause alerts for 1 hour** (or Resume, showing until when), **Keep running in the tray when the window is closed**, and **Quit**.
+- **New alerts** pop up in the bottom-right corner (up to three at a time, for 12 seconds, longer while the mouse is over them) with:
+  - **Open student** (or **Open** for other alerts): opens the page in the app and marks the alert read;
+  - **Snooze 1 hour**: hides it; it pops up again in an hour if it is still unread;
+  - **Mark as read**, and × to just close it.
+- Everything goes through the CRM's own alerts: the page's Alerts bell (`assets/js/notifications.js`) sends the tray its unread count and latest alerts, and marks alerts read when the tray or pop-up asks. Nothing is stored in the app, and the pop-up only ever sends back an alert's number; the app looks the alert up itself.
+- With **Keep running in the tray** on, the page keeps checking every minute while the window is hidden.
+- Alert pop-ups respect **Desktop notifications** (Settings) and **Pause alerts**. With an older CRM that doesn't send tray updates, the icon just opens the app and the older Windows notifications are used.
+- Code: `desktop/tray.js` (checks, menu, snoozes, red dot; tested in `tests/desktop/tray.test.js`), `desktop/alerts/` (the pop-up window: `alerts-window.js`, `popup.html`, `popup.js`, `popup.css`, `popup-preload.js`), wired up in `setupTray()` in `desktop/main.js`.
+
 ## The CRM bridge (`window.itolDesktop`)
 
 `desktop/crm-preload.js` gives CRM pages a small API, which they feature-detect (`if (window.itolDesktop)`):
@@ -141,6 +155,8 @@ In development (`npm start`), and in builds where electron-updater can't load. U
 | Call | Does |
 |---|---|
 | `notify(title, body, url)` | Shows a Windows notification; clicking it opens `url` in the app. Used by `assets/js/notifications.js`. |
+| `tray.update({unread, items})`, `tray.onAction(cb)` | Send the bell's unread count and latest 5 alerts to the tray; get back `{op: 'read', id}` when the tray or pop-up marks one read |
+| `alerts.show(items)` | Show new alerts in the app's pop-up (newer apps; `notify` is used otherwise) |
 | `appInfo()` | App and Electron versions |
 | `update.status()`, `update.check()`, `update.install()`, `update.onStatus(cb)` | Update status and actions |
 
@@ -154,6 +170,7 @@ The main process accepts these calls only from the main window while it shows a 
 | `desktop/app-access.js` | Desktop key loading and `itol-crm://` links ([desktop-only.md](desktop-only.md)) |
 | `desktop/updater.js` | Update check, download and prompt (electron-updater) |
 | `desktop/notify.js` | Notification checks |
+| `desktop/tray.js`, `desktop/alerts/` | Tray icon, its menu, snoozes and the alert pop-up window |
 | `desktop/crm-preload.js` | `window.itolDesktop` |
 | `desktop/splash.html` | Splash screen (coloured by the window theme) |
 | `desktop/app-settings.js` | The Settings menu's saved choices and recent documents |

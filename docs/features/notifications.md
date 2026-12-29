@@ -12,7 +12,7 @@
   - grouped into Today, Yesterday and Earlier;
   - mark read or remove each one, or clear everything already read.
 - **Preferences:** each type can be switched off.
-- **In the Windows app,** new notifications also pop up as Windows notifications, up to 5 a minute. Clicking one opens the right page in the app.
+- **In the Windows app,** new notifications also pop up in the corner of the screen, up to 5 a minute, with Open student, Snooze 1 hour and Mark as read. A tray icon shows a red dot for unread alerts and lists the latest five (see [desktop-app.md](../desktop-app.md#tray-icon-and-alert-pop-ups)). Older versions of the app show plain Windows notifications instead.
 
 ## What creates a notification
 

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, Menu, Notification, dialog, ipcMain, shell, screen, session, protocol } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, Notification, Tray, nativeImage, dialog, ipcMain, shell, screen, session, protocol } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { DiagnosticLogger, sanitizeUrl } = require("./debug/logger.js");
@@ -11,6 +11,8 @@ const { THEMES, getTheme, isThemeId, loadThemeId, saveThemeId, publicTheme } = r
 const { loadSettings, saveSettings, withRecent } = require("./app-settings.js");
 const { registerScheme, ORIGIN: TOOLS_ORIGIN } = require("./tools/protocol.js");
 const { createTools } = require("./tools/tools.js");
+const { sanitizeTrayState, sanitizePopupAlerts, isPaused, tooltipText, trayMenuTemplate, createSnoozes, addDot, dotBitmap, PAUSE_MS } = require("./tray.js");
+const { createAlertPopup } = require("./alerts/alerts-window.js");
 
 // The app's own tools (PDF / Word reader, Paint) load from itol-tools://; it
 // must be registered before the app is ready.
@@ -78,6 +80,14 @@ let crmView = null; // the CRM pages; mainWindow.webContents is the title bar
 let titleBarReady = false;
 let splashWindow = null;
 let isQuitting = false;
+// Tray icon and alert pop-ups (desktop/tray.js, desktop/alerts/)
+let tray = null;
+let trayImages = null;
+let trayState = { unread: 0, items: [] };
+let alertsPausedUntil = 0;
+let alertPopup = null;
+let trayHintShown = false;
+const snoozes = createSnoozes();
 let loadErrorDialogOpen = false;
 let crmLoadInProgress = false; // loadCrm() reports its own failures
 
@@ -296,6 +306,12 @@ function settingsMenuItems() {
       type: "checkbox",
       checked: appSettings.notifications,
       click: (item) => updateSettings((s) => ({ ...s, notifications: item.checked })),
+    },
+    {
+      label: "Keep running in the tray when the window is closed",
+      type: "checkbox",
+      checked: appSettings.closeToTray,
+      click: (item) => setCloseToTray(item.checked),
     },
     {
       label: "Open PDF and Word files from the CRM in the app",
@@ -966,8 +982,25 @@ async function createWindow() {
     }
   });
 
-  mainWindow.on("close", saveWindowState);
+  mainWindow.on("close", (event) => {
+    saveWindowState();
+    if (appSettings.closeToTray && tray && !isQuitting) {
+      // Keep running in the tray (Settings menu or tray menu); Quit really quits.
+      event.preventDefault();
+      mainWindow.hide();
+      if (!trayHintShown && process.platform === "win32") {
+        trayHintShown = true;
+        try {
+          tray.displayBalloon({ iconType: "info", title: APP_TITLE, content: "Still running here, so you keep getting alerts. Right-click the icon and choose Quit to close it." });
+        } catch {
+          // balloons are optional
+        }
+      }
+    }
+  });
   mainWindow.on("closed", () => {
+    // The pop-up must not keep the app running once the main window is gone.
+    alertPopup?.destroy();
     mainWindow = null;
     crmView = null;
     titleBarReady = false;
@@ -1005,6 +1038,111 @@ function setupUpdater() {
   });
 }
 
+/** Bring the main window to the front, optionally opening a CRM link in it. */
+function showMainWindow(url) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    if (url) startUrl = url;
+    createSplashWindow();
+    createWindow().catch(handleFatalError);
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  if (url && isCrmUrl(url)) crmContents()?.loadURL(url).catch(() => {});
+}
+
+/** Ask the CRM page to do something with an alert (the page has the login and CSRF token). */
+function sendTrayAction(op, id) {
+  crmContents()?.send("itol:tray-action", { op, id });
+}
+
+function setCloseToTray(on) {
+  updateSettings((s) => ({ ...s, closeToTray: Boolean(on) }));
+  refreshTray();
+  logger.event("info", "app", `Keep running in the tray: ${on ? "on" : "off"}`);
+}
+
+function setAlertsPaused(on) {
+  alertsPausedUntil = on ? Date.now() + PAUSE_MS : 0;
+  refreshTray();
+}
+
+/** An action from the pop-up or the tray menu on one alert. */
+function alertAction(op, alert) {
+  if (op === "open") {
+    snoozes.forget(alert.id);
+    showMainWindow(alert.url || CRM_URL);
+    sendTrayAction("read", alert.id);
+  } else if (op === "read") {
+    snoozes.forget(alert.id);
+    sendTrayAction("read", alert.id);
+  } else if (op === "snooze") {
+    snoozes.snooze(alert.id);
+  }
+}
+
+function makeTrayImages() {
+  const size = 32;
+  const base = nativeImage.createFromPath(path.join(__dirname, "assets", "icon.png")).resize({ width: size, height: size, quality: "best" });
+  const plain = nativeImage.createFromBitmap(base.toBitmap(), { width: size, height: size, scaleFactor: 2 });
+  const dot = nativeImage.createFromBitmap(addDot(base.toBitmap(), size), { width: size, height: size, scaleFactor: 2 });
+  const overlay = nativeImage.createFromBitmap(dotBitmap(16), { width: 16, height: 16 });
+  return { plain, dot, overlay };
+}
+
+function refreshTray() {
+  if (!tray || tray.isDestroyed()) return;
+  const unread = trayState.unread;
+  tray.setImage(unread > 0 ? trayImages.dot : trayImages.plain);
+  tray.setToolTip(tooltipText(unread, alertsPausedUntil));
+  tray.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate(
+    { state: trayState, pausedUntil: alertsPausedUntil, closeToTray: appSettings.closeToTray },
+    {
+      openCrm: () => showMainWindow(),
+      openAlert: (id) => {
+        const alert = trayState.items.find((a) => a.id === id);
+        if (alert) alertAction("open", alert);
+      },
+      pause: () => setAlertsPaused(true),
+      resume: () => setAlertsPaused(false),
+      setCloseToTray,
+      quit: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    }
+  )));
+  if (process.platform === "win32" && mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.setOverlayIcon(unread > 0 ? trayImages.overlay : null, unread > 0 ? `${unread} unread alerts` : "");
+    } catch {
+      // the overlay is optional
+    }
+  }
+}
+
+function setupTray() {
+  try {
+    trayImages = makeTrayImages();
+    tray = new Tray(trayImages.plain);
+    tray.on("click", () => showMainWindow());
+    tray.on("double-click", () => showMainWindow());
+    refreshTray();
+  } catch (error) {
+    tray = null;
+    logger.event("warning", "app", `Tray icon unavailable: ${error.message}`);
+  }
+  alertPopup = createAlertPopup({ BrowserWindow, screen, ipcMain, icon: APP_ICON, onAction: alertAction });
+  // Snoozed alerts come back after an hour if they are still unread.
+  setInterval(() => {
+    const due = snoozes.due();
+    if (!due.length || isPaused(alertsPausedUntil) || !appSettings.notifications) return;
+    const back = trayState.items.filter((a) => a.unread && due.includes(a.id));
+    if (back.length) alertPopup.show(back);
+  }, 30 * 1000).unref?.();
+}
+
 /** True only for calls from the main window while it shows a CRM page. */
 function isTrustedSender(event) {
   const wc = crmContents();
@@ -1030,6 +1168,26 @@ function setupDesktopBridge() {
       if (note.url) crmContents()?.loadURL(note.url).catch(() => {});
     });
     toast.show();
+    return true;
+  });
+
+  // The Alerts bell's state, for the tray icon and menu.
+  ipcMain.on("itol:tray-update", (event, payload) => {
+    if (!isTrustedSender(event)) return;
+    trayState = sanitizeTrayState(payload, CRM_URL);
+    const stillUnread = new Set(trayState.items.filter((a) => a.unread).map((a) => a.id));
+    // Alerts read elsewhere leave the pop-up (only those the page told us about).
+    alertPopup?.remove(trayState.items.filter((a) => !stillUnread.has(a.id)).map((a) => a.id));
+    refreshTray();
+  });
+
+  // New alerts: the pop-up with Open, Snooze 1 hour and Mark as read.
+  const allowPopup = createRateLimiter(5, 60 * 1000);
+  ipcMain.handle("itol:alerts-show", (event, payload) => {
+    if (!isTrustedSender(event) || !appSettings.notifications || isPaused(alertsPausedUntil) || !alertPopup) return false;
+    const list = sanitizePopupAlerts(payload, CRM_URL).filter((a) => !snoozes.has(a.id));
+    if (!list.length || !allowPopup()) return false;
+    alertPopup.show(list);
     return true;
   });
 
@@ -1060,6 +1218,7 @@ async function startApp() {
   setupUpdater();
   setupDesktopBridge();
   setupTitleBarBridge();
+  setupTray();
   buildApplicationMenu();
   createSplashWindow();
   await createWindow();
@@ -1097,6 +1256,11 @@ app.on("before-quit", () => {
 });
 
 app.on("will-quit", () => tools?.cleanUp());
+
+app.on("before-quit", () => {
+  alertPopup?.destroy();
+  if (tray && !tray.isDestroyed()) tray.destroy();
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin" || isQuitting) app.quit();
