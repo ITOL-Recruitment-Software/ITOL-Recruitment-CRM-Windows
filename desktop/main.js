@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, Menu, Notification, Tray, nativeImage, dialog, ipcMain, shell, screen, session, protocol } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, Notification, Tray, nativeImage, dialog, ipcMain, shell, screen, session, protocol, desktopCapturer } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { DiagnosticLogger, sanitizeUrl } = require("./debug/logger.js");
@@ -13,6 +13,7 @@ const { registerScheme, ORIGIN: TOOLS_ORIGIN } = require("./tools/protocol.js");
 const { createTools } = require("./tools/tools.js");
 const { sanitizeTrayState, sanitizePopupAlerts, isPaused, tooltipText, trayMenuTemplate, createSnoozes, addDot, dotBitmap, PAUSE_MS } = require("./tray.js");
 const { createAlertPopup } = require("./alerts/alerts-window.js");
+const { createRecorder } = require("./recorder/recorder.js");
 
 // The app's own tools (PDF / Word reader, Paint) load from itol-tools://; it
 // must be registered before the app is ready.
@@ -86,6 +87,7 @@ let trayImages = null;
 let trayState = { unread: 0, items: [] };
 let alertsPausedUntil = 0;
 let alertPopup = null;
+let recorder = null;
 let trayHintShown = false;
 const snoozes = createSnoozes();
 let loadErrorDialogOpen = false;
@@ -413,6 +415,7 @@ function buildApplicationMenu() {
         // No "Open in Browser" item: the CRM can be set to refuse browsers
         // (see docs/DESKTOP_ONLY.md).
         { label: "Check for updates…", click: () => updater?.check({ manual: true }) },
+        { label: "Record a problem…", click: () => openRecorder() },
         { type: "separator" },
         {
           label: "About ITOL Recruitment CRM",
@@ -999,8 +1002,9 @@ async function createWindow() {
     }
   });
   mainWindow.on("closed", () => {
-    // The pop-up must not keep the app running once the main window is gone.
+    // The pop-up and recorder must not keep the app running once the main window is gone.
     alertPopup?.destroy();
+    recorder?.destroy();
     mainWindow = null;
     crmView = null;
     titleBarReady = false;
@@ -1039,6 +1043,45 @@ function setupUpdater() {
 }
 
 /** Bring the main window to the front, optionally opening a CRM link in it. */
+/**
+ * Help → Record a problem (desktop/recorder/): record the CRM window and send
+ * it to support as a ticket. Needs a signed-in CRM page in the main window.
+ */
+function setupRecorder() {
+  recorder = createRecorder({
+    BrowserWindow,
+    ipcMain,
+    desktopCapturer,
+    session,
+    parent: () => mainWindow,
+    icon: APP_ICON,
+    crmOrigin,
+    currentUrl: () => crmContents()?.getURL() || "",
+    appVersion: app.getVersion(),
+    platform: `${process.platform} ${process.getSystemVersion?.() || ""}`.trim(),
+    logSnapshot: () => logger.snapshot(),
+    fetch: (url, init) => session.defaultSession.fetch(url, init),
+    openTicket: (url) => showMainWindow(url),
+    logger,
+  });
+}
+
+function openRecorder() {
+  if (!mainWindow || mainWindow.isDestroyed() || !isCrmUrl(crmContents()?.getURL() || "")) {
+    showMessage({
+      type: "info",
+      title: "Record a problem",
+      message: "Open the CRM first",
+      detail: "Sign in to the CRM in the main window, go to the page with the problem, then choose Help → Record a problem.",
+      icon: APP_ICON,
+    });
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  recorder?.open();
+}
+
 function showMainWindow(url) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     if (url) startUrl = url;
@@ -1219,6 +1262,7 @@ async function startApp() {
   setupDesktopBridge();
   setupTitleBarBridge();
   setupTray();
+  setupRecorder();
   buildApplicationMenu();
   createSplashWindow();
   await createWindow();
@@ -1259,6 +1303,7 @@ app.on("will-quit", () => tools?.cleanUp());
 
 app.on("before-quit", () => {
   alertPopup?.destroy();
+  recorder?.destroy();
   if (tray && !tray.isDestroyed()) tray.destroy();
 });
 

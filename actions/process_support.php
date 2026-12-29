@@ -11,6 +11,12 @@
  * action=get      ticket_id                                          → {ticket, replies}
  * action=reply    ticket_id, message                                 → {ticket, replies}
  * action=status   ticket_id, status (boss only)                      → {ticket, replies}
+ * action=attach_start   ticket_id, file_name, mime, size[, duration] → {attachment_id}
+ * action=attach_chunk   attachment_id, offset, chunk (file, ≤ 2 MB)  → {size}
+ * action=attach_finish  attachment_id                               → {ticket, replies, attachments}
+ *                 Screen recordings from the Windows app, sent in pieces
+ *                 (includes/support_attachments.php). Only the ticket's owner
+ *                 or a boss can attach; only the uploader can add pieces.
  *
  * Who can do what (checked here, never trusted from the browser):
  *  - The role is read from the users table.
@@ -32,6 +38,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/departments.php';
 require_once __DIR__ . '/../includes/support.php';
+require_once __DIR__ . '/../includes/support_attachments.php';
 require_once __DIR__ . '/../includes/notifications.php';
 
 function support_respond(int $code, array $body): never
@@ -140,6 +147,42 @@ try {
                 'message'   => "Ticket #$id sent. You'll see replies under My tickets.",
                 'ticket_id' => $id,
             ]);
+        }
+
+        case 'attach_start': {
+            $id = support_ticket_id($_POST['ticket_id'] ?? null);
+            $ticket = $id ? support_fetch_ticket($conn, $id) : null;
+            if (!$ticket || !support_can_access($username, $role, (string) $ticket['username'])) {
+                support_fail(403, 'That ticket was not found, or it is not yours.');
+            }
+            [$v, $error] = sa_validate_start($_POST);
+            if ($error !== null) {
+                support_fail(422, $error);
+            }
+            support_respond(201, ['success' => true, 'attachment_id' => sa_start($conn, $id, $username, $v)]);
+        }
+
+        case 'attach_chunk':
+        case 'attach_finish': {
+            $aid = (int) ($_POST['attachment_id'] ?? 0);
+            $row = $aid > 0 && sa_table_ready($conn) ? sa_get($conn, $aid) : null;
+            if (!$row || !hash_equals((string) $row['username'], $username)) {
+                support_fail(403, 'That upload was not found.');
+            }
+            try {
+                if ($action === 'attach_chunk') {
+                    $file = $_FILES['chunk'] ?? null;
+                    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
+                        support_fail(400, 'A piece of the recording did not arrive. Please try again.');
+                    }
+                    support_respond(200, ['success' => true, 'size' => sa_append($conn, $row, (int) ($_POST['offset'] ?? -1), (string) $file['tmp_name'])]);
+                }
+                sa_finish($conn, $row);
+            } catch (DomainException $e) {
+                support_fail(422, $e->getMessage());
+            }
+            $ticket = support_fetch_ticket($conn, (int) $row['ticket_id']);
+            support_respond(200, ['message' => 'Recording attached to ticket #' . (int) $row['ticket_id'] . '.'] + support_detail($conn, $ticket ?? []));
         }
 
         case 'list': {

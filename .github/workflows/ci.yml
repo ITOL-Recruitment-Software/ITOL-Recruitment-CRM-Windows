@@ -95,6 +95,9 @@ jobs:
       - name: Run streaks and badges tests
         run: php tests/badges/badges_test.php
 
+      - name: Run support recordings tests
+        run: php tests/support-attachments/support_attachments_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

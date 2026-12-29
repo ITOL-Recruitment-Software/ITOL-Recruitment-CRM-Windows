@@ -405,10 +405,19 @@ if (!function_exists('support_categories')) {
     function support_detail(mysqli $conn, array $ticket): array
     {
         $replies = support_fetch_replies($conn, (int) $ticket['id']);
+        $attachments = [];
+        if (function_exists('sa_list') && isset($ticket['id'])) {
+            try {
+                $attachments = sa_list($conn, (int) $ticket['id']);
+            } catch (Throwable $e) {
+                error_log('support: attachments: ' . $e->getMessage());
+            }
+        }
         return [
-            'success' => true,
-            'ticket'  => support_ticket_out($ticket, count($replies)),
-            'replies' => $replies,
+            'success'     => true,
+            'ticket'      => support_ticket_out($ticket, count($replies)),
+            'replies'     => $replies,
+            'attachments' => $attachments,
         ];
     }
 
