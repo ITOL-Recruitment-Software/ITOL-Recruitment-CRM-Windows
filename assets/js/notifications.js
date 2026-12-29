@@ -7,7 +7,11 @@
  *    and opens its link; "Mark all read"; "View all" opens the full page;
  *  - checks for new ones every 60 seconds while the tab is visible;
  *  - in the Windows app, shows a Windows notification for each new unread
- *    one (window.itolDesktop.notify, when the app provides it).
+ *    one (window.itolDesktop.notify, when the app provides it). Newer apps
+ *    have a tray icon instead: they get the unread count and latest alerts
+ *    (itolDesktop.tray), show their own pop-up (itolDesktop.alerts), and ask
+ *    the page to mark an alert as read. With the tray, checking goes on while
+ *    the window is hidden in the tray.
  *
  * Other scripts can use window.CrmNotify.refresh() after changing
  * notifications, and listen for 'crm-notify-unread' (e.detail.unread).
@@ -156,6 +160,16 @@
     var fresh = items.filter(function (n) { return n.unread && n.id > last; })
       .sort(function (a, b) { return a.id - b.id; })
       .slice(-MAX_DESKTOP);
+    if (fresh.length && desk.alerts && typeof desk.alerts.show === 'function') {
+      // The app's own pop-up, with Open, Snooze 1 hour and Mark as read.
+      try {
+        var shown = desk.alerts.show(fresh.map(function (n) {
+          return { id: n.id, title: n.title, body: n.body || '', url: new URL(n.url || pageUrl, window.location.href).href };
+        }));
+        if (shown && typeof shown.catch === 'function') shown.catch(function () { /* ignore */ });
+      } catch (e) { /* ignore */ }
+      fresh = [];
+    }
     fresh.forEach(function (n) {
       var url = new URL(n.url || pageUrl, window.location.href).href;
       try {
@@ -166,6 +180,36 @@
     if (maxId > last) {
       try { localStorage.setItem(key, String(maxId)); } catch (e) { /* ignore */ }
     }
+  }
+
+  /* ── Windows app tray icon ───────────────────────── */
+  var deskTray = window.itolDesktop && window.itolDesktop.tray && typeof window.itolDesktop.tray.update === 'function'
+    ? window.itolDesktop.tray : null;
+
+  function trayUpdate() {
+    if (!deskTray || !state.loaded) return;
+    try {
+      deskTray.update({
+        unread: state.unread,
+        items: state.items.slice(0, 5).map(function (n) {
+          return { id: n.id, title: n.title, body: n.body || '', url: new URL(n.url || pageUrl, window.location.href).href, unread: !!n.unread };
+        })
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  if (deskTray && typeof deskTray.onAction === 'function') {
+    deskTray.onAction(function (action) {
+      var id = action ? +action.id : 0;
+      if (action && action.op === 'read' && id > 0) {
+        state.items.forEach(function (n) { if (n.id === id && n.unread) { n.unread = false; setUnread(state.unread - 1); } });
+        render();
+        trayUpdate();
+        api({ action: 'mark_read', ids: id }, { keepalive: true }).then(function () { refresh(); });
+      } else if (action && action.op === 'refresh') {
+        refresh();
+      }
+    });
   }
 
   /* ── loading and polling ─────────────────────────── */
@@ -194,6 +238,7 @@
       state.items = res.items || [];
       setUnread(res.unread);
       render();
+      trayUpdate();
       desktopNotify(state.items);
     });
   }
@@ -201,7 +246,8 @@
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(function () {
-      if (!document.hidden) refresh();
+      // In the app with a tray icon, keep checking while the window is hidden in the tray.
+      if (!document.hidden || deskTray) refresh();
       schedule();
     }, POLL_MS);
   }
@@ -303,6 +349,7 @@
         state.items.forEach(function (n) { n.unread = false; });
         setUnread(res.unread);
         render();
+        trayUpdate();
         document.dispatchEvent(new CustomEvent('crm-notify-changed', { detail: { source: 'bell' } }));
         var first = panel.querySelector('.nb-item') || panel;
         if (first.focus) first.focus();

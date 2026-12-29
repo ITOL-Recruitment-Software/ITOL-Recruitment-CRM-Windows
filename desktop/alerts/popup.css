@@ -1,0 +1,28 @@
+/* Alert pop-up (desktop/alerts/popup.html) */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; user-select: none; overflow: hidden; }
+main { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.alert {
+  position: relative; padding: 12px 14px 10px; border-radius: 12px;
+  background: #ffffff; color: #0f172a; border: 1px solid rgba(15, 23, 42, .12);
+  border-left: 4px solid #00b2a9; box-shadow: 0 8px 24px rgba(15, 23, 42, .22);
+  animation: slide-in .25s ease-out both;
+}
+@keyframes slide-in { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.app { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #0f766e; margin: 0 22px 2px 0; }
+.title { font-weight: 700; font-size: 14px; margin: 0 22px 2px 0; line-height: 1.3; }
+.body { margin: 0; color: #475569; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.actions { display: flex; gap: 6px; margin-top: 10px; }
+button { font: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 5px 10px; cursor: pointer; border: 1px solid rgba(15, 23, 42, .15); background: #f8fafc; color: inherit; }
+button:hover { border-color: #00b2a9; }
+button:focus-visible { outline: 2px solid #00b2a9; outline-offset: 1px; }
+button.primary { background: #00b2a9; border-color: #00b2a9; color: #fff; }
+button.primary:hover { background: #0d9488; }
+.close { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; font-size: 16px; line-height: 24px; color: #64748b; }
+@media (prefers-color-scheme: dark) {
+  .alert { background: #1e293b; color: #f1f5f9; border-color: rgba(255, 255, 255, .12); border-left-color: #2dd4bf; }
+  .app { color: #5eead4; }
+  .body, .close { color: #94a3b8; }
+  button { background: #0f172a; border-color: rgba(255, 255, 255, .16); }
+  button.primary { background: #14b8a6; border-color: #14b8a6; color: #04201e; }
+}

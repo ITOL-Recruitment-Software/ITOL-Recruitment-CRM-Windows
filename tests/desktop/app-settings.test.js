@@ -9,8 +9,8 @@ const { DEFAULTS, MAX_RECENT, normalize, loadSettings, saveSettings, withRecent,
 
 const abs = (name) => path.join(os.tmpdir(), "docs", name);
 
-test("defaults: notifications and opening CRM files in the app on, Start with Windows off", () => {
-  assert.deepEqual(normalize({}), { startWithWindows: false, notifications: true, openFilesInApp: true, recent: [] });
+test("defaults: notifications and opening CRM files in the app on, Start with Windows and keep in tray off", () => {
+  assert.deepEqual(normalize({}), { startWithWindows: false, notifications: true, openFilesInApp: true, closeToTray: false, recent: [] });
   assert.deepEqual(normalize(null), normalize({}));
   assert.deepEqual(normalize([1, 2]), normalize({}));
   assert.equal(DEFAULTS.notifications, true);
@@ -46,7 +46,7 @@ test("saved settings survive a restart; a damaged file falls back to defaults", 
   const file = path.join(dir, "sub", "app-settings.json");
   assert.deepEqual(loadSettings(file), normalize({}));
   saveSettings(file, { notifications: false, recent: [abs("x.pdf")] });
-  assert.deepEqual(loadSettings(file), { startWithWindows: false, notifications: false, openFilesInApp: true, recent: [abs("x.pdf")] });
+  assert.deepEqual(loadSettings(file), { startWithWindows: false, notifications: false, openFilesInApp: true, closeToTray: false, recent: [abs("x.pdf")] });
   fs.writeFileSync(file, "{broken");
   assert.deepEqual(loadSettings(file), normalize({}));
   fs.rmSync(dir, { recursive: true, force: true });

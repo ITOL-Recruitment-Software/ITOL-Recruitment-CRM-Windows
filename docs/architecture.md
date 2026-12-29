@@ -202,6 +202,6 @@ How to add one: [how-to.md → Icons](how-to.md#add-or-change-an-icon).
 The Windows app (`desktop/`) shows the live CRM from the server. It doesn't contain the CRM code or any data. It adds:
 
 - an `X-ITOL-Desktop-Key` header on requests to the CRM (for desktop-only mode);
-- `window.itolDesktop` for the CRM pages (Windows notifications, app version, update status), used by `assets/js/notifications.js` when present.
+- `window.itolDesktop` for the CRM pages (Windows notifications, the tray icon and alert pop-ups, app version, update status), used by `assets/js/notifications.js` when present.
 
 See [desktop-app.md](desktop-app.md).
