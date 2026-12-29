@@ -407,7 +407,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'save_settings') {
         $scope = (string) ($_POST['scope'] ?? 'system');
         $keys  = $scope === 'security'
-            ? ['audit_log_enabled']
+            ? ['audit_log_enabled', 'remember_me_enabled']
             : ['maintenance_mode', 'allow_staff_exports', 'show_online_status', 'festive_theme'];
         $redirectTab = $scope === 'security' ? 'security' : 'system';
         $before = crm_settings();
@@ -2247,6 +2247,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                     <?php settings_switch('audit_log_enabled', 'Audit log',
                         'Records who added, changed, deactivated or deleted users, and who changed these settings.',
                         $settings['audit_log_enabled'], 'bi-journal-text'); ?>
+                    <?php settings_switch('remember_me_enabled', 'Keep me signed in',
+                        'Shows "Keep me signed in for 30 days" on the sign-in page. Ticking it keeps that browser or app signed in, even past the 2-hour idle limit, until the person signs out there or ends it in Sign-in & security. Two-step codes are not asked again on that device. Turning this off stops every remembered sign-in.',
+                        $settings['remember_me_enabled'], 'bi-clock-history'); ?>
                     <div class="set-actions">
                         <button type="submit" class="set-btn set-btn--primary">Save</button>
                     </div>
@@ -2365,7 +2368,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             <section class="set-card">
                 <h3>Sign-in protection</h3>
                 <ul class="set-env">
-                    <li><span>Session timeout</span><strong>2 hours idle</strong></li>
+                    <li><span>Session timeout</span><strong><?= $settings['remember_me_enabled'] ? '2 hours idle, or 30 days if kept signed in' : '2 hours idle' ?></strong></li>
                     <li><span>Wrong passwords</span><strong>Locked 15 min after 5</strong></li>
                     <li><span>Two-step sign-in</span><strong<?= $tfPolicy === 'none' ? '' : ' class="ok"' ?>><?= $h(TF_POLICIES[$tfPolicy]) ?></strong></li>
                     <li><span>Passwords</span><strong class="ok">Hashed</strong></li>

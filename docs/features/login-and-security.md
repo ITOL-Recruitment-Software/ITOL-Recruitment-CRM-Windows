@@ -13,7 +13,7 @@ For the security design as a whole (roles, CSRF, uploads, headers), see [securit
 - On success the session gets `user_id`, `username`, `role` and `developer_mode` (true for the developer role), the session id and CSRF token are renewed, and every role goes to the dashboard.
 - Passwords are checked with `password_verify()` against `users.password` (`password_hash()` hashes). An unknown username still runs a dummy check so the response time doesn't reveal whether the user exists.
 - The page creates the `users` and `login_logs` tables if they don't exist (a fallback for a brand-new database).
-- In December 2026 the HubSpot and Microsoft buttons, the "Keep me signed in" box (it did nothing) and dead footer links were removed; wrong-password messages now show; the field is labelled Username; the show-password button works.
+- In December 2026 the HubSpot and Microsoft buttons, the "Keep me signed in" box (it did nothing) and dead footer links were removed (a working "Keep me signed in" came back in 2027, off by default); wrong-password messages now show; the field is labelled Username; the show-password button works.
 
 `pages/Login.php` defines `DEV_MODE` as `false`. Nothing reads it at the moment.
 
@@ -33,6 +33,22 @@ Off for everyone until someone turns it on. Code: `includes/two_factor.php`; pag
 
 Codes: SHA-1, 30 seconds, 6 digits; the codes just before and after the current one are accepted for clock drift, and the same code is never accepted twice. If codes are always refused, the phone's clock is probably wrong.
 
+## Sessions and devices
+
+Code: `includes/user_sessions.php`. Every sign-in gets a row in `user_sessions` (device name from the browser, IP address, how they signed in), and the session keeps the row's id with a random key.
+
+- **Sign-in & security** (profile menu) shows **Where you're signed in**: browsers and apps used in the last 2 hours, or kept signed in. Each has **Sign out**, and **Sign out everywhere else** ends all but this one. The signed-out device is sent to the sign-in page ("Your session has ended") on its next click, because `crm_session_guard()` calls `us_touch()` on every request. The same page lists **Recent sign-ins** (last 10) and failed attempts in the last 7 days.
+- **New-device alert:** the first sign-in from a browser or app this person hasn't used in 90 days sends them a **New sign-in** notification (bell, Notifications page, Windows app pop-ups), with a link to Sign-in & security. It is not sent on their first recorded sign-in, so turning this on doesn't alert everyone. People can switch it off in Notifications → Preferences.
+- Device names: "Chrome on Windows", "Safari on iPhone", "ITOL Windows app"… A browser update stays the same device.
+- Rows older than 180 days are tidied away now and then.
+
+**Keep me signed in** (off until a boss turns it on in Settings → Security):
+
+- The sign-in page then shows **Keep me signed in for 30 days**. Ticking it sets an HTTP-only cookie (`itol_remember`, a selector and a validator; only a hash of the validator is stored in `user_remember_tokens`).
+- When that browser has no session (closed, or idle for 2 hours), opening the CRM goes to the sign-in page, which signs the person straight back in and swaps the cookie for a new one. Deactivated users are not signed back in.
+- With two-step sign-in, the code is asked once; that device then stays trusted until the 30 days end.
+- Ends when the person signs out on that device, signs it out from Sign-in & security, or a boss turns the option off (that stops every remembered sign-in at once). If an old copy of a cookie is used with the right selector but wrong validator, every remembered sign-in for that person ends.
+
 ## Staying signed in
 
 - Pages sign the user out after **2 hours without activity** (`$timeout = 7200` near the top of each page, using `$_SESSION['LAST_ACTIVITY']`).
@@ -42,7 +58,7 @@ Codes: SHA-1, 30 seconds, 6 digits; the codes just before and after the current 
 
 ## Signing out (`pages/logout.php`)
 
-Clears and destroys the session, removes the session cookie, and goes to the sign-in page, which says "You've signed out." It doesn't load `config/config.php`, so desktop-only mode never blocks it.
+Clears and destroys the session, removes the session cookie (and the Keep me signed in cookie), and goes to the sign-in page, which says "You've signed out." After the session is gone it loads `config/config.php` to mark the sign-in as ended in `user_sessions` and delete its Keep me signed in token; only when the session was recorded or that cookie exists.
 
 ## My Profile
 
@@ -63,7 +79,8 @@ It posts to `actions/update_profile.php` with a CSRF token. Username, role and d
 | `pages/logout.php` | Sign-out |
 | `includes/auth_security.php` | Session check on every request, lockout counts, attempt logging |
 | `includes/two_factor.php`, `pages/two_factor.php`, `pages/account_security.php`, `assets/js/account-security.js`, `assets/css/account-security.css`, `assets/vendor/qrcode-generator/` | Two-step sign-in |
-| `tests/auth/auth_test.php`, `tests/two-factor/two_factor_test.php` | Tests |
+| `includes/user_sessions.php` | Sessions and devices, Keep me signed in |
+| `tests/auth/auth_test.php`, `tests/two-factor/two_factor_test.php`, `tests/user-sessions/user_sessions_test.php` | Tests |
 | `includes/profile_modal.php`, `assets/js/crm-modal.js`, `actions/update_profile.php` | My Profile |
 
 ## Common edits

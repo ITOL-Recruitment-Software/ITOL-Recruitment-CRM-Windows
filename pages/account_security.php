@@ -9,6 +9,9 @@
  *   2. Save the ten backup codes (shown once).
  *   3. Later: new backup codes, or turn it off (both need a current code).
  *
+ * Sessions and devices (includes/user_sessions.php): where you're signed in
+ * now (sign out of one, or everywhere else) and your recent sign-ins.
+ *
  * When the team requires two-step sign-in (Settings → Security) and this
  * person hasn't set it up, they arrive here right after signing in
  * (?setup=1) and can't use the rest of the CRM until they have.
@@ -40,6 +43,7 @@ require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/abort.php';
 require_once __DIR__ . '/../includes/two_factor.php';
+require_once __DIR__ . '/../includes/user_sessions.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -81,6 +85,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
             $_SESSION['tf_new_codes'] = tf_replace_backup_codes($conn, $username);
             $flash('New backup codes made. The old ones no longer work.');
+        } elseif ($action === 'us_end') {
+            $id = (int) ($_POST['session'] ?? 0);
+            if ($id === us_current_id()) {
+                throw new DomainException('To sign out of this device, use Log out in the profile menu.');
+            }
+            $flash(us_end($conn, $username, $id) ? 'Signed out of that device.' : 'That device was already signed out.');
+        } elseif ($action === 'us_end_others') {
+            $n = us_end_others($conn, $username, us_current_id());
+            $flash($n ? 'Signed out of ' . $n . ' other ' . ($n === 1 ? 'device' : 'devices') . '.' : 'You weren\'t signed in anywhere else.');
         } elseif ($action === 'tf_disable') {
             if (tf_required_for($policy, $role)) {
                 throw new DomainException("Your team requires two-step sign-in, so it can't be turned off.");
@@ -113,6 +126,19 @@ $flashMsg  = $_SESSION['acct_flash'] ?? null;
 unset($_SESSION['acct_flash']);
 $backupLeft = $tfOn ? tf_backup_left($conn, $username) : 0;
 $backupUsed = isset($_GET['backup_used']) ? max(0, (int) $_GET['backup_used']) : null;
+$sessReady  = us_ready($conn);
+$activeSess = $sessReady ? us_active($conn, $username) : [];
+$recentSess = $sessReady ? us_recent($conn, $username, 10) : [];
+$thisSess   = us_current_id();
+$rememberOn = us_remember_enabled();
+$failed7d   = 0;
+$fs = $conn->prepare("SELECT COUNT(*) AS n FROM login_logs WHERE username_attempted = ? AND status IN ('failed', 'failed_2fa', 'locked_out') AND created_at > NOW() - INTERVAL 7 DAY");
+if ($fs) {
+    $fs->bind_param('s', $username);
+    $fs->execute();
+    $failed7d = (int) ($fs->get_result()->fetch_assoc()['n'] ?? 0);
+    $fs->close();
+}
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $v = static fn(string $f): string => (string) (@filemtime(__DIR__ . '/../' . $f) ?: time());
@@ -263,6 +289,80 @@ $codeField = static function (string $label = 'Code from your app') use ($e): st
             </form>
         <?php endif; ?>
     </section>
+
+    <?php if (!$mustSetUp): ?>
+    <section class="as-card" aria-labelledby="sessTitle">
+        <div class="as-card__head">
+            <div>
+                <h2 id="sessTitle">Where you're signed in</h2>
+                <p class="as-muted">Browsers and apps signed in to your account now. Sign out of any you don't recognise, then change your password.</p>
+            </div>
+            <?php if (count($activeSess) > 1): ?>
+            <form method="POST" data-confirm="Sign out of every other browser and app? This one stays signed in.">
+                <?= CsrfToken::field() ?>
+                <input type="hidden" name="action" value="us_end_others">
+                <button type="submit" class="as-btn">Sign out everywhere else</button>
+            </form>
+            <?php endif; ?>
+        </div>
+        <?php if (!$sessReady || !$activeSess): ?>
+            <p class="as-muted">Sign-ins are listed here from your next sign-in.</p>
+        <?php else: ?>
+        <ul class="as-sessions">
+            <?php foreach ($activeSess as $s): $here = (int) $s['id'] === $thisSess; ?>
+            <li class="as-session<?= $here ? ' is-here' : '' ?>">
+                <div class="as-session__main">
+                    <strong><?= $e($s['device']) ?></strong>
+                    <?php if ($here): ?><span class="as-pill is-on">This device</span><?php endif; ?>
+                    <span class="as-muted">
+                        <?= $e($s['ip_address'] ?: 'Unknown address') ?> ·
+                        Signed in <?= $e(us_when($s['created_at'])) ?> ·
+                        Active <?= $e(us_when($s['last_seen_at'])) ?>
+                        <?= $s['remembered_until'] && $rememberOn ? ' · Kept signed in until ' . $e(date('j M', strtotime((string) $s['remembered_until']))) : '' ?>
+                    </span>
+                </div>
+                <?php if (!$here): ?>
+                <form method="POST">
+                    <?= CsrfToken::field() ?>
+                    <input type="hidden" name="action" value="us_end">
+                    <input type="hidden" name="session" value="<?= (int) $s['id'] ?>">
+                    <button type="submit" class="as-btn as-btn--small">Sign out</button>
+                </form>
+                <?php endif; ?>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+    </section>
+
+    <section class="as-card" aria-labelledby="recentTitle">
+        <div class="as-card__head">
+            <div>
+                <h2 id="recentTitle">Recent sign-ins</h2>
+                <p class="as-muted">Your last 10 sign-ins<?= $failed7d ? ' · <strong class="as-warn">' . $failed7d . ' failed ' . ($failed7d === 1 ? 'attempt' : 'attempts') . ' in the last 7 days</strong>' : '' ?></p>
+            </div>
+        </div>
+        <?php if (!$recentSess): ?>
+            <p class="as-muted">Sign-ins are listed here from your next sign-in.</p>
+        <?php else: ?>
+        <div class="as-table-wrap">
+            <table class="as-table">
+                <thead><tr><th>When</th><th>Device</th><th>Address</th><th>How</th></tr></thead>
+                <tbody>
+                <?php foreach ($recentSess as $s): ?>
+                    <tr>
+                        <td class="as-nowrap" title="<?= $e($s['created_at']) ?>"><?= $e(us_when($s['created_at'])) ?></td>
+                        <td><?= $e($s['device']) ?><?= (int) $s['id'] === $thisSess ? ' <span class="as-muted">(this device)</span>' : '' ?></td>
+                        <td><?= $e($s['ip_address'] ?: '—') ?></td>
+                        <td><?= $e(us_method_label((string) $s['method'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+    </section>
+    <?php endif; ?>
 
 </div>
 </main>

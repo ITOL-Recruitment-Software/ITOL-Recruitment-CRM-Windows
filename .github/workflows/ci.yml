@@ -104,6 +104,9 @@ jobs:
       - name: Run two-step sign-in tests
         run: php tests/two-factor/two_factor_test.php
 
+      - name: Run sessions and devices tests
+        run: php tests/user-sessions/user_sessions_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

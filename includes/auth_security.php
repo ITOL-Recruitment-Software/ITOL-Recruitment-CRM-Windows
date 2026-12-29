@@ -184,6 +184,12 @@ function crm_session_guard(mysqli $conn): void
         $_SESSION['developer_mode'] = ($row['role'] === 'developer');
     }
 
+    // Signed out from another device (Sign-in & security → Sign out)?
+    require_once __DIR__ . '/user_sessions.php';
+    if (!us_touch($conn)) {
+        auth_end_session();
+    }
+
     // Two-step sign-in is required for this person but not set up yet: only
     // the set-up page (and sign-out) can be used until it is
     // (includes/two_factor.php).
