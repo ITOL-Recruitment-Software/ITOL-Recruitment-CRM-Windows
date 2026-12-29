@@ -788,7 +788,7 @@ if ($activeTab === 'security' && $hasLoginLogs) {
     if ($r) {
         $recentLogins = $r->fetch_all(MYSQLI_ASSOC);
     }
-    $r = $conn->query("SELECT COUNT(*) FROM login_logs WHERE status IN ('failed','locked_out') AND created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)");
+    $r = $conn->query("SELECT COUNT(*) FROM login_logs WHERE status IN ('failed','locked_out','ip_locked') AND created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)");
     if ($r) {
         $failed24h = (int) $r->fetch_row()[0];
     }
@@ -953,7 +953,7 @@ $actionLabels = [
     'user.activate' => 'Activated user', 'user.deactivate' => 'Deactivated user', 'settings.update' => 'Changed settings',
     'field.create' => 'Added field', 'field.update' => 'Changed field', 'field.hide' => 'Hid field', 'field.show' => 'Showed field',
 ];
-$loginLabels = ['success' => 'Signed in', 'failed' => 'Wrong password', 'inactive' => 'Deactivated account', 'locked_out' => 'Locked out'];
+$loginLabels = ['success' => 'Signed in', 'failed' => 'Wrong password', 'inactive' => 'Deactivated account', 'locked_out' => 'Locked out', 'ip_locked' => 'Computer locked out'];
 $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 ?>
 <!DOCTYPE html>

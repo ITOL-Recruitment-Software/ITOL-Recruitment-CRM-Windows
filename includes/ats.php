@@ -36,6 +36,9 @@ function ats_require_login($conn): array
     if (!isset($_SESSION['username'])) {
         ats_json(['success' => false, 'error' => 'Not logged in'], 401);
     }
+    if (function_exists('crm_session_guard')) {
+        crm_session_guard($conn); // this script started the session after loading the config
+    }
     $username = (string) $_SESSION['username'];
 
     // Read the role from the database, like the CRM pages do.

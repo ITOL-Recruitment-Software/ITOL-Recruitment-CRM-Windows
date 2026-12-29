@@ -8,6 +8,8 @@ session_start([
 
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/ui.php';
+require_once __DIR__ . '/../middleware/CsrfToken.php';
+require_once __DIR__ . '/../includes/auth_security.php';
 
 // =============================
 // Developer Mode Configuration
@@ -36,6 +38,12 @@ CREATE TABLE IF NOT EXISTS login_logs (
 )");
 
 $message = "";
+$notice = "";
+if (isset($_GET['ended'])) {
+    $notice = AUTH_ENDED_MESSAGE;
+} elseif (isset($_GET['signed_out'])) {
+    $notice = "You've signed out.";
+}
 
 // =============================
 // Handle Login
@@ -44,28 +52,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $username = trim((string) ($_POST['username'] ?? ''));
     $password = trim((string) ($_POST['password'] ?? ''));
+    $clientIp = auth_client_ip();
 
     // -------------------------------------------------------------
-    // RATE LIMITER: Brute-Force Check (Max 5 failures per 15 mins)
+    // RATE LIMITER: Brute-Force Check (Max 5 failures per username,
+    // and AUTH_IP_MAX_FAILED per computer, in 15 mins)
     // -------------------------------------------------------------
-    $lockout_minutes = 15;
-    $max_failed_attempts = 5;
-
-    $check_lock = $conn->prepare("
-        SELECT COUNT(*) as failed_count 
-        FROM login_logs 
-        WHERE username_attempted = ? 
-          AND status = 'failed' 
-          AND created_at > NOW() - INTERVAL ? MINUTE
-    ");
-    $check_lock->bind_param("si", $username, $lockout_minutes);
-    $check_lock->execute();
-    $lock_result = $check_lock->get_result()->fetch_assoc();
-    $check_lock->close();
-
-    if ($lock_result['failed_count'] >= $max_failed_attempts) {
+    if (!CsrfToken::validate(is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : null)) {
+        // The sign-in form must come from this page (stops other sites signing people in).
+        $message = "The sign-in form expired. Please try again.";
+    } elseif (auth_user_failures($conn, $username) >= AUTH_USER_MAX_FAILED) {
         $message = "Too many failed attempts. Please try again in 15 minutes.";
         logAttempt($conn, $username, "locked_out");
+    } elseif (auth_ip_failures($conn, $clientIp) >= AUTH_IP_MAX_FAILED) {
+        $message = "Too many failed attempts from this computer. Please try again in 15 minutes.";
+        logAttempt($conn, $username, "ip_locked");
     } else {
         // =============================
         // Fetch user from database
@@ -90,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['developer_mode'] = ($userData['role'] === 'developer');
 
                 session_regenerate_id(true);
+                CsrfToken::rotate();
                 logAttempt($conn, $username, "success");
 
                 // Every role starts on the dashboard.
@@ -111,13 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 function logAttempt($conn, $username, $status) {
-    $stmt = $conn->prepare("
-        INSERT INTO login_logs (username_attempted, status)
-        VALUES (?, ?)
-    ");
-    $stmt->bind_param("ss", $username, $status);
-    $stmt->execute();
-    $stmt->close();
+    auth_log_attempt($conn, (string) $username, (string) $status, auth_client_ip());
 }
 ?>
 <!DOCTYPE html>
@@ -146,9 +142,14 @@ function logAttempt($conn, $username, $status) {
                 <div class="error-message" role="alert">
                     <span><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
+            <?php elseif ($notice !== ''): ?>
+                <div class="notice-message" role="status">
+                    <span><?= htmlspecialchars($notice, ENT_QUOTES, 'UTF-8') ?></span>
+                </div>
             <?php endif; ?>
 
-            <form class="login-form" method="POST" action="" id="loginForm">
+            <form class="login-form" method="POST" action="Login.php" id="loginForm">
+                <?= CsrfToken::field() ?>
                 <div class="form-group">
                     <label for="username">Username</label>
                     <input type="text" id="username" name="username" placeholder="Your username" required autocomplete="username" autocapitalize="none" spellcheck="false"

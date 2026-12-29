@@ -119,7 +119,7 @@ Rows are created (all `incomplete`) the first time someone opens the student's p
 
 | Table | Columns | Notes |
 |---|---|---|
-| `login_logs` | `id`, `username_attempted`, `status` (`success`, `failed`, `inactive`, `locked_out`), `created_at` | Five failures in 15 minutes locks the username out. Last 15 shown in Settings → Security. |
+| `login_logs` | `id`, `username_attempted`, `status` (`success`, `failed`, `inactive`, `locked_out`, `ip_locked`), `created_at`, `ip_address` (added by `2027_01_07`; NULL on older rows) | Five failures in 15 minutes locks the username out; 30 from one IP address locks that computer out. Last 15 shown in Settings → Security. |
 | `weekly_quotes` | `id`, `quote`, `author`, `updated_at` | The dashboard shows the newest row. Bosses' edits update row `id = 1` (or insert the first row). |
 | `audit_log` | `id`, `username`, `action`, `details`, `ip_address`, `created_at` | Actions: `user.create`, `user.update`, `user.activate`, `user.deactivate`, `user.delete`, `settings.update` |
 

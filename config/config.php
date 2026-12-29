@@ -85,4 +85,9 @@ try {
     die('Service temporarily unavailable. Please try again later.');
 }
 
+// Signed-in sessions: a deactivated or deleted user is signed out straight
+// away, and role changes apply on the next click (includes/auth_security.php).
+require_once __DIR__ . '/../includes/auth_security.php';
+crm_session_guard($conn);
+
 ?>

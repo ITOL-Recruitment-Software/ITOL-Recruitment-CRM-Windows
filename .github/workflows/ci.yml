@@ -98,6 +98,9 @@ jobs:
       - name: Run support recordings tests
         run: php tests/support-attachments/support_attachments_test.php
 
+      - name: Run sign-in security tests
+        run: php tests/auth/auth_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

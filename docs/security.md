@@ -5,9 +5,12 @@ How the CRM protects accounts and student data, where each protection lives in t
 ## Sign-in and sessions
 
 - Passwords are stored with `password_hash()` and checked with `password_verify()` (`pages/Login.php`). Minimum 8 characters when set in Settings or My Profile.
-- Lockout: 5 failed attempts per username in 15 minutes. Every attempt is logged in `login_logs`.
-- Deactivated users (`users.active = 0`) can't sign in.
-- The session id is regenerated at sign-in. Pages end the session after 2 hours without activity.
+- Lockout: 5 failed attempts per username in 15 minutes, and 30 failed attempts from one computer (IP address) in 15 minutes once `login_logs.ip_address` exists (migration `2027_01_07`). Every attempt is logged in `login_logs`. Limits are in `includes/auth_security.php`.
+- The sign-in form carries a CSRF token, so other websites can't submit it.
+- Deactivated users (`users.active = 0`) can't sign in, and **are signed out straight away** if they already are: `crm_session_guard()` (`includes/auth_security.php`, run by `config/config.php` on every request) checks the user still exists and is active. Pages are sent to the sign-in page ("Your session has ended"), and actions answer 401.
+- The same check copies the role from the database into the session on every request, so promoting or demoting someone applies on their next click everywhere.
+- The session id and the CSRF token are renewed at sign-in. Pages end the session after 2 hours without activity.
+- Sign out removes the session on the server and the cookie in the browser.
 - Cookie flags vary by page (see [features/login-and-security.md](features/login-and-security.md#staying-signed-in)).
 
 ## Roles and where they are checked
@@ -20,7 +23,7 @@ Roles are in `users.role`: `staff`, `manager`, `boss`, `developer`. What each ca
 |---|---|
 | All pages; `actions/process_tasks.php`, `process_support.php`, `process_notifications.php`, `ats_*.php` (via `includes/ats.php`), `update_refund.php`, `dev_diagnostics.php`, `github_profile.php`; `crm_enforce_maintenance()` | `actions/save_contact.php`, `update_contact_field.php`, `update_workflow.php`, `update_note.php`, `delete_note.php`, `add_file.php`, `delete_file.php`, `update_socials.php`, `update_notices.php` |
 
-So after demoting a boss or deactivating someone, their existing session keeps the old role for those actions until it ends (2 hours of inactivity) or they sign out. Deactivation doesn't end existing sessions either.
+The session role is refreshed from the database on every request by `crm_session_guard()`, so both columns see a role change on the user's next click, and a deactivated user is signed out at once.
 
 ### Staff scoping
 
@@ -98,10 +101,10 @@ From [DEBUG_REVIEW_2026-12-22.md](DEBUG_REVIEW_2026-12-22.md), still to be decid
 1. Should staff be stopped from opening other advisors' student pages and files by link?
 2. What should the **manager** role be allowed to do? It is currently boss-like on Contacts, ATS and student-page changes, staff-like elsewhere.
 3. Delete the unused old files: `process/process_support.php`, `atsSystem/apply.php` (public, accepts uploads, depends on a missing table), `Show.php`, `partials/task_table.php`, `system/log_activity.php`. Also unused: `actions/save_application.php`, `api/gemini-chat.php`, `api/jobs.php` (check with the team first).
-4. Add CSRF protection to sign-in and sign-out.
+4. Sign-out is a plain link (GET), so another site could sign someone out. Low risk; sign-in has CSRF protection.
 
 Found while writing these docs:
 
-5. Make the older actions read the role from the database, like the newer ones.
+5. ~~Make the older actions read the role from the database~~: done by `crm_session_guard()`.
 6. Send the security headers from every page, not only the dashboard.
-7. Decide whether deactivating a user should end their current session.
+7. ~~Decide whether deactivating a user should end their current session~~: it does now.
