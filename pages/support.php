@@ -824,6 +824,27 @@ function support_form_fields(string $prefix): void
     ]);
   }
 
+  // A screen recording sent from the Windows app (Help → Record a problem),
+  // or the app log sent with it.
+  function recording(a) {
+    if (a.mime === 'text/plain') {
+      return h('li', { class: 'sp-msg sp-msg--rec sp-msg--log' }, [
+        h('a', { class: 'sp-rec__link', href: a.url, target: '_blank', rel: 'noopener', text: a.file_name + ' (' + Math.max(1, Math.round(a.size / 1024)) + ' KB)' })
+      ]);
+    }
+    var mb = (a.size / 1048576).toFixed(1);
+    var len = a.duration ? (Math.floor(a.duration / 60) + ':' + ('0' + (a.duration % 60)).slice(-2) + ' · ') : '';
+    return h('li', { class: 'sp-msg sp-msg--rec' }, [
+      h('div', { class: 'sp-msg__head' }, [
+        h('span', { class: 'sp-msg__author', text: 'Screen recording' }),
+        h('span', { class: 'sp-msg__role sp-msg__role--muted', text: len + mb + ' MB' }),
+        h('time', { class: 'sp-msg__time', datetime: (a.created_at || '').replace(' ', 'T'), text: fmtDate(a.created_at) })
+      ]),
+      h('video', { class: 'sp-rec', src: a.url, controls: '', preload: 'metadata', playsinline: '' }),
+      h('a', { class: 'sp-rec__link', href: a.url, download: a.file_name, text: 'Download ' + a.file_name })
+    ]);
+  }
+
   function renderTicket(data) {
     var t = data.ticket;
     current = t;
@@ -835,6 +856,7 @@ function support_form_fields(string $prefix): void
 
     tm.thread.textContent = '';
     tm.thread.appendChild(message(t.username, false, t.created_at, t.message, true));
+    (data.attachments || []).forEach(function (a) { tm.thread.appendChild(recording(a)); });
     data.replies.forEach(function (r) { tm.thread.appendChild(message(r.username, r.is_boss, r.created_at, r.message, false)); });
     if (!data.replies.length) {
       tm.thread.appendChild(h('li', { class: 'sp-thread__empty', text: CFG.isBoss ? 'No replies yet.' : 'No replies yet. You will see the answer here.' }));

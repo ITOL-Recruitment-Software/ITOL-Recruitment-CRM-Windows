@@ -29,6 +29,7 @@ Columns below come from the migrations in `database/migrations/` and from the SQ
 | `dashboard_layouts`, `dashboard_cards` | Dashboard blocks per role (no row = standard), custom dashboard cards | Created by `includes/dashboard_cards.php`; same as `2027_01_03` | Settings → Dashboard, Dashboard |
 | `cv_versions`, `ats_report_cv` | Which uploaded files are a student's CVs (version, current), and which CV each ATS report scored | Created by `includes/cv_versions.php`; same as `2027_01_04` | Student page → CV versions, ATS check |
 | `badge_settings`, `advisor_targets`, `advisor_badges` | Streaks and badges settings, monthly placement targets, badges earned | Created by `includes/badges.php`; same as `2027_01_05` | Settings → Targets & badges, Dashboard, Reports |
+| `support_attachments` | Screen recordings and app logs sent with support tickets from the Windows app (the files are in `actions/uploads/support/`) | Created by `includes/support_attachments.php`; same as `2027_01_06` | Support |
 
 Tables referenced by old, unused code and **not** created anywhere: `applications` (`actions/save_application.php`, `atsSystem/apply.php`), `crm_ai_chat` (`api/gemini-chat.php`), `user_activity_log` (`system/log_activity.php`).
 
@@ -130,6 +131,7 @@ Rows are created (all `incomplete`) the first time someone opens the student's p
 
 - `support_tickets`: `id`, `username`, `subject` (150), `category` (`technical`, `account`, `bug`, `data`, `feature`, `other`), `priority` (`low`, `normal`, `high`, `urgent`), `message`, `status` (`open`, `in_progress`, `resolved`, `closed`), `page_url`, `created_at`, `updated_at`.
 - `support_ticket_replies`: `id`, `ticket_id`, `username`, `message`, `created_at`.
+- `support_attachments`: `id`, `ticket_id`, `username` (uploader), `file_name`, `stored_name` (random name in `actions/uploads/support/`), `mime` (`video/webm`, `video/mp4`, `text/plain`), `size_bytes`, `expected_bytes`, `duration_sec`, `complete` (0 while uploading; unfinished uploads are removed after a day), `created_at`.
 
 ### tasks
 

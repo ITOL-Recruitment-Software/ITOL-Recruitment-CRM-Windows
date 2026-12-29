@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; img-src 'self'">
+  <title>Record a problem</title>
+  <link rel="stylesheet" href="recorder.css">
+</head>
+<body>
+  <!-- 1. Ready -->
+  <section id="viewReady" class="view bar">
+    <div class="bar__text">
+      <strong>Record a problem</strong>
+      <span>Only the CRM window is recorded, for up to 2 minutes, with no sound. Nothing is sent until you press Send.</span>
+    </div>
+    <div class="bar__actions">
+      <button type="button" id="btnStart" class="btn btn--rec"><span class="dot" aria-hidden="true"></span>Start recording</button>
+      <button type="button" id="btnCancel" class="btn">Cancel</button>
+    </div>
+    <p id="readyError" class="error" role="alert" hidden></p>
+  </section>
+
+  <!-- 2. Recording -->
+  <section id="viewRecording" class="view bar bar--live" hidden>
+    <div class="bar__text">
+      <strong class="live"><span class="dot dot--pulse" aria-hidden="true"></span>Recording</strong>
+      <span><span id="elapsed">0:00</span> / 2:00 · Show the problem in the CRM window, then press Stop.</span>
+    </div>
+    <div class="meter" aria-hidden="true"><div id="meterFill" class="meter__fill"></div></div>
+    <div class="bar__actions">
+      <button type="button" id="btnStop" class="btn btn--primary">Stop</button>
+      <button type="button" id="btnAbort" class="btn">Discard</button>
+    </div>
+  </section>
+
+  <!-- 3. Review and send -->
+  <section id="viewReview" class="view review" hidden>
+    <h1>Check your recording</h1>
+    <video id="preview" controls playsinline></video>
+    <p class="muted" id="recInfo"></p>
+    <label for="desc" class="label">What went wrong? <span class="muted">(required)</span></label>
+    <textarea id="desc" rows="4" maxlength="4000" placeholder="For example: I pressed Save on Ben's notes and got an error."></textarea>
+    <label class="check"><input type="checkbox" id="incLog" checked> Include the app's recent log (helps us find the problem; personal details are hidden)</label>
+    <p id="reviewError" class="error" role="alert" hidden></p>
+    <div id="progress" class="progress" hidden><div id="progressFill" class="progress__fill"></div><span id="progressText"></span></div>
+    <div class="review__actions">
+      <button type="button" id="btnSend" class="btn btn--primary">Send to support</button>
+      <button type="button" id="btnAgain" class="btn">Record again</button>
+      <button type="button" id="btnDiscard" class="btn btn--quiet">Discard</button>
+    </div>
+  </section>
+
+  <!-- 4. Sent -->
+  <section id="viewSent" class="view review sent" hidden>
+    <h1>Sent to support</h1>
+    <p id="sentText"></p>
+    <div class="review__actions">
+      <button type="button" id="btnOpenTicket" class="btn btn--primary">Open the ticket</button>
+      <button type="button" id="btnClose" class="btn">Close</button>
+    </div>
+  </section>
+
+  <script src="recorder-ui.js"></script>
+</body>
+</html>

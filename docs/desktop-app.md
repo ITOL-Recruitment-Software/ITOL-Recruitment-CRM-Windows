@@ -93,7 +93,7 @@ Three buttons in the title bar, next to Reload. Each opens a menu.
 | Desktop notifications | Pop-ups for new alerts. Off: alerts still show in the CRM and the tray. |
 | Keep running in the tray when the window is closed | Closing the window hides it; the app keeps checking for alerts. **Quit** in the tray menu really closes it. Off by default (closing quits, as before). |
 | Open PDF and Word files from the CRM in the app | See Documents |
-| Check for updates…, About | As in the Help menu |
+| Check for updates…, About | As in the Help menu (which also has Record a problem…) |
 
 Saved per computer in `%APPDATA%\ITOL Recruitment CRM\app-settings.json` (`desktop/app-settings.js`).
 
@@ -148,6 +148,22 @@ In development (`npm start`), and in builds where electron-updater can't load. U
 - Alert pop-ups respect **Desktop notifications** (Settings) and **Pause alerts**. With an older CRM that doesn't send tray updates, the icon just opens the app and the older Windows notifications are used.
 - Code: `desktop/tray.js` (checks, menu, snoozes, red dot; tested in `tests/desktop/tray.test.js`), `desktop/alerts/` (the pop-up window: `alerts-window.js`, `popup.html`, `popup.js`, `popup.css`, `popup-preload.js`), wired up in `setupTray()` in `desktop/main.js`.
 
+## Record a problem
+
+**Help → Record a problem…** lets staff show support what went wrong:
+
+1. A small **Record a problem** bar opens on top of the CRM. It says what will happen: only the CRM window is recorded, for up to 2 minutes, with no sound, and nothing is sent until they press Send.
+2. **Start recording**: the bar turns red and shows **Recording 0:12 / 2:00** with **Stop** and **Discard**. It stops by itself at 2 minutes.
+3. They watch the recording back, write **What went wrong?** (required), and choose whether to include the app's recent log (ticked; the logger already hides personal details). **Send to support**, **Record again** or **Discard**.
+4. The app creates a support ticket ("Recorded problem: …", category Something isn't working, with the page they were on, app version and Windows version) and uploads the recording and log to it, showing progress. **Open the ticket** goes to it in the CRM.
+
+How it works (developers):
+
+- `desktop/recorder/recorder.js` opens the window and does the sending; `recorder.html`, `recorder-ui.js`, `recorder.css`, `recorder-preload.js` are the window. Tested in `tests/desktop/recorder.test.js`.
+- The recorder runs in its own session (`itol-recorder`), sandboxed, with a strict CSP; its screen capture can only ever get the main window (`getMediaSourceId()`), and its own window is hidden from capture.
+- Sending uses the CRM sign-in already in the app: `actions/support_token.php` for the form token, then `actions/process_support.php` (`create`, `attach_start`, `attach_chunk` in 1.5 MB pieces, `attach_finish`). If the CRM is older and doesn't know about recordings, the user is told to ask an admin to update it.
+- The CRM side is described in [features/support.md](features/support.md).
+
 ## The CRM bridge (`window.itolDesktop`)
 
 `desktop/crm-preload.js` gives CRM pages a small API, which they feature-detect (`if (window.itolDesktop)`):
@@ -171,6 +187,7 @@ The main process accepts these calls only from the main window while it shows a 
 | `desktop/updater.js` | Update check, download and prompt (electron-updater) |
 | `desktop/notify.js` | Notification checks |
 | `desktop/tray.js`, `desktop/alerts/` | Tray icon, its menu, snoozes and the alert pop-up window |
+| `desktop/recorder/` | Help → Record a problem |
 | `desktop/crm-preload.js` | `window.itolDesktop` |
 | `desktop/splash.html` | Splash screen (coloured by the window theme) |
 | `desktop/app-settings.js` | The Settings menu's saved choices and recent documents |
