@@ -17,6 +17,7 @@ require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/auth_security.php';
 require_once __DIR__ . '/../includes/two_factor.php';
+require_once __DIR__ . '/../includes/user_sessions.php';
 
 header('Cache-Control: no-store');
 
@@ -67,6 +68,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             ];
             CsrfToken::rotate();
             auth_log_attempt($conn, $username, 'success', $ip);
+            us_start($conn, (string) $user['username'], $how === 'backup' ? 'backup_code' : 'two_step', !empty($pending['remember']), $ip);
             if ($how === 'backup') {
                 $left = tf_backup_left($conn, $username);
                 header('Location: account_security.php?backup_used=' . $left);

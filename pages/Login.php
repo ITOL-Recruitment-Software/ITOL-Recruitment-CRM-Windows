@@ -11,6 +11,7 @@ require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/auth_security.php';
 require_once __DIR__ . '/../includes/two_factor.php';
+require_once __DIR__ . '/../includes/user_sessions.php';
 
 // =============================
 // Developer Mode Configuration
@@ -46,6 +47,35 @@ if (isset($_GET['ended'])) {
     $message = "That took too long, or too many codes were wrong. Please sign in again.";
 } elseif (isset($_GET['signed_out'])) {
     $notice = "You've signed out.";
+}
+
+// =============================
+// Keep me signed in: a valid cookie signs the person straight back in
+// (includes/user_sessions.php). Off unless a boss turned it on.
+// =============================
+$rememberOn = us_remember_enabled();
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && empty($_SESSION['username']) && isset($_COOKIE[US_REMEMBER_COOKIE])
+    && !isset($_GET['signed_out']) && !isset($_GET['ended'])) {
+    $remembered = us_remember_check($conn);
+    if ($remembered) {
+        session_regenerate_id(true);
+        $_SESSION = [
+            'user_id' => $remembered['id'],
+            'username' => $remembered['username'],
+            'role' => $remembered['role'],
+            'developer_mode' => ($remembered['role'] === 'developer'),
+        ];
+        CsrfToken::rotate();
+        us_start($conn, (string) $remembered['username'], 'remembered', true);
+        logAttempt($conn, (string) $remembered['username'], "success");
+        if (tf_after_password($conn, $remembered) === 'setup') {
+            $_SESSION['tf_setup_required'] = true;
+            header("Location: account_security.php?setup=1");
+            exit();
+        }
+        header("Location: Boss_dashboard.php");
+        exit();
+    }
 }
 
 // =============================
@@ -98,6 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'username' => (string) $userData['username'],
                         'at' => time(),
                         'tries' => 0,
+                        'remember' => $rememberOn && !empty($_POST['remember']),
                     ]];
                     CsrfToken::rotate();
                     header("Location: two_factor.php");
@@ -112,6 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 session_regenerate_id(true);
                 CsrfToken::rotate();
                 logAttempt($conn, $username, "success");
+                us_start($conn, (string) $userData['username'], 'password', $rememberOn && !empty($_POST['remember']));
 
                 // Every role starts on the dashboard, unless the team requires
                 // two-step sign-in and this person hasn't set it up yet.
@@ -190,6 +222,13 @@ function logAttempt($conn, $username, $status) {
                         </button>
                     </div>
                 </div>
+
+                <?php if ($rememberOn): ?>
+                <label class="remember-me">
+                    <input type="checkbox" name="remember" value="1"<?= !empty($_POST['remember']) ? ' checked' : '' ?>>
+                    <span>Keep me signed in for <?= US_REMEMBER_DAYS ?> days</span>
+                </label>
+                <?php endif; ?>
 
                 <button type="submit" class="cta-button">
                     <span>Sign in</span>

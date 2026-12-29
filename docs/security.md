@@ -12,6 +12,8 @@ How the CRM protects accounts and student data, where each protection lives in t
 - The same check copies the role from the database into the session on every request, so promoting or demoting someone applies on their next click everywhere.
 - The session id and the CSRF token are renewed at sign-in. Pages end the session after 2 hours without activity.
 - Sign out removes the session on the server and the cookie in the browser.
+- Each person can see where they're signed in and sign out other devices (Sign-in & security). A sign-in from a new browser or device sends them a notification.
+- "Keep me signed in for 30 days" is **off** until a boss turns it on (Settings → Security). The cookie is HTTP-only and stored hashed, is replaced each time it's used, and skips the two-step code on that device. See [features/login-and-security.md](features/login-and-security.md#sessions-and-devices).
 - Cookie flags vary by page (see [features/login-and-security.md](features/login-and-security.md#staying-signed-in)).
 
 ## Roles and where they are checked

@@ -90,6 +90,8 @@ if (!function_exists('notify_types')) {
                 'description' => 'Direct and team messages. Coming in 2027.', 'available' => false],
             'badge_earned'     => ['label' => 'Badges earned', 'icon' => 'bi-award', 'category' => 'system',
                 'description' => 'You earn a badge (when the boss has turned on Targets & badges).', 'available' => true],
+            'new_sign_in'      => ['label' => 'New sign-ins', 'icon' => 'bi-shield-lock', 'category' => 'system',
+                'description' => 'Your account is signed in to from a browser or device it hasn\'t used lately.', 'available' => true],
             'system'           => ['label' => 'CRM updates', 'icon' => 'bi-info-circle', 'category' => 'system',
                 'description' => 'News about the CRM itself, such as new features.', 'available' => true],
         ];

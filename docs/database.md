@@ -31,6 +31,7 @@ Columns below come from the migrations in `database/migrations/` and from the SQ
 | `badge_settings`, `advisor_targets`, `advisor_badges` | Streaks and badges settings, monthly placement targets, badges earned | Created by `includes/badges.php`; same as `2027_01_05` | Settings → Targets & badges, Dashboard, Reports |
 | `support_attachments` | Screen recordings and app logs sent with support tickets from the Windows app (the files are in `actions/uploads/support/`) | Created by `includes/support_attachments.php`; same as `2027_01_06` | Support |
 | `user_two_factor`, `user_backup_codes`, `two_factor_settings` | Two-step sign-in: each person's authenticator key (on or still being set up, last code step used), their backup codes (hashed; used ones dated), and who must use it (`none`, `bosses`, `everyone`) | Created by `includes/two_factor.php`; same as `2027_01_08` | Sign-in, Sign-in & security, Settings → Security |
+| `user_sessions`, `user_remember_tokens` | Every sign-in (device, IP address, how, last active, when and why it ended), and Keep me signed in tokens (validator hashed, 30 days) | Created by `includes/user_sessions.php` at sign-in; same as `2027_01_09` | Sign-in, every request (session check), Sign-in & security |
 
 Tables referenced by old, unused code and **not** created anywhere: `applications` (`actions/save_application.php`, `atsSystem/apply.php`), `crm_ai_chat` (`api/gemini-chat.php`), `user_activity_log` (`system/log_activity.php`).
 
@@ -174,6 +175,7 @@ On cPanel you can also paste the file into phpMyAdmin's SQL tab with the CRM dat
 | 11–16 | `2026_12_31_custom_fields_more.sql` to `2027_01_06_support_attachments.sql` | New tables (and new `custom_fields` columns with defaults) for custom-field extras, lists and tags, workflow and messages, dashboard cards, CV versions, badges and support recordings (see the table above and each file) | Yes | See each file |
 | 17 | `2027_01_07_login_security.sql` | Adds `login_logs.ip_address` (NULL for old rows) and an index, for the lockout per computer | Yes (checks `information_schema`) | See file |
 | 18 | `2027_01_08_two_factor.sql` | Creates `user_two_factor`, `user_backup_codes`, `two_factor_settings` (the CRM also creates them itself) | Yes | See file (turns two-step sign-in off for everyone) |
+| 19 | `2027_01_09_user_sessions.sql` | Creates `user_sessions`, `user_remember_tokens` (the CRM also creates them at sign-in) | Yes | See file (forgets sign-in history and remembered sign-ins) |
 
 Writing a new migration: name it `YYYY_MM_DD_short_name.sql`, start with a comment saying what it does, how to run it and how to roll it back, and make it idempotent. For new columns copy the `information_schema` pattern from migration 2; for new tables use `CREATE TABLE IF NOT EXISTS`. Then make the code check for the column or table (`crm_column_exists()` / `crm_table_exists()` in `includes/departments.php`) so the CRM keeps working before the migration runs. Add the table to this page.
 

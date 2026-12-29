@@ -13,6 +13,7 @@ if (!function_exists('crm_settings_defaults')) {
             'show_online_status'  => true,  // show who is online in Settings
             'audit_log_enabled'   => true,  // record user and settings changes
             'festive_theme'       => true,  // Christmas / New Year look in December and early January
+            'remember_me_enabled' => false, // "Keep me signed in for 30 days" on the sign-in page
         ];
     }
 
