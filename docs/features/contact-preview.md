@@ -28,11 +28,12 @@ One student's page: `pages/contact_preview.php?id=<contact id>`. Opened from Con
 | **Workflow Progress** | The workflow steps for the student's course (the usual ten unless changed in Settings → Workflow & messages), each ticked or not | `actions/update_workflow.php` |
 | **Activity Timeline** | Notes, calls, emails and job links, newest first | |
 | **Notices Sent** | 1st, 2nd and 3rd notice tick boxes | `actions/update_notices.php` |
-| **Uploaded Files** | Files with open/download and delete; **Upload** popup | `actions/add_file.php`, `actions/download_file.php`, `actions/delete_file.php` |
+| **Uploaded Files** | Files with open/download and delete; **Upload** popup with a **This is a CV** tick box; a "CV v2" label or **Mark as CV** button | `actions/add_file.php`, `actions/download_file.php`, `actions/delete_file.php` |
 | **Recent Notes** | Notes with delete | `actions/update_note.php`, `actions/delete_note.php` |
 | **Calls**, **Emails**, **Job Links** | History from the `calls`, `emails` and `links` tables (read-only: nothing in the CRM adds to them) | |
 | **Tags** | Chips under the badges; **Tags** opens a popup to tick them (boss, managers, developers; staff on their own students). See [lists-and-tags.md](lists-and-tags.md#tags) | `actions/contact_tags.php` |
 | **More details** | Custom fields set up in Settings, each with when and by whom it was last changed; see [custom-fields.md](custom-fields.md) | `actions/custom_fields.php`, edited in place |
+| **CV versions** | Every CV, newest first, with the current one, best ATS score, ATS check, Make current, Remove and Compare; see [cv-versions.md](cv-versions.md) | `actions/cv_versions.php`, `pages/cv_compare.php` |
 | **GitHub** | Profile link, contribution grid, streaks, languages and recent repositories for students with a GitHub link, or an Add GitHub link prompt for tech students; see [github.md](github.md) | `actions/github_profile.php` (read only) |
 
 ### Marking a student as placed

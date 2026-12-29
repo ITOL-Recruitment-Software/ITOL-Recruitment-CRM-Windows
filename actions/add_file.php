@@ -140,7 +140,18 @@ if (!$stmt) {
 // "i" (int) for contact_id, "s" (string) for name, "s" (string) for path, "i" (int) for size
 $stmt->bind_param("issi", $contact_id, $cleanName, $targetPath, $file['size']);
 if ($stmt->execute()) {
-    echo json_encode(['success' => true, 'message' => 'File saved to database']);
+    $newFileId = (int) $stmt->insert_id;
+    $cvVersion = null;
+    // "This is a CV" ticked: add it as the student's newest CV version (includes/cv_versions.php).
+    if (!empty($_POST['is_cv'])) {
+        try {
+            require_once __DIR__ . '/../includes/cv_versions.php';
+            $cvVersion = cv_mark($conn, (int) $contact_id, $newFileId, (string) ($_SESSION['username'] ?? ''));
+        } catch (Throwable $e) {
+            error_log('add_file: cv version: ' . $e->getMessage());
+        }
+    }
+    echo json_encode(['success' => true, 'message' => 'File saved to database', 'file_id' => $newFileId, 'cv_version' => $cvVersion]);
 } else {
     error_log('add_file: insert failed: ' . $stmt->error);
     echo json_encode(['success' => false, 'error' => 'Database error']);

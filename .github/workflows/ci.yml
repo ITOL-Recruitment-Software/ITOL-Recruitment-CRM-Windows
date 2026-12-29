@@ -89,6 +89,9 @@ jobs:
       - name: Run dashboard layout and cards tests
         run: php tests/dashboard-cards/dashboard_cards_test.php
 
+      - name: Run CV versions tests
+        run: php tests/cv-versions/cv_versions_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

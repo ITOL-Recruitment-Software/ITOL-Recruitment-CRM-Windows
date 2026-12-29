@@ -13,6 +13,7 @@ require_once __DIR__ . '/../includes/note_types.php';
 require_once __DIR__ . '/../includes/required_fields.php';
 require_once __DIR__ . '/../includes/workflow_steps.php';
 require_once __DIR__ . '/../includes/message_templates.php';
+require_once __DIR__ . '/../includes/cv_versions.php';
 
 $csrfToken = CsrfToken::generate();
 $timeout   = 7200;
@@ -199,6 +200,20 @@ try {
 }
 $pvCanTag = $pvTags && tags_can_edit((string) $current_role, (string) $username, $contact);
 
+// CV versions (includes/cv_versions.php). Changing them follows the same rule as files.
+$pvCvs = [];
+try {
+    $pvCvs = cv_list($conn, (int) $id);
+} catch (Throwable $e) {
+    error_log('contact preview: cv versions: ' . $e->getMessage());
+}
+$pvCvOf = [];
+foreach ($pvCvs as $cv) {
+    $pvCvOf[$cv['file_id']] = $cv;
+}
+$pvCanFiles = strtolower(trim((string) $current_role)) !== 'staff' || (string) ($contact['assigned_user'] ?? '') === (string) $username;
+$pvCvComparable = count(array_filter($pvCvs, static fn($cv) => cv_can_compare($cv['name'])));
+
 // Message templates (Settings → Workflow & messages), filled in for this student.
 $pvMessages = [];
 try {
@@ -366,6 +381,46 @@ usort($timeline, function ($a, $b) {
 .pv-missing strong { display: block; margin-bottom: 2px; }
 .pv-missing ul { margin: 6px 0 0; padding-left: 18px; }
 html[data-theme="dark"] .pv-missing { background: rgba(251, 146, 60, .12); border-color: rgba(251, 146, 60, .35); color: #fdba74; }
+.cv-card { margin-bottom: 20px; }
+.cv-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cv-card__head h3 { margin: 0; }
+.cv-card__head .edit-btn:disabled { opacity: .45; cursor: not-allowed; }
+.cv-empty, .cv-hint { margin: 8px 0 0; font-size: .84rem; color: #64748b; }
+.cv-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(15, 23, 42, .07); }
+.cv-row.is-current { border-color: rgba(0, 178, 169, .45); background: rgba(0, 178, 169, .06); }
+.cv-row .cv-pick { width: 16px !important; height: 16px; flex: none; margin: 0; accent-color: #00b2a9; }
+.cv-ver { flex: none; min-width: 34px; text-align: center; font-weight: 800; font-size: .8rem; padding: 3px 6px; border-radius: 8px; background: rgba(15, 23, 42, .06); }
+.cv-row.is-current .cv-ver { background: #00b2a9; color: #fff; }
+.cv-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.cv-name { color: inherit; font-weight: 600; font-size: .88rem; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-name:hover { text-decoration: underline; }
+.cv-meta { font-size: .76rem; color: #64748b; }
+.cv-current { display: inline-block; font-weight: 700; color: #0f766e; margin-right: 4px; }
+.cv-score { font-weight: 700; color: #1d4ed8; }
+.cv-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: 1 0 100%; }
+.cv-action { width: auto; border: 1px solid rgba(15, 23, 42, .12); background: transparent; color: inherit; border-radius: 8px; padding: 4px 8px; font-size: .74rem; font-weight: 600; cursor: pointer; text-decoration: none; font-family: inherit; white-space: nowrap; }
+.cv-action:hover { border-color: #00b2a9; color: #0f766e; }
+.cv-action--quiet { border-color: transparent; color: #64748b; }
+.cv-status { margin: 8px 0 0; font-size: .82rem; font-weight: 600; color: #047857; }
+.cv-status.is-error { color: #b91c1c; }
+.cv-tag { flex: none; margin-right: 8px; font-size: .7rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(0, 178, 169, .12); color: #0f766e; }
+.cv-mark-btn { width: auto; flex: none; margin-right: 6px; border: 1px dashed rgba(0, 178, 169, .6); background: transparent; color: #0f766e; border-radius: 999px; padding: 2px 8px; font-size: .7rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+.cv-upload-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; font-size: .86rem; cursor: pointer; }
+.cv-upload-check input { width: 16px !important; height: 16px; margin-top: 2px; flex: none; accent-color: #00b2a9; }
+.cv-upload-check strong { display: block; }
+.cv-upload-check span { color: #64748b; }
+.cv-upload-check strong { color: inherit; }
+html[data-theme="dark"] .cv-row { border-color: rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .cv-row.is-current { background: rgba(45, 212, 191, .08); border-color: rgba(45, 212, 191, .4); }
+html[data-theme="dark"] .cv-ver { background: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .cv-row.is-current .cv-ver { background: #2dd4bf; color: #04201e; }
+html[data-theme="dark"] .cv-empty, html[data-theme="dark"] .cv-hint, html[data-theme="dark"] .cv-meta, html[data-theme="dark"] .cv-action--quiet, html[data-theme="dark"] .cv-upload-check span { color: #94a3b8; }
+html[data-theme="dark"] .cv-current, html[data-theme="dark"] .cv-tag, html[data-theme="dark"] .cv-mark-btn { color: #5eead4; }
+html[data-theme="dark"] .cv-score { color: #93c5fd; }
+html[data-theme="dark"] .cv-action { border-color: rgba(255, 255, 255, .16); }
+html[data-theme="dark"] .cv-status { color: #6ee7b7; }
+html[data-theme="dark"] .cv-status.is-error { color: #fca5a5; }
 .msg-warn { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: .82rem; }
 .msg-done { margin: 4px 0 0; font-size: .82rem; font-weight: 600; color: #047857; }
 #msgBody { font-family: inherit; line-height: 1.5; resize: vertical; min-height: 200px; }
@@ -986,6 +1041,11 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                                    style="text-decoration:none;color:#333;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px;">
                                     <?php echo htmlspecialchars((string) ($file['file_name'] ?? '')); ?>
                                 </a>
+                                <?php $fcv = $pvCvOf[(int) $file['id']] ?? null; if ($fcv): ?>
+                                    <span class="cv-tag" title="CV version <?= (int) $fcv['version'] ?>">CV v<?= (int) $fcv['version'] ?></span>
+                                <?php elseif ($pvCanFiles && cv_is_cv_name((string) ($file['file_name'] ?? ''))): ?>
+                                    <button type="button" class="cv-mark-btn" data-cv-op="mark" data-file="<?= (int) $file['id'] ?>" title="Add this file as the newest CV version">Mark as CV</button>
+                                <?php endif; ?>
                                 <button class="edit-btn"
                                         onclick="deleteFile(<?php echo $file['id']; ?>, '<?php echo htmlspecialchars(addslashes((string) ($file['file_name'] ?? '')), ENT_QUOTES); ?>')"
                                         style="flex-shrink:0;padding:3px 10px;font-size:0.78rem;">
@@ -1000,6 +1060,50 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                     <button class="btn glass-btn" onclick="CrmModal.open('fileModal')">
                         Upload File
                     </button>
+                </div>
+
+                <!-- CV versions (includes/cv_versions.php, assets/js/cv-versions.js) -->
+                <div class="glass-card cv-card" id="cvVersions" data-contact="<?= (int) $id ?>">
+                    <div class="cv-card__head">
+                        <h3>CV versions</h3>
+                        <?php if ($pvCvComparable >= 2): ?>
+                        <button type="button" class="edit-btn" id="cvCompareBtn" disabled title="Tick two CVs to compare">Compare</button>
+                        <?php endif; ?>
+                    </div>
+                    <?php if (!$pvCvs): ?>
+                        <p class="cv-empty">No CVs yet. When uploading, tick <strong>This is a CV</strong>, or use <strong>Mark as CV</strong> on a file above.</p>
+                    <?php else: ?>
+                    <?php if ($pvCvComparable >= 2): ?><p class="cv-hint">Tick two to compare them side by side.</p><?php endif; ?>
+                    <ul class="cv-list">
+                        <?php foreach ($pvCvs as $cv): ?>
+                        <li class="cv-row<?= $cv['is_current'] ? ' is-current' : '' ?>">
+                            <?php if ($pvCvComparable >= 2): ?>
+                            <input type="checkbox" class="cv-pick" value="<?= (int) $cv['file_id'] ?>" data-version="<?= (int) $cv['version'] ?>" aria-label="Compare version <?= (int) $cv['version'] ?>"<?= cv_can_compare($cv['name']) ? '' : ' disabled title="Old .doc files can\'t be compared"' ?>>
+                            <?php endif; ?>
+                            <span class="cv-ver">v<?= (int) $cv['version'] ?></span>
+                            <div class="cv-main">
+                                <a href="../actions/download_file.php?id=<?= (int) $cv['file_id'] ?>" target="_blank" rel="noopener noreferrer" class="cv-name"><?= htmlspecialchars($cv['name']) ?></a>
+                                <span class="cv-meta">
+                                    <?php if ($cv['is_current']): ?><span class="cv-current">Current</span><?php endif; ?>
+                                    <?= htmlspecialchars(date('j M Y', strtotime($cv['uploaded_at'] ?? $cv['added_at']))) ?>
+                                    <?php if ($cv['best_score'] !== null): ?> · <span class="cv-score" title="Best ATS score for this version">ATS <?= (int) $cv['best_score'] ?></span><?php if ($cv['checks'] > 1): ?> (<?= (int) $cv['checks'] ?> checks)<?php endif; ?>
+                                    <?php else: ?> · not checked yet<?php endif; ?>
+                                </span>
+                            </div>
+                            <span class="cv-actions">
+                                <a class="cv-action" href="ATS_dashboard.php?contact_id=<?= (int) $id ?>&amp;file_id=<?= (int) $cv['file_id'] ?>">ATS check</a>
+                                <?php if ($pvCanFiles && !$cv['is_current']): ?>
+                                <button type="button" class="cv-action" data-cv-op="current" data-file="<?= (int) $cv['file_id'] ?>">Make current</button>
+                                <?php endif; ?>
+                                <?php if ($pvCanFiles): ?>
+                                <button type="button" class="cv-action cv-action--quiet" data-cv-op="unmark" data-file="<?= (int) $cv['file_id'] ?>" title="Stop treating this file as a CV. The file stays.">Remove</button>
+                                <?php endif; ?>
+                            </span>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php endif; ?>
+                    <p class="cv-status" id="cvStatus" role="status" hidden></p>
                 </div>
 
                 <!-- Recent Notes -->
@@ -1310,6 +1414,10 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                 <span>Click to browse your computer</span>
                 <input type="file" id="fileInput">
             </label>
+            <label class="cv-upload-check">
+                <input type="checkbox" id="fileIsCv" value="1">
+                <span><strong>This is a CV</strong> Adds it as the newest CV version and makes it the current CV.</span>
+            </label>
         </div>
         <div class="crm-modal__footer">
             <button type="button" class="crm-btn crm-btn--ghost" data-modal-close>Cancel</button>
@@ -1573,6 +1681,7 @@ async function uploadFile() {
     formData.append('contact_id', contactId);
     formData.append('file', fileInput.files[0]);
     formData.append('csrf_token', CSRF_TOKEN);
+    if (document.getElementById('fileIsCv').checked) formData.append('is_cv', '1');
     try {
         const response = await fetch('../actions/add_file.php', { method: 'POST', body: formData });
         const data = JSON.parse(await response.text());
@@ -1590,6 +1699,9 @@ document.getElementById('fileForm').addEventListener('submit', function (e) {
 });
 document.getElementById('fileInput').addEventListener('change', function () {
     document.getElementById('fileChosenName').textContent = this.files.length ? this.files[0].name : 'Choose a file';
+    // Tick "This is a CV" for a PDF, Word or text file whose name looks like a CV.
+    const cvName = this.files.length ? this.files[0].name : '';
+    document.getElementById('fileIsCv').checked = /\.(pdf|docx?|txt)$/i.test(cvName) && /(^|[^a-z])(cv|resume|curriculum)([^a-z]|$)/i.test(cvName.replace(/[_\-.]/g, ' '));
     showModalError('fileError', '');
 });
 
@@ -1623,5 +1735,6 @@ async function toggleStep(contactId, stepName, currentStatus) {
 <script src="<?= crm_asset_url('js/custom-fields.js') ?>"></script>
 <?php if ($pvCanTag): ?><script src="<?= crm_asset_url('js/contact-tags.js') ?>"></script><?php endif; ?>
 <?php if ($pvMessages): ?><script src="<?= crm_asset_url('js/message-templates.js') ?>"></script><?php endif; ?>
+<script src="<?= crm_asset_url('js/cv-versions.js') ?>"></script>
 </body>
 </html>
