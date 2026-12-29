@@ -34,6 +34,10 @@ Management, Recruitment, Mentor or Developer (`crm_departments()` in `includes/d
 
 `settings.php?tab=dashboard`: which Dashboard blocks each role sees and in what order, and custom cards that count students by a custom field (such as "Visa expiring this month"). See [dashboard-cards.md](dashboard-cards.md).
 
+## Targets & badges tab
+
+`settings.php?tab=badges`: turn streaks and badges on or off, whether staff see each other's badges, whether short notes count, which badges are awarded, and each advisor's monthly placement target. Off by default. See [badges.md](badges.md).
+
 ## Custom fields tab
 
 `settings.php?tab=fields`: add, edit, reorder and hide the extra fields shown on every student. A date field can have a reminder N days before. See [custom-fields.md](custom-fields.md).

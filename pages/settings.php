@@ -36,6 +36,7 @@ require_once __DIR__ . '/../includes/workflow_steps.php';
 require_once __DIR__ . '/../includes/message_templates.php';
 require_once __DIR__ . '/../includes/date_reminders.php';
 require_once __DIR__ . '/../includes/dashboard_cards.php';
+require_once __DIR__ . '/../includes/badges_ui.php';
 
 if (!isset($conn) || !$conn) {
     abort(503, 'Database connection unavailable.');
@@ -100,7 +101,7 @@ $departments  = crm_departments();
 $roles        = ['staff' => 'Staff', 'manager' => 'Manager', 'boss' => 'Boss'];
 
 $activeTab = $_GET['tab'] ?? 'users';
-if (!in_array($activeTab, ['users', 'fields', 'lists', 'workflow', 'dashboard', 'system', 'security'], true)) {
+if (!in_array($activeTab, ['users', 'fields', 'lists', 'workflow', 'dashboard', 'badges', 'system', 'security'], true)) {
     $activeTab = 'users';
 }
 
@@ -523,6 +524,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if (str_starts_with($action, 'bd_')) {
+        // Targets & badges (includes/badges.php)
+        $redirectTab = 'badges';
+        try {
+            if ($action === 'bd_save') {
+                $on = array_values(array_intersect((array) ($_POST['badges'] ?? []), array_keys(BADGE_DEFS)));
+                $new = [
+                    'enabled'        => !empty($_POST['enabled']),
+                    'team_visible'   => !empty($_POST['team_visible']),
+                    'min_note_words' => (int) ($_POST['min_note_words'] ?? 0),
+                    'off'            => array_values(array_diff(array_keys(BADGE_DEFS), $on)),
+                ];
+                badge_settings_save($conn, $new, $username);
+                settings_flash('Targets & badges saved.' . ($new['enabled'] ? '' : ' Badges are off.'), 'success');
+                settings_audit($conn, $hasAudit, $username, 'badges.settings', ($new['enabled'] ? 'On' : 'Off') . ', team view ' . ($new['team_visible'] ? 'on' : 'off') . ', ' . count($on) . ' badges');
+            } elseif ($action === 'bd_targets') {
+                $known = array_column(badge_advisors($conn), 'username');
+                $old = badge_targets($conn);
+                $changed = 0;
+                foreach ((array) ($_POST['target'] ?? []) as $who => $value) {
+                    $who = (string) $who;
+                    $value = trim((string) $value) === '' ? 0 : (int) $value;
+                    if (in_array($who, $known, true) && $value >= 0 && $value !== ($old[$who] ?? 0)) {
+                        badge_target_save($conn, $who, $value, $username);
+                        settings_audit($conn, $hasAudit, $username, 'badges.target', $who . ': ' . $value . ' a month');
+                        $changed++;
+                    }
+                }
+                settings_flash($changed ? 'Saved ' . $changed . ' target' . ($changed === 1 ? '' : 's') . '.' : 'No targets changed.', 'success');
+            }
+        } catch (Throwable $e) {
+            error_log('settings: badges: ' . $e->getMessage());
+            settings_flash('Could not save. Please try again.', 'error');
+        }
+    }
+
     if (str_starts_with($action, 'wf_') || str_starts_with($action, 'mt_')) {
         // Workflow steps (includes/workflow_steps.php) and message templates (includes/message_templates.php)
         $redirectTab = 'workflow';
@@ -785,6 +822,23 @@ if ($activeTab === 'dashboard') {
     }
 }
 
+// Targets & badges tab
+$bdSet = ['enabled' => false, 'team_visible' => false, 'min_note_words' => 0, 'off' => []];
+$bdAdvisors = [];
+$bdTargets = [];
+$bdError = '';
+if ($activeTab === 'badges') {
+    try {
+        badge_ensure($conn);
+        $bdSet = badge_settings($conn);
+        $bdAdvisors = badge_advisors($conn);
+        $bdTargets = badge_targets($conn);
+    } catch (Throwable $e) {
+        error_log('settings: badges: ' . $e->getMessage());
+        $bdError = 'This needs a one-off database update: run database/migrations/2027_01_05_badges.sql.';
+    }
+}
+
 // Workflow & messages tab
 $wfSteps = [];
 $wfDone = [];
@@ -911,6 +965,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= @filemtime(__DIR__ . '/../assets/css/dashboard.css') ?: time() ?>">
     <link rel="stylesheet" href="../assets/css/settings.css?v=<?= @filemtime(__DIR__ . '/../assets/css/settings.css') ?: time() ?>">
+    <link rel="stylesheet" href="<?= crm_asset_url('css/badges.css') ?>">
 <?= crm_head_assets() ?>
 </head>
 <body>
@@ -945,6 +1000,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             </a>
             <a href="settings.php?tab=dashboard" class="set-tab <?= $activeTab === 'dashboard' ? 'active' : '' ?>" <?= $activeTab === 'dashboard' ? 'aria-current="page"' : '' ?>>
                 Dashboard
+            </a>
+            <a href="settings.php?tab=badges" class="set-tab <?= $activeTab === 'badges' ? 'active' : '' ?>" <?= $activeTab === 'badges' ? 'aria-current="page"' : '' ?>>
+                Targets &amp; badges
             </a>
             <a href="settings.php?tab=system" class="set-tab <?= $activeTab === 'system' ? 'active' : '' ?>" <?= $activeTab === 'system' ? 'aria-current="page"' : '' ?>>
                 System
@@ -1998,6 +2056,88 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
             </div>
         </form>
     </div>
+    <?php endif; ?>
+    <?php endif; ?>
+
+    <?php if ($activeTab === 'badges'): ?>
+    <!-- ════════════ TARGETS & BADGES ════════════ -->
+    <?php if ($bdError): ?>
+        <section class="set-card"><p class="set-muted"><?= $h($bdError) ?></p></section>
+    <?php else: ?>
+    <section class="set-card" id="badge-settings">
+        <div class="set-toolbar">
+            <div>
+                <h2>Streaks and badges</h2>
+                <p class="set-muted">A "My progress" card on each advisor's dashboard with their notes and follow-up streaks, badges and this month's target. Everything is worked out from notes, tasks and placements already in the CRM. Streaks count working days only: weekends and bank holidays don't break them.</p>
+            </div>
+        </div>
+        <form method="POST" class="set-switches">
+            <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+            <input type="hidden" name="action" value="bd_save">
+            <?php settings_switch('enabled', 'Turn on streaks and badges',
+                'Shows the My progress card on the dashboard, a pop-up and an alert when someone earns a badge, and a team table in Reports. Off: the dashboard and Reports stay as they are.',
+                $bdSet['enabled'], 'bi-award'); ?>
+            <?php settings_switch('team_visible', 'Staff can see each other\'s badges',
+                'Off: staff see only their own progress. Bosses and managers always see the whole team in Reports.',
+                $bdSet['team_visible'], 'bi-people'); ?>
+            <label class="set-switch" for="bd_min_words">
+                <span class="set-switch__text"><strong>Short notes</strong><span>Blank or one-word notes can be set not to count towards the notes streak.</span></span>
+                <select id="bd_min_words" name="min_note_words" class="bd-words">
+                    <?php foreach (BADGE_NOTE_WORDS as $n): ?>
+                    <option value="<?= $n ?>"<?= $bdSet['min_note_words'] === $n ? ' selected' : '' ?>><?= $n === 0 ? 'Every note counts' : 'Ignore notes under ' . $n . ' words' ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <h3 class="bd-subhead">Badges</h3>
+            <p class="set-muted">Untick a badge to stop awarding it and hide it everywhere. Badges already earned are kept.</p>
+            <div class="bd-set-badges">
+                <?php foreach (BADGE_DEFS as $bk => $bdef): ?>
+                <label class="bd-set-badge">
+                    <input type="checkbox" name="badges[]" value="<?= $h($bk) ?>"<?= in_array($bk, $bdSet['off'], true) ? '' : ' checked' ?>>
+                    <img src="../assets/img/badges/<?= $h($bdef['img']) ?>" alt="">
+                    <span><strong><?= $h($bdef['label']) ?></strong><small><?= $h($bdef['desc']) ?><?= $bdef['monthly'] ? ' Can be earned every month.' : '' ?></small></span>
+                </label>
+                <?php endforeach; ?>
+            </div>
+            <div class="set-actions">
+                <button type="submit" class="set-btn set-btn--primary">Save</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="set-card" id="badge-targets">
+        <div class="set-toolbar">
+            <div>
+                <h2>Monthly placement targets</h2>
+                <p class="set-muted">How many students each advisor aims to place each month (by placement date). Leave blank or 0 for no target. Reaching it earns the Target met badge for that month.</p>
+            </div>
+        </div>
+        <?php if (!$bdAdvisors): ?>
+            <p class="set-muted">No advisors yet: targets can be set for users with students assigned to them.</p>
+        <?php else: ?>
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+            <input type="hidden" name="action" value="bd_targets">
+            <div class="set-table-wrap">
+            <table class="set-table">
+                <thead><tr><th>Advisor</th><th>Role</th><th>Placements a month</th></tr></thead>
+                <tbody>
+                <?php foreach ($bdAdvisors as $adv): $tv = $bdTargets[$adv['username']] ?? 0; ?>
+                <tr>
+                    <td><strong><?= $h($adv['username']) ?></strong></td>
+                    <td><?= $h(ucfirst($adv['role'])) ?></td>
+                    <td><input type="number" class="bd-target-input" min="0" max="999" name="target[<?= $h($adv['username']) ?>]" value="<?= $tv > 0 ? (int) $tv : '' ?>" aria-label="Monthly target for <?= $h($adv['username']) ?>" placeholder="0"></td>
+                </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            </div>
+            <div class="set-actions">
+                <button type="submit" class="set-btn set-btn--primary">Save targets</button>
+            </div>
+        </form>
+        <?php endif; ?>
+    </section>
     <?php endif; ?>
     <?php endif; ?>
 
