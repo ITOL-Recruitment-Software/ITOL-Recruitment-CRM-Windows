@@ -27,6 +27,7 @@ The CRM is plain PHP 8.1 with mysqli and no framework. Each page is one PHP file
 | `desktop/` | The Electron Windows app. See [desktop-app.md](desktop-app.md). |
 | `website/` | The Vercel download site. See [download-website.md](download-website.md). |
 | `.github/` | Workflows, release notes, pull request template. See [ci-and-releases.md](ci-and-releases.md). |
+| `assets/vendor/` | Small browser libraries kept in the repository, with their licence headers: `qrcode-generator` (MIT) draws the two-step sign-in QR code. |
 | `vendor/`, `composer.json` | Composer packages (PHPMailer). Git-ignored. Nothing in the CRM loads `vendor/autoload.php` at the moment. |
 | `package.json`, `node_modules/` | Node packages for the desktop app, the tests and the icon build. |
 

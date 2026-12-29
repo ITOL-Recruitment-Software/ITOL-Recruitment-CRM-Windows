@@ -92,6 +92,7 @@ if (!function_exists('crm_top_nav')) {
             . '<div id="profileDropdown" class="profile-dropdown">'
             . '<p class="tn-menu-name">' . $e($username) . '</p>'
             . '<a href="javascript:void(0)" onclick="openProfilePopup()">My profile</a>'
+            . '<a href="account_security.php">Sign-in &amp; security</a>'
             . '<a href="logout.php" class="tn-menu-logout">Log out</a>'
             . '</div>'
             . '</div>'

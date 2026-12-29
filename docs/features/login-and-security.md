@@ -4,18 +4,34 @@ For the security design as a whole (roles, CSRF, uploads, headers), see [securit
 
 ## Signing in (`pages/Login.php`)
 
-- Username and password. There is no sign-up and no "forgot password": a boss resets passwords in Settings → Users.
+- Username and password, then a code for anyone using [two-step sign-in](#two-step-sign-in). There is no sign-up and no "forgot password": a boss resets passwords in Settings → Users.
 - Messages at the top: errors in red; "Your session has ended" and "You've signed out" in teal.
 - Wrong username, wrong password and deactivated account all show the same message: "Invalid username or password!".
 - **Lockout:** 5 failed attempts for a username within 15 minutes blocks that username for 15 minutes ("Too many failed attempts…"). Also, 30 failed attempts from one computer (IP address) within 15 minutes blocks that computer ("Too many failed attempts from this computer…"), once `login_logs` has the `ip_address` column (migration `2027_01_07_login_security.sql`). Counted from `login_logs`.
 - The form has a CSRF token; if it's missing or old the page says "The sign-in form expired. Please try again."
-- Every attempt is written to `login_logs` with status `success`, `failed`, `inactive`, `locked_out` or `ip_locked`, and the IP address when the column exists. Bosses see the last 15 in Settings → Security.
+- Every attempt is written to `login_logs` with status `success`, `failed`, `failed_2fa` (wrong two-step code), `inactive`, `locked_out` or `ip_locked`, and the IP address when the column exists. Bosses see the last 15 in Settings → Security.
 - On success the session gets `user_id`, `username`, `role` and `developer_mode` (true for the developer role), the session id and CSRF token are renewed, and every role goes to the dashboard.
 - Passwords are checked with `password_verify()` against `users.password` (`password_hash()` hashes). An unknown username still runs a dummy check so the response time doesn't reveal whether the user exists.
 - The page creates the `users` and `login_logs` tables if they don't exist (a fallback for a brand-new database).
 - In December 2026 the HubSpot and Microsoft buttons, the "Keep me signed in" box (it did nothing) and dead footer links were removed; wrong-password messages now show; the field is labelled Username; the show-password button works.
 
 `pages/Login.php` defines `DEV_MODE` as `false`. Nothing reads it at the moment.
+
+## Two-step sign-in
+
+Off for everyone until someone turns it on. Code: `includes/two_factor.php`; pages `pages/two_factor.php` (the code step) and `pages/account_security.php` (profile menu → **Sign-in & security**).
+
+**Setting it up** (each person, on Sign-in & security):
+
+1. **Set up two-step sign-in** → a QR code (drawn in the browser by `assets/vendor/qrcode-generator`, MIT; nothing is sent elsewhere) and the same key as text. Any authenticator app works: Microsoft Authenticator, Google Authenticator, Authy, 1Password…
+2. Type the 6-digit code the app shows → it's on, and ten **backup codes** are shown once, with Copy, Download and Print.
+3. Later on the same page: **New backup codes** or **Turn off**, both needing a current code (or a backup code). Turn off isn't offered when the team requires it.
+
+**Signing in with it:** after a correct password, `Login.php` doesn't sign the person in; it keeps a pending sign-in and goes to `two_factor.php`, which asks for the code (sent as soon as 6 digits are typed). **Lost your phone? Use a backup code** switches to a backup code; using one lands on Sign-in & security with how many are left. The pending sign-in lasts 5 minutes and allows 5 wrong codes, then it's back to the password. Wrong codes are logged as `failed_2fa` and count towards the 5-failure lockout.
+
+**Rules for the team** (Settings → Security → Two-step sign-in): **Not required** (default), **Required for bosses** (and developers) or **Required for everyone**. Someone who must use it and hasn't set it up is taken to Sign-in & security straight after signing in, with a notice, and every other page sends them back there (actions answer 403) until it's on. Nobody is signed out when the rule changes. The same card lists everyone's status, with **Reset** for someone who has lost their phone and backup codes: it removes their two-step set-up, so they sign in with just their password (and set it up again if required). Rule changes and resets go in the audit log.
+
+Codes: SHA-1, 30 seconds, 6 digits; the codes just before and after the current one are accepted for clock drift, and the same code is never accepted twice. If codes are always refused, the phone's clock is probably wrong.
 
 ## Staying signed in
 
@@ -46,7 +62,8 @@ It posts to `actions/update_profile.php` with a CSRF token. Username, role and d
 | `assets/css/login.css` | Styles |
 | `pages/logout.php` | Sign-out |
 | `includes/auth_security.php` | Session check on every request, lockout counts, attempt logging |
-| `tests/auth/auth_test.php` | Tests |
+| `includes/two_factor.php`, `pages/two_factor.php`, `pages/account_security.php`, `assets/js/account-security.js`, `assets/css/account-security.css`, `assets/vendor/qrcode-generator/` | Two-step sign-in |
+| `tests/auth/auth_test.php`, `tests/two-factor/two_factor_test.php` | Tests |
 | `includes/profile_modal.php`, `assets/js/crm-modal.js`, `actions/update_profile.php` | My Profile |
 
 ## Common edits

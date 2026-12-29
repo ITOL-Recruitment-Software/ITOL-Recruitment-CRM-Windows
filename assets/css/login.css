@@ -640,3 +640,20 @@ html[data-theme="dark"] .notice-message {
     border-color: rgba(45, 212, 191, 0.35);
     color: #99f6e4;
 }
+
+/* Two-step sign-in (pages/two_factor.php) */
+.form-group input.code-input {
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: 1.25rem;
+    letter-spacing: 0.25em;
+    text-align: center;
+}
+.form-redirect--stack {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+.redirect-link--muted {
+    color: var(--color-muted);
+    font-weight: 500;
+}

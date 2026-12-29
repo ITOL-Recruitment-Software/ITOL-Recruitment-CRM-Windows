@@ -10,6 +10,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../includes/ui.php';
 require_once __DIR__ . '/../middleware/CsrfToken.php';
 require_once __DIR__ . '/../includes/auth_security.php';
+require_once __DIR__ . '/../includes/two_factor.php';
 
 // =============================
 // Developer Mode Configuration
@@ -41,6 +42,8 @@ $message = "";
 $notice = "";
 if (isset($_GET['ended'])) {
     $notice = AUTH_ENDED_MESSAGE;
+} elseif (isset($_GET['code_expired'])) {
+    $message = "That took too long, or too many codes were wrong. Please sign in again.";
 } elseif (isset($_GET['signed_out'])) {
     $notice = "You've signed out.";
 }
@@ -85,6 +88,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             elseif (password_verify($password, $userData['password'])) {
 
+                $next = tf_after_password($conn, $userData);
+                if ($next === 'code') {
+                    // Two-step sign-in: not signed in yet. The code page
+                    // (two_factor.php) finishes the sign-in.
+                    session_regenerate_id(true);
+                    $_SESSION = ['tf_pending' => [
+                        'user_id' => (int) $userData['id'],
+                        'username' => (string) $userData['username'],
+                        'at' => time(),
+                        'tries' => 0,
+                    ]];
+                    CsrfToken::rotate();
+                    header("Location: two_factor.php");
+                    exit();
+                }
+
                 $_SESSION['user_id'] = $userData['id'];
                 $_SESSION['username'] = $userData['username'];
                 $_SESSION['role'] = $userData['role'];
@@ -94,7 +113,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 CsrfToken::rotate();
                 logAttempt($conn, $username, "success");
 
-                // Every role starts on the dashboard.
+                // Every role starts on the dashboard, unless the team requires
+                // two-step sign-in and this person hasn't set it up yet.
+                if ($next === 'setup') {
+                    $_SESSION['tf_setup_required'] = true;
+                    header("Location: account_security.php?setup=1");
+                    exit();
+                }
                 header("Location: Boss_dashboard.php");
                 exit();
             }
