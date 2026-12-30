@@ -46,7 +46,7 @@ if ($noteId <= 0) {
 // 5. Ownership check — verify the note belongs to a contact that this user
 //    is allowed to manage. Without this, any logged-in user can delete any
 //    note in the system just by guessing an ID.
-$current_role = $_SESSION['role'] ?? 'staff';
+$current_role = strtolower(trim((string) ($_SESSION['role'] ?? 'staff')));
 $username     = $_SESSION['username'];
 
 if ($current_role === 'staff') {
