@@ -46,7 +46,7 @@ Management, Recruitment, Mentor or Developer (`crm_departments()` in `includes/d
 
 `settings.php?tab=system`
 
-Three switches, saved in `config/data/settings.json` (`includes/app_settings.php`):
+Switches saved in `config/data/settings.local.json` (`includes/app_settings.php`). That file is only on the server (it's in `.gitignore`), so deploying never resets them:
 
 | Switch | Key | Default | Effect |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Three switches, saved in `config/data/settings.json` (`includes/app_settings.php
 
 If the server can't write to `config/data/`, saving says "Could not save: the server can't write to config/data/". Fix the folder permissions ([deployment.md](../deployment.md#folder-permissions)).
 
-Because `config/data/settings.json` is in the repository, deploying the whole `config/` folder resets these switches. See [deployment.md](../deployment.md#never-overwrite-on-the-server).
+The defaults are in `crm_settings_defaults()`. The old `config/data/settings.json` is still in the repository: the first time the new code runs on a server without `settings.local.json`, it copies `settings.json` to `settings.local.json` and never reads `settings.json` again. So a `git pull` or an upload of the whole `config/` folder no longer resets the switches. `config/data/.htaccess` stops browsers from opening either file.
 
 ## Security tab
 
@@ -74,7 +74,8 @@ Because `config/data/settings.json` is in the repository, deploying the whole `c
 | `pages/settings.php` | Page and all POST handlers (`create_user`, `update_user`, `toggle_active`, `delete_user`, `save_settings`) |
 | `includes/app_settings.php` | Switch defaults, reading and saving, `crm_can_export()`, maintenance mode |
 | `includes/departments.php` | Department list, column/table checks |
-| `config/data/settings.json` | Saved switches |
+| `config/data/settings.local.json` | Saved switches (server only, not in git) |
+| `config/data/settings.json` | Old file, read once to move the live values over |
 | `assets/css/settings.css` | Styles |
 
 ## Common edits

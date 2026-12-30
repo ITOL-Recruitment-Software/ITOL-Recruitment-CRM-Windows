@@ -39,7 +39,7 @@ Upload changed and **new** files with cPanel File Manager or SFTP, keeping the f
 | Path | Why |
 |---|---|
 | `config/.env` | Live database password and keys. Not in git. |
-| `config/data/settings.json` | The live Settings switches (maintenance mode, staff exports, who's online, audit log). This file **is** in the repository with default values, so a `git pull` or an upload of the whole `config/` folder resets the live switches. After deploying, check **Settings → System** and **Security**. Consider removing the file from git and keeping it server-only. |
+| `config/data/settings.local.json` | The live Settings switches (maintenance mode, staff exports, who's online, audit log and so on). It is only on the server (in `.gitignore`), so a `git pull` or an upload never touches it. It is made by itself the first time the CRM runs with this change, from the old `config/data/settings.json`. Back it up with the server files. |
 | `actions/uploads/` | Candidate files (personal data). Only `actions/uploads/.htaccess` comes from git. |
 | `error_log` files | Server logs |
 
@@ -64,7 +64,7 @@ The desktop debug window's **Server** tab ([debug-window.md](debug-window.md)) c
 1. Put back the previous commit's files: `git checkout <previous commit>` on the server (option A), or re-upload the files from that commit (option B). Remove files that the new release added if they cause trouble; files that nothing loads are harmless.
 2. Migrations normally don't need undoing: they only add tables and columns, and older code ignores them. Each migration's header has its rollback SQL if you really need it (it deletes the data in those tables).
 3. Restore the database backup only if data was damaged, and only after copying anything entered since the backup.
-4. Check `config/data/settings.json` and Settings after rolling back.
+4. Check Settings after rolling back. Code from before `settings.local.json` reads the old `config/data/settings.json` instead, so the switches may show older values until you go forward again.
 
 ## Logs: where to look when something breaks
 
@@ -101,7 +101,7 @@ Root `.htaccess`:
 | Path | Needs | Why |
 |---|---|---|
 | `actions/uploads/` | Writable by PHP | `actions/add_file.php` creates `contact_<id>/` folders (0755) and saves files there |
-| `config/data/` | Writable by PHP | Settings saves `settings.json`; otherwise Settings says "Could not save: the server can't write to config/data/" |
+| `config/data/` | Writable by PHP | Settings saves `settings.local.json`; otherwise Settings says "Could not save: the server can't write to config/data/" |
 | PHP's temp folder | Writable | News and bank-holiday caches (`abs_dash_cache/`), sessions |
 | Everything else | Readable (files 644, folders 755 is the cPanel norm) | |
 

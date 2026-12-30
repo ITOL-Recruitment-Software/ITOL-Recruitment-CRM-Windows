@@ -125,7 +125,7 @@ The keys (left side) are stored in the database; change only the labels (right s
 
 ## Turn a CRM-wide switch on or off
 
-Settings → System (maintenance mode, staff exports, who's online) or Security (audit log). Without access to Settings, edit `config/data/settings.json` on the server. See [features/settings.md](features/settings.md).
+Settings → System (maintenance mode, staff exports, who's online) or Security (audit log). Without access to Settings, edit `config/data/settings.local.json` on the server. See [features/settings.md](features/settings.md).
 
 ## Change the session timeout or sign-in lockout
 

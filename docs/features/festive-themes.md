@@ -23,7 +23,7 @@ The themes work on every page that uses the shared page head, including Login, a
 ## Turning it off
 
 - **For yourself:** open the account menu (your initials or photo, top right) and click **Christmas theme: On** (or **New Year theme: On**, **Valentine's theme: On**) to turn it off. It's saved on that device (`localStorage` key `crm-festive` = `off`). Click again to turn it back on.
-- **For everyone:** Settings → System → **Festive themes** (bosses), setting key `festive_theme` in `config/data/settings.json`. It's on by default. When it's off, the festive files aren't loaded at all and the greeting stays normal.
+- **For everyone:** Settings → System → **Festive themes** (bosses), setting key `festive_theme` in `config/data/settings.local.json`. It's on by default. When it's off, the festive files aren't loaded at all and the greeting stays normal.
 - **Preview** at any time of year by adding `?season=christmas`, `?season=newyear` or `?season=valentine` to any page address. The Valentine's preview also shows the heart burst. This works even when the setting is off.
 
 ## How it works
@@ -53,4 +53,4 @@ The themes work on every page that uses the shared page head, including Login, a
 
 ## Deploying
 
-No database change is needed. Upload `includes/seasonal.php`, `includes/ui.php`, `includes/app_settings.php`, `assets/css/seasonal.css`, `assets/js/seasonal.js` and `assets/css/icons.css` (adds `bi-snowflake` and `bi-heart`), plus `pages/settings.php` and `pages/Boss_dashboard.php`. `includes/ui.php` only loads `seasonal.php` if it exists, so uploading `ui.php` first can't break pages. Don't upload `config/data/settings.json`, because that would reset the live switches.
+No database change is needed. Upload `includes/seasonal.php`, `includes/ui.php`, `includes/app_settings.php`, `assets/css/seasonal.css`, `assets/js/seasonal.js` and `assets/css/icons.css` (adds `bi-snowflake` and `bi-heart`), plus `pages/settings.php` and `pages/Boss_dashboard.php`. `includes/ui.php` only loads `seasonal.php` if it exists, so uploading `ui.php` first can't break pages. The live switches are in `config/data/settings.local.json`, which uploads never touch.

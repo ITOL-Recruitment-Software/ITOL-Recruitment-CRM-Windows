@@ -13,7 +13,7 @@ The CRM is plain PHP 8.1 with mysqli and no framework. Each page is one PHP file
 | `actions/` | JSON (and file-download) endpoints called by the pages with `fetch()`. Also `actions/uploads/`, where uploaded candidate files are stored. |
 | `includes/` | Shared PHP modules: layout, sidebar, settings, notifications, tasks, reports data and so on. See [Shared modules](#shared-modules-in-includes). |
 | `middleware/` | `CsrfToken.php` (CSRF tokens, used everywhere) and `Middleware.php` (a generic CSRF guard; not currently used by any page). |
-| `config/` | `config.php` (bootstrap: constants, `.env`, desktop-only check, database connection), `.env.example`, and `data/settings.json` (the switches saved from Settings). The real `config/.env` is never committed. |
+| `config/` | `config.php` (bootstrap: constants, `.env`, desktop-only check, database connection), `.env.example`, and `data/settings.local.json` (the switches saved from Settings; server only, not in git; `data/settings.json` is the old copy it was moved from). The real `config/.env` is never committed. |
 | `assets/css/`, `assets/js/`, `assets/img/` | Stylesheets, scripts and images. See [Front-end assets](#front-end-assets). |
 | `database/migrations/` | SQL files to run on the database, in date order. See [database.md](database.md#migrations). |
 | `api/` | `jobs.php` (a job-board scraper API) and `gemini-chat.php` (an AI chat endpoint). Neither is linked from any page at the moment. `gemini-chat.php` writes to a `crm_ai_chat` table that no migration creates. |
@@ -192,7 +192,7 @@ How to add one: [how-to.md → Icons](how-to.md#add-or-change-an-icon).
 | Bank holidays | `<system temp>/abs_dash_cache/bank_holidays.json` | 1 day; built-in list if GOV.UK can't be reached |
 | GitHub profile data | `<system temp>/abs_dash_cache/github/<username>.json` | 6 hours; a new fetch at most every 10 minutes per user ([features/github.md](features/github.md)) |
 | `api/jobs.php` rate limits | `<system temp>/abs_rl/` | 60 seconds |
-| CRM switches | `config/data/settings.json` | Until changed in Settings |
+| CRM switches | `config/data/settings.local.json` (server only) | Until changed in Settings |
 | Uploaded files | `actions/uploads/contact_<id>/` | Permanent |
 | PHP sessions | PHP's session folder | PHP default |
 

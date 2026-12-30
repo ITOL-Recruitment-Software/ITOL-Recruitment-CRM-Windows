@@ -25,7 +25,7 @@ The CRM couldn't connect to the database. The log says `CRM DB connection failed
 
 ### "The CRM is closed for maintenance"
 
-Maintenance mode is on. A boss can sign in and turn it off in Settings → System. If no boss can sign in, edit `config/data/settings.json` on the server and set `"maintenance_mode": false`.
+Maintenance mode is on. A boss can sign in and turn it off in Settings → System. If no boss can sign in, edit `config/data/settings.local.json` on the server and set `"maintenance_mode": false`.
 
 ### "Desktop app required" in a browser
 
