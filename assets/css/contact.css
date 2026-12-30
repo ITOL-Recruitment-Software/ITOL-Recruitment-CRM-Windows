@@ -1501,3 +1501,24 @@ html[data-theme="dark"] .glass-card.placement-card {
     background: linear-gradient(135deg, rgba(6, 78, 59, 0.55), rgba(17, 24, 39, 0.96)) !important;
     border-color: rgba(16, 185, 129, 0.3) !important;
 }
+
+/* Recent Notes: long links or words wrap, so the Delete button stays next to the note */
+.pv-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+.pv-note__body {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.pv-note__del {
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+html[data-theme="dark"] .pv-note { border-bottom-color: rgba(255, 255, 255, 0.08); }
