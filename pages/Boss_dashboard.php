@@ -428,7 +428,7 @@ if ($isBoss) {
 
 $recentNotes = [];
 $rnRes = $conn->query("
-    SELECT n.content, n.title, n.created_by, n.date, c.name, c.surname, c.id AS contact_id
+    SELECT n.id, n.content, n.title, n.created_by, n.date, c.name, c.surname, c.id AS contact_id
     FROM notes n JOIN contacts c ON c.id=n.contact_id
     WHERE $whereJ ORDER BY n.date DESC LIMIT 6
 ");
@@ -1365,13 +1365,14 @@ $job_sites = [
                     <?php foreach ($recentNotes as $n):
                         $nMeta = array_filter([(string) ($n['created_by'] ?? ''), !empty($n['date']) ? date('j M, H:i', strtotime($n['date'])) : '']);
                     ?>
-                    <li class="dt-feed__item">
+                    <li class="dt-feed__item" data-note-id="<?= (int) $n['id'] ?>">
                         <span class="dt-avatar"><?= htmlspecialchars(strtoupper(mb_substr($n['name'] ?? '', 0, 1) . mb_substr($n['surname'] ?? '', 0, 1))) ?></span>
                         <div class="dt-feed__body">
                             <div class="dt-feed__top">
                                 <a href="contact_preview.php?id=<?= (int) $n['contact_id'] ?>"><?= htmlspecialchars($n['name'] . ' ' . $n['surname']) ?></a>
                                 <?php if (!empty($n['title'])): ?><span class="dt-tag"><?= htmlspecialchars($n['title']) ?></span><?php endif; ?>
                                 <span class="dt-feed__meta"><?= htmlspecialchars(implode(' · ', $nMeta)) ?></span>
+                                <button type="button" class="dt-note-del" data-note-del="<?= (int) $n['id'] ?>" aria-label="Delete this note about <?= htmlspecialchars($n['name'] . ' ' . $n['surname']) ?>">Delete</button>
                             </div>
                             <p><?= htmlspecialchars(mb_substr($n['content'] ?? '', 0, 160)) ?><?= mb_strlen($n['content'] ?? '') > 160 ? '…' : '' ?></p>
                         </div>
@@ -1492,6 +1493,40 @@ document.querySelectorAll('.dash-tab').forEach(btn => {
             setTimeout(() => {
                 Object.values(Chart.instances || {}).forEach(c => c.resize());
             }, 50);
+        }
+    });
+});
+
+// ── Delete a note (Activity → Latest notes) ─────────────
+document.querySelectorAll('[data-note-del]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+        if (!confirm('Delete this note? This cannot be undone.')) return;
+        btn.disabled = true;
+        btn.textContent = 'Deleting…';
+        try {
+            const body = new URLSearchParams({ note_id: btn.dataset.noteDel, csrf_token: csrfToken });
+            const res = await fetch('../actions/delete_note.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': csrfToken },
+                body
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) throw new Error(data.error || 'The note could not be deleted.');
+            const item = btn.closest('.dt-feed__item');
+            const list = item.parentElement;
+            item.remove();
+            if (!list.querySelector('.dt-feed__item')) {
+                const empty = document.createElement('div');
+                empty.className = 'home-empty';
+                const p = document.createElement('p');
+                p.textContent = 'No notes yet.';
+                empty.appendChild(p);
+                list.replaceWith(empty);
+            }
+        } catch (e) {
+            alert(e.message || 'The note could not be deleted. Please try again.');
+            btn.disabled = false;
+            btn.textContent = 'Delete';
         }
     });
 });

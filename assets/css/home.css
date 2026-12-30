@@ -964,3 +964,21 @@ html[data-theme="dark"] .dt-avatar--online::after { border-color: #111827; }
 html[data-theme="dark"] .dt-tag { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
 html[data-theme="dark"] a.dt-row:hover,
 html[data-theme="dark"] .dt-table tbody tr:hover td { background: rgba(45, 212, 191, 0.06); }
+
+/* Delete button on Activity → Latest notes */
+.dt-note-del {
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: #ffffff;
+    color: #b91c1c;
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.dt-note-del:hover { background: #fef2f2; border-color: #fca5a5; }
+.dt-note-del:focus-visible { outline: 2px solid #ef4444; outline-offset: 2px; }
+.dt-note-del:disabled { opacity: 0.6; cursor: default; }
+html[data-theme="dark"] .dt-note-del { background: transparent; border-color: rgba(255, 255, 255, 0.14); color: #fca5a5; }
+html[data-theme="dark"] .dt-note-del:hover { background: rgba(239, 68, 68, 0.12); border-color: rgba(252, 165, 165, 0.5); }

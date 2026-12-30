@@ -152,6 +152,9 @@ $note = $src('actions/update_note.php');
 $check(str_contains($note, "note_type_set(\$conn, \$noteId, (int) (\$_POST['note_type'] ?? 0))"), 'note type saved with the note');
 $check(!str_contains($note, 'ALTER') && str_contains($note, 'INSERT INTO notes (contact_id, title, content, created_by)'), 'notes insert unchanged');
 $check(str_contains($src('actions/delete_note.php'), 'note_type_forget($conn, $noteId)'), 'deleting a note forgets its type');
+$check(str_contains($src('actions/delete_note.php'), "strtolower(trim((string) (\$_SESSION['role'] ?? 'staff')))"), 'note delete: staff check ignores capitals in the role');
+$dashSrc = $src('pages/Boss_dashboard.php');
+$check(str_contains($dashSrc, 'data-note-del=') && str_contains($dashSrc, "fetch('../actions/delete_note.php'") && str_contains($dashSrc, 'SELECT n.id, n.content'), 'dashboard notes feed has a Delete button that uses delete_note.php');
 
 $tagAction = $src('actions/contact_tags.php');
 $check(str_contains($tagAction, 'CsrfToken::verify') && str_contains($tagAction, "\$role !== 'boss'") && str_contains($tagAction, 'tags_can_edit('), 'tag action: CSRF, boss-only bulk, staff own only');
