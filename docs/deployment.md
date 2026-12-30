@@ -6,7 +6,7 @@ The Windows app and the download website are released separately: see [ci-and-re
 
 ## Before you deploy
 
-1. The change is merged into `main` through an approved pull request, and **CI result** is green.
+1. The change is merged into `main` through an approved pull request, and **CI result** is green. With the automatic deploy turned on (Option C), the rest of this list and the order of work below happen by themselves, except running migrations.
 2. Note the commit you are deploying (`git log -1 --format=%h`) and the one currently live, so you can go back.
 3. **Back up** the database (cPanel → Backup, or phpMyAdmin → Export) and the server files, including `actions/uploads/` and `config/`.
 4. Deploy to a staging copy first if you have one, and click through the pages you changed.
@@ -14,7 +14,7 @@ The Windows app and the download website are released separately: see [ci-and-re
 ## Order of work
 
 1. **Run new migrations first.** Check `database/migrations/` for files added since the last deployment and run them in date order ([database.md → Migrations](database.md#migrations)). They are safe to repeat. Running them first means new code never meets a missing table. The newer features also cope with a missing table ("not set up yet"), but older code does not.
-2. **Put the files on the server** (either way below).
+2. **Put the files on the server** (one of the ways below).
 3. **Check** the pages you changed, while signed in as a boss and as a staff member. Then look at the error log (below) for new entries.
 4. If you changed CSS or JavaScript, there is nothing to clear: pages add `?v=<file modified time>` to their own assets. Ask users to press F5 if something looks stale.
 
@@ -34,6 +34,40 @@ Upload changed and **new** files with cPanel File Manager or SFTP, keeping the f
 - Upload `includes/` and `assets/` before `pages/` and `actions/`.
 - Delete files marked `D` from the server too.
 
+### Option C: automatic deploy (GitHub Action)
+
+`.github/workflows/deploy-live.yml` puts every merge live by itself. When **CI** passes on a new commit on `main`, it signs in to the server over FTP and runs `tools/deploy-live.sh`, which:
+
+- reads `.deploy-sha` in the CRM folder on the server: the commit that is live now;
+- uploads only the files that changed since then, `includes/`, `assets/`, `middleware/` and `config/` first, and deletes the files that were deleted in git;
+- then writes the new commit to `.deploy-sha`. If anything fails, `.deploy-sha` stays as it was, and the next run (or **Re-run jobs**) sends the same files again.
+
+It never runs database migrations. If an update adds a file in `database/migrations/`, nothing is uploaded and the run fails with the list of files. Back up the database, run them in phpMyAdmin (in date order), then open **Actions → Deploy to live → Run workflow**, tick **I have run this update's database migrations on live** and run it.
+
+It never uploads or deletes `config/.env`, `config/data/settings.json`, `config/data/settings.local.json`, `actions/uploads/` (except its `.htaccess`), or the parts of the repository that aren't the CRM: `.github/`, `desktop/`, `website/`, `tests/`, `tools/`, `docs/`, `database/`, `design/`, `README.md`, `LICENSE`, `package.json` and `package-lock.json`. Files on the server that aren't in git, such as `error_log`, are never touched.
+
+Until the secrets below exist, the workflow does nothing (the run says "Automatic deploy is off"), so deploying by hand still works.
+
+#### Turning it on
+
+1. **cPanel → FTP Accounts:** create an account (for example `deploy`) whose **Directory** is the CRM's folder (the document root of `crm.itonlinelearning.com`). Giving it only that folder means it can't reach anything else on the hosting.
+2. **GitHub → the repository → Settings → Secrets and variables → Actions → Secrets:** add
+   - `FTP_SERVER`: the FTP host cPanel shows under **Configure FTP Client** (for example `ftp.itonlinelearning.com`, or the server's own name);
+   - `FTP_USERNAME`: the full account name, for example `deploy@itonlinelearning.com`;
+   - `FTP_PASSWORD`: its password.
+3. Optional, on the **Variables** tab of the same page:
+   - `FTP_REMOTE_DIR`: the CRM's folder as that FTP account sees it. Leave it out when the account's directory is the CRM folder (the default is `/`).
+   - `FTP_PROTOCOL`: `ftps` (the default: FTP with TLS, so the password and files are encrypted) or `ftp` only if the host has no TLS.
+   - `FTP_SSL_VERIFY`: `no` only if the run says the certificate can't be checked because it is issued to the server's own name. Better: set `FTP_SERVER` to the name on the certificate.
+4. **The first deploy:** the server has no `.deploy-sha` yet, so the automatic run stops and asks for this step.
+   - Back up the server files and the database, and run any migrations the live database is missing.
+   - **Actions → Deploy to live → Run workflow**, tick **Dry run** first to see the list, then run it again with **First deploy** ticked. It uploads every CRM file from `main` (never the files listed above).
+   - From then on, every merge goes live by itself after CI.
+
+Every run's summary page lists the files it sent and deleted. To see what a run would do without changing anything, run it by hand with **Dry run** ticked.
+
+To turn it off, delete the `FTP_PASSWORD` secret (or disable the workflow under **Actions**). To roll back, revert the pull request on GitHub (**Revert** on the merged PR, then merge the revert PR): the automatic deploy puts the old files back like any other update. If you roll back by hand instead (Option A or B), delete `.deploy-sha` on the server afterwards: the automatic deploy then stops until you run a new **First deploy**.
+
 ### Never overwrite on the server
 
 | Path | Why |
@@ -42,6 +76,7 @@ Upload changed and **new** files with cPanel File Manager or SFTP, keeping the f
 | `config/data/settings.local.json` | The live Settings switches (maintenance mode, staff exports, who's online, audit log and so on). It is only on the server (in `.gitignore`), so a `git pull` or an upload never touches it. It is made by itself the first time the CRM runs with this change, from the old `config/data/settings.json`. Back it up with the server files. |
 | `actions/uploads/` | Candidate files (personal data). Only `actions/uploads/.htaccess` comes from git. |
 | `error_log` files | Server logs |
+| `.deploy-sha` | The commit that is live, written by the automatic deploy (Option C). |
 
 ### Files added in recent releases
 
@@ -89,10 +124,13 @@ Root `.htaccess`:
 | `Options -Indexes` | No folder listings |
 | `<FilesMatch "^\.env">` deny | `.env` files can't be downloaded |
 | `<FilesMatch "^(error_log|php_errors?\.log)$">` deny | Logs can't be read from the web |
+| `<Files ".deploy-sha">` deny | The live commit (automatic deploy) can't be read from the web |
 | `RedirectMatch 302 … /download/windows/app` | The Windows installer link (newest published GitHub Release). Handled by Apache, so desktop-only mode never blocks it. |
 | `ErrorDocument 400…503` | Branded error pages in `pages/errors/`. If the CRM ever moves into a subfolder, change these paths (there's a commented example). |
 | Force HTTPS (commented out) | Uncomment on a server where HTTPS isn't already forced |
 | cPanel PHP handler block | Sets PHP 8.1. Managed by cPanel's MultiPHP Manager; don't edit by hand. |
+
+`config/data/.htaccess` denies all direct access to the Settings files.
 
 `actions/uploads/.htaccess` denies all direct access to uploaded files (they are served only through `actions/download_file.php` to signed-in users), blocks server-side scripts, and forces HTML/SVG/XML to download. Never delete it.
 

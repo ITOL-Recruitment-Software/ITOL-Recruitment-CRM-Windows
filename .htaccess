@@ -11,6 +11,11 @@ AddDefaultCharset UTF-8
     Require all denied
 </FilesMatch>
 
+# The live commit, written by the automatic deploy (tools/deploy-live.sh)
+<Files ".deploy-sha">
+    Require all denied
+</Files>
+
 # PHP error logs written next to scripts on cPanel (paths and messages)
 <FilesMatch "^(error_log|php_errors?\.log)$">
     Require all denied

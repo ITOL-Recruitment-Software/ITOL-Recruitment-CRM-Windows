@@ -1,0 +1,97 @@
+name: Deploy to live
+
+# Uploads the CRM (PHP) to the live cPanel server over FTP after every merge
+# to main, once CI has passed on that commit. Only changed files are sent
+# (tools/deploy-live.sh). Does nothing until the FTP secrets are added.
+# Never runs database migrations: an update with a new one stops and asks
+# for them to be run first. See docs/deployment.md, "Automatic deploy".
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      migrations_done:
+        description: "I have run this update's database migrations on live"
+        type: boolean
+        default: false
+      first_deploy:
+        description: "First deploy: upload every file (only when the server has no .deploy-sha)"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Dry run: only list what would change"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One deploy at a time, in order; a new merge waits for the running deploy.
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to live
+    runs-on: ubuntu-latest
+    # After a merge: only when CI passed on a push to main in this repository.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      FTP_REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR }}
+      FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL }}
+      FTP_SSL_VERIFY: ${{ vars.FTP_SSL_VERIFY }}
+    steps:
+      - name: Check the FTP secrets are set
+        id: secrets
+        shell: bash
+        run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$LFTP_PASSWORD" ]; then
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+            echo "Automatic deploy is off: add the FTP_SERVER, FTP_USERNAME and FTP_PASSWORD secrets to turn it on (docs/deployment.md)." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the commit to deploy
+        if: steps.secrets.outputs.ready == 'yes'
+        uses: actions/checkout@v4
+        with:
+          # Full history, to work out what changed since the live commit.
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Install lftp
+        if: steps.secrets.outputs.ready == 'yes'
+        run: sudo apt-get update -q && sudo apt-get install -y -q lftp
+
+      - name: Upload changed files
+        if: steps.secrets.outputs.ready == 'yes'
+        shell: bash
+        env:
+          NEW_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          MIGRATIONS_DONE: ${{ inputs.migrations_done && 'yes' || 'no' }}
+          FIRST_DEPLOY: ${{ inputs.first_deploy && 'yes' || 'no' }}
+          DRY_RUN: ${{ inputs.dry_run && 'yes' || 'no' }}
+          PLAN_FILE: ${{ runner.temp }}/deploy-plan.txt
+        run: |
+          status=0
+          bash tools/deploy-live.sh || status=$?
+          {
+            echo '### Deploy to live'
+            echo '```'
+            cat "$PLAN_FILE" 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
