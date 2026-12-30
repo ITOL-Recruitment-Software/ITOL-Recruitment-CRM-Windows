@@ -23,7 +23,7 @@ From top to bottom:
 | **Activity tab** | The latest notes (student, note type, who wrote it and when), each with a **Delete** button (asks first; uses `actions/delete_note.php`, so staff can only delete notes on their own students). On the right: who is online now (when Settings → *Show who is online* is on; developers left out) and the newest students | Everyone |
 | **Team tab** | Team totals (advisors, students, active, placed, placement rate) and the advisor leaderboard: the top 10 advisors by placements, then active students, with each advisor's placement rate | Bosses only |
 
-**Layout of the Dashboard tab:** Key numbers run across the top. Below them is a main column (My progress, My tasks, Custom cards, Students by detail) and, on the right, a rail (Coming up this week, Needs attention, UK job boards, Job market headlines). Under 1180px wide the rail moves under the main column. `dash_columns()` in `includes/dashboard_cards.php` decides which column a block goes in (`DASH_RAIL`).
+**Layout of the Dashboard tab:** Key numbers run across the top. Below them is a main column (Ivy: needs attention when [Ivy](ivy.md) is on, My progress, My tasks, Custom cards, Students by detail) and, on the right, a rail (Coming up this week, Needs attention, UK job boards, Job market headlines). Under 1180px wide the rail moves under the main column. `dash_columns()` in `includes/dashboard_cards.php` decides which column a block goes in (`DASH_RAIL`).
 
 The boss can hide and reorder the Dashboard tab's blocks per role in Settings → Dashboard. With nothing set, the order is as in the table above, with custom cards after Coming up this week. See [dashboard-cards.md](dashboard-cards.md).
 

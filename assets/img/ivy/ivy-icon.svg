@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Ivy">
+  <title>Ivy</title>
+  <defs><linearGradient id="ivyi" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1FB08F"/><stop offset="1" stop-color="#7B5BA8"/></linearGradient></defs>
+  <path d="M60 92 Q62 104 70 114" fill="none" stroke="#5E8C9C" stroke-width="5" stroke-linecap="round"/>
+  <path d="M60 8 Q70 24 78 38 Q94 34 108 44 Q100 58 88 64 Q100 76 96 88 Q78 96 60 92 Q42 96 24 88 Q20 76 32 64 Q20 58 12 44 Q26 34 42 38 Q50 24 60 8 Z" fill="url(#ivyi)"/>
+    <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".92">
+      <path d="M60 86 L60 24"/><path d="M60 70 Q80 58 98 48"/><path d="M60 70 Q40 58 22 48"/>
+      <path d="M60 84 Q75 84 87 80"/><path d="M60 84 Q45 84 33 80"/></g>
+  <path d="M103 4 Q104.8 12.2 113 14 Q104.8 15.8 103 24 Q101.2 15.8 93 14 Q101.2 12.2 103 4 Z" fill="#7B5BA8"/>
+</svg>

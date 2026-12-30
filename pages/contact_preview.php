@@ -129,6 +129,19 @@ $contact = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 if (!$contact) die("Contact not found.");
 
+// Ivy (Settings → System → Ivy): summary, flags, next step, job ideas, draft message.
+require_once __DIR__ . '/../includes/ivy.php';
+$ivyPv = null;
+$ivyPvOn = ivy_enabled();
+if ($ivyPvOn) {
+    try {
+        $ivyPv = ivy_for_contact($conn, (int) $id);
+    } catch (Throwable $e) {
+        error_log('contact preview: ivy: ' . $e->getMessage());
+        $ivyPvOn = false;
+    }
+}
+
 // Workflow steps for this student's course (Settings → Workflow & messages).
 // Until the boss changes them these are the usual 10 steps, as before.
 $default_steps = wf_step_names_for($conn, (string) ($contact['course'] ?? ''));
@@ -369,6 +382,7 @@ usort($timeline, function ($a, $b) {
     <link rel="stylesheet" href="../assets/css/contact.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/contact.css'); ?>">
     <link rel="stylesheet" href="<?= crm_asset_url('css/github.css') ?>">
     <link rel="stylesheet" href="<?= crm_asset_url('css/custom-fields.css') ?>">
+    <?php if ($ivyPvOn): ?><link rel="stylesheet" href="<?= crm_asset_url('css/ivy.css') ?>"><?php endif; ?>
     <style>
 /* Tags, note types and required-before-Placed (Settings → Lists & tags) */
 .pv-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
@@ -693,6 +707,58 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                 ?>
             </div>
         </div>
+
+        <?php if ($ivyPvOn): ?>
+        <!-- Ivy -->
+        <section class="glass-card ivy-panel" id="ivy" aria-labelledby="ivy-pv-title">
+            <header class="ivy-panel__head">
+                <h3 id="ivy-pv-title" class="ivy-title"><img src="../assets/img/ivy/ivy-icon.svg" alt="" width="24" height="24"> Ivy</h3>
+                <span class="ivy-panel__note">Suggestions from your CRM's own history. Check before acting.</span>
+            </header>
+            <?php if (!$ivyPv): ?>
+                <p class="ivy-panel__empty">Ivy only looks at students still being worked with. <?= $isPlaced ? 'This student is placed.' : 'This student is opted out or no longer active.' ?></p>
+            <?php else: ?>
+                <p class="ivy-panel__summary"><?= htmlspecialchars($ivyPv['summary']) ?></p>
+                <div class="ivy-panel__grid">
+                    <div>
+                        <h4>Needs attention</h4>
+                        <?php if (!$ivyPv['flags']): ?>
+                            <p class="ivy-panel__ok">Nothing flagged. On track.</p>
+                        <?php else: ?>
+                            <ul class="ivy-flags">
+                                <?php foreach ($ivyPv['flags'] as $f): ?>
+                                <li><?= ivy_chip($f) ?> <span><?= htmlspecialchars($f['text']) ?></span></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                        <?php if ($ivyPv['next']): ?>
+                            <h4>Next step</h4>
+                            <p class="ivy-panel__next"><?= htmlspecialchars($ivyPv['next']) ?></p>
+                        <?php endif; ?>
+                    </div>
+                    <div>
+                        <h4>Roles to look at</h4>
+                        <?php if ($ivyPv['jobs']): ?>
+                            <ul class="ivy-jobs">
+                                <?php foreach ($ivyPv['jobs'] as $j): ?>
+                                <li><span><?= htmlspecialchars($j['title']) ?></span><small><?= (int) $j['placed'] ?> placed</small></li>
+                                <?php endforeach; ?>
+                            </ul>
+                            <p class="ivy-panel__hint">Roles past <?= htmlspecialchars(trim((string) $contact['course'])) ?> students were placed in.</p>
+                        <?php else: ?>
+                            <p class="ivy-panel__hint">Ivy hasn't seen placements with a job title on this course yet.</p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <details class="ivy-draft">
+                    <summary>Draft a check-in message</summary>
+                    <p class="ivy-panel__hint">A starting point to adapt. Ivy never sends anything.</p>
+                    <textarea id="ivy-draft-text" rows="8" aria-label="Draft check-in message"><?= htmlspecialchars($ivyPv['draft'] . "\n" . ($userData['username'] ?? '')) ?></textarea>
+                    <button type="button" class="edit-btn" data-ivy-copy="ivy-draft-text">Copy</button>
+                </details>
+            <?php endif; ?>
+        </section>
+        <?php endif; ?>
 
         <div class="dashboard-main-grid">
 
@@ -1736,5 +1802,6 @@ async function toggleStep(contactId, stepName, currentStatus) {
 <?php if ($pvCanTag): ?><script src="<?= crm_asset_url('js/contact-tags.js') ?>"></script><?php endif; ?>
 <?php if ($pvMessages): ?><script src="<?= crm_asset_url('js/message-templates.js') ?>"></script><?php endif; ?>
 <script src="<?= crm_asset_url('js/cv-versions.js') ?>"></script>
+<?php if ($ivyPvOn): ?><script src="<?= crm_asset_url('js/ivy.js') ?>"></script><?php endif; ?>
 </body>
 </html>

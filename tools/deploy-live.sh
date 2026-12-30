@@ -6,7 +6,7 @@
 # server in .deploy-sha), and deletes files that were deleted in git. Run by
 # .github/workflows/deploy-live.yml; see docs/deployment.md.
 #
-# Never touches the server-only files: config/.env, config/data/settings.local.json,
+# Never touches the server-only files: config/.env, config/data/settings.local.json, config/data/ivy_learned.json,
 # actions/uploads/ (candidate files), error_log files. Only files tracked in
 # git, and not in EXCLUDE, are ever uploaded or deleted. Before changing
 # anything it checks the target folder is the CRM (has pages/ and includes/).
@@ -50,7 +50,7 @@ set -euo pipefail
 EXCLUDE=(
   '.github/*' 'desktop/*' 'website/*' 'tests/*' 'tools/*' 'docs/*' 'database/*' 'design/*'
   '.gitignore' 'README.md' 'LICENSE' 'package.json' 'package-lock.json'
-  'config/.env' 'config/.env.*' 'config/data/settings.json' 'config/data/settings.local.json'
+  'config/.env' 'config/.env.*' 'config/data/settings.json' 'config/data/settings.local.json' 'config/data/ivy_learned.json'
   'actions/uploads/*'
 )
 # Allowed even though a pattern above matches: the uploads folder's protection rules.

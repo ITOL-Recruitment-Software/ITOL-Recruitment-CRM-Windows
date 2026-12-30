@@ -193,6 +193,7 @@ How to add one: [how-to.md → Icons](how-to.md#add-or-change-an-icon).
 | GitHub profile data | `<system temp>/abs_dash_cache/github/<username>.json` | 6 hours; a new fetch at most every 10 minutes per user ([features/github.md](features/github.md)) |
 | `api/jobs.php` rate limits | `<system temp>/abs_rl/` | 60 seconds |
 | CRM switches | `config/data/settings.local.json` (server only) | Until changed in Settings |
+| What Ivy learned | `config/data/ivy_learned.json` (server only, numbers only) | 6 hours, or Settings → Relearn now ([features/ivy.md](features/ivy.md)) |
 | Uploaded files | `actions/uploads/contact_<id>/` | Permanent |
 | PHP sessions | PHP's session folder | PHP default |
 

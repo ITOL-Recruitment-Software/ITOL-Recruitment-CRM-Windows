@@ -21,6 +21,7 @@ require_once __DIR__ . '/crm_lists.php';
 /** Blocks of the Dashboard tab, in the standard order. 'half' blocks sit side by side when next to each other. */
 const DASH_SECTIONS = [
     'numbers' => ['label' => 'Key numbers', 'hint' => 'Active students, placed, deadlines in 14 days, open tasks', 'half' => false],
+    'ivy'     => ['label' => 'Ivy: needs attention', 'hint' => 'Students who need a look, why, and a next step (only when Ivy is on in System)', 'half' => false],
     'tasks'   => ['label' => 'My tasks', 'hint' => 'Their next six open tasks', 'half' => true],
     'week'    => ['label' => 'Coming up this week', 'hint' => 'Deadlines, tasks and bank holidays, with the Needs attention links', 'half' => true],
     'cards'   => ['label' => 'Custom cards', 'hint' => 'The custom cards for this role (below)', 'half' => false],

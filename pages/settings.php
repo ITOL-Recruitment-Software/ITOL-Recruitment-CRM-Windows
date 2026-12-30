@@ -404,11 +404,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             error_log('settings: two-step: ' . $e->getMessage());
             settings_flash('Could not save. Please try again.', 'error');
         }
+    } elseif ($action === 'ivy_relearn') {
+        $redirectTab = 'system';
+        try {
+            require_once __DIR__ . '/../includes/ivy.php';
+            ivy_model($conn, true);
+            settings_flash('Ivy has relearned from your database.', 'success');
+        } catch (Throwable $e) {
+            error_log('settings: ivy relearn: ' . $e->getMessage());
+            settings_flash('Ivy could not relearn. Please try again.', 'error');
+        }
     } elseif ($action === 'save_settings') {
         $scope = (string) ($_POST['scope'] ?? 'system');
-        $keys  = $scope === 'security'
-            ? ['audit_log_enabled', 'remember_me_enabled']
-            : ['maintenance_mode', 'allow_staff_exports', 'show_online_status', 'festive_theme'];
+        $keys  = match ($scope) {
+            'security' => ['audit_log_enabled', 'remember_me_enabled'],
+            'ivy'      => ['ivy_enabled'],
+            default    => ['maintenance_mode', 'allow_staff_exports', 'show_online_status', 'festive_theme'],
+        };
         $redirectTab = $scope === 'security' ? 'security' : 'system';
         $before = crm_settings();
         $after  = $before;
@@ -1009,6 +1021,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?= @filemtime(__DIR__ . '/../assets/css/dashboard.css') ?: time() ?>">
     <link rel="stylesheet" href="../assets/css/settings.css?v=<?= @filemtime(__DIR__ . '/../assets/css/settings.css') ?: time() ?>">
     <link rel="stylesheet" href="<?= crm_asset_url('css/badges.css') ?>">
+    <link rel="stylesheet" href="<?= crm_asset_url('css/ivy.css') ?>">
 <?= crm_head_assets() ?>
 </head>
 <body>
@@ -2187,6 +2200,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
     <?php if ($activeTab === 'system'): ?>
     <!-- ════════════ SYSTEM ════════════ -->
     <div class="set-grid">
+        <div class="set-stack">
         <section class="set-card">
             <div class="set-toolbar">
                 <div>
@@ -2215,6 +2229,58 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
                 </div>
             </form>
         </section>
+
+        <section class="set-card ivy-settings" id="ivy">
+            <div class="set-toolbar">
+                <div class="ivy-settings__title">
+                    <img src="../assets/img/ivy/ivy-icon.svg" alt="" width="30" height="30">
+                    <div>
+                        <h2>Ivy</h2>
+                        <p class="set-muted">The CRM's assistant. It learns only from this CRM's own database and never connects to the internet.</p>
+                    </div>
+                </div>
+            </div>
+            <form method="POST" class="set-switches">
+                <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                <input type="hidden" name="action" value="save_settings">
+                <input type="hidden" name="scope" value="ivy">
+                <?php settings_switch('ivy_enabled', 'Turn on Ivy',
+                    'Adds "Ivy: needs attention" to the dashboard (students who need a look, why, and a next step) and an Ivy panel on each student page with a summary, roles past students on the same course were placed in, and a check-in message to adapt. Staff see only their own students.',
+                    $settings['ivy_enabled'], 'bi-stars'); ?>
+                <div class="set-actions">
+                    <button type="submit" class="set-btn set-btn--primary">Save</button>
+                </div>
+            </form>
+            <?php if ($settings['ivy_enabled']):
+                require_once __DIR__ . '/../includes/ivy.php';
+                try { $ivyModel = ivy_model($conn); } catch (Throwable $e) { $ivyModel = null; error_log('settings: ivy: ' . $e->getMessage()); }
+                if ($ivyModel): ?>
+            <div class="ivy-learned">
+                <h3>What Ivy has learned</h3>
+                <ul>
+                    <li><span>Placed students learned from</span><strong><?= (int) $ivyModel['placed_used'] ?></strong></li>
+                    <li><span>"Gone quiet" after</span><strong><?= (int) $ivyModel['quiet_days'] ?> days without a note
+                        <?= $ivyModel['quiet_source'] === 'learned'
+                            ? '(learned from ' . (int) $ivyModel['quiet_gaps'] . ' gaps between notes of ' . (int) $ivyModel['quiet_students'] . ' placed students)'
+                            : '(standard: Ivy needs notes on at least ' . IVY_MIN_STUDENTS . ' placed students to learn this)' ?></strong></li>
+                    <li><span>Usual time to placement</span><strong><?php
+                        if ($ivyModel['pace']) {
+                            echo $h(implode(', ', array_map(static fn($k, $p) => ucwords($k) . ': day ' . $p['median_days'], array_keys($ivyModel['pace']), $ivyModel['pace'])));
+                        } else {
+                            echo 'Not learned yet (needs ' . IVY_MIN_COURSE . ' placed students on a course)';
+                        } ?></strong></li>
+                    <li><span>Courses with placed roles</span><strong><?= count($ivyModel['jobs']) ?></strong></li>
+                    <li><span>Last learned</span><strong><?= $h(date('j M Y, H:i', strtotime((string) $ivyModel['learned_at']) ?: time())) ?> (every 6 hours)</strong></li>
+                </ul>
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="<?= $h($csrfToken) ?>">
+                    <input type="hidden" name="action" value="ivy_relearn">
+                    <button type="submit" class="set-btn">Relearn now</button>
+                </form>
+            </div>
+            <?php endif; endif; ?>
+        </section>
+        </div>
 
         <aside class="set-side">
             <section class="set-card">

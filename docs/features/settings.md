@@ -54,6 +54,7 @@ Switches saved in `config/data/settings.local.json` (`includes/app_settings.php`
 | **Allow staff exports** | `allow_staff_exports` | off | Non-bosses can export their own contacts and reports (`crm_can_export()`). Bosses can always export everything. |
 | **Show who is online** | `show_online_status` | on | Shows or hides "Staff Online Now" on the dashboard and in Settings |
 | **Festive themes** | `festive_theme` | on | Christmas (1–27 Dec), New Year (28 Dec – 3 Jan) and Valentine's (7–14 Feb) looks for everyone. Off: nothing festive loads. See [festive-themes.md](festive-themes.md) |
+| **Ivy** | `ivy_enabled` | off | Ivy on the dashboard and student pages. Learns only from this database, never connects to the internet. **What Ivy has learned** and **Relearn now** show under it. See [ivy.md](ivy.md) |
 
 If the server can't write to `config/data/`, saving says "Could not save: the server can't write to config/data/". Fix the folder permissions ([deployment.md](../deployment.md#folder-permissions)).
 

@@ -23,6 +23,7 @@ if (!function_exists('crm_settings_defaults')) {
             'audit_log_enabled'   => true,  // record user and settings changes
             'festive_theme'       => true,  // Christmas / New Year look in December and early January
             'remember_me_enabled' => false, // "Keep me signed in for 30 days" on the sign-in page
+            'ivy_enabled'         => false, // Ivy: needs attention, next steps (includes/ivy.php)
         ];
     }
 

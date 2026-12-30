@@ -256,6 +256,21 @@ $whereJ   = $isBoss ? "1=1" : "c.assigned_user = '$safeUser'";
 
 // Dashboard layout for this role and custom cards (Settings → Dashboard)
 $dashSections = dash_sections_for($conn, (string) $current_role);
+
+// Ivy: students needing attention (Settings → System → Ivy). Bosses see everyone, others their own.
+$ivyOn = false;
+$ivyList = [];
+if (in_array('ivy', $dashSections, true)) {
+    require_once __DIR__ . '/../includes/ivy.php';
+    if (ivy_enabled()) {
+        try {
+            $ivyList = ivy_attention($conn, $isBoss ? '' : (string) $username);
+            $ivyOn = true;
+        } catch (Throwable $e) {
+            error_log('dashboard: ivy: ' . $e->getMessage());
+        }
+    }
+}
 $dashCards = in_array('cards', $dashSections, true)
     ? dash_cards_for_user($conn, (string) $current_role, $isBoss, (string) $username, date('Y-m-d'))
     : [];
@@ -611,6 +626,7 @@ $job_sites = [
     <script src="<?= crm_asset_url('vendor/chartjs/chart.umd.min.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/dashboard.css'); ?>">
     <link rel="stylesheet" href="../assets/css/home.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/home.css'); ?>">
+    <?php if ($ivyOn): ?><link rel="stylesheet" href="<?= crm_asset_url('css/ivy.css') ?>"><?php endif; ?>
     <?php if ($bdSettings['enabled']): ?><link rel="stylesheet" href="<?= crm_asset_url('css/badges.css') ?>"><?php endif; ?>
     <style>
     .dash-panel {
@@ -980,6 +996,36 @@ $job_sites = [
             </a>
         </div>
         <?php $dashBlocks['numbers'] = ob_get_clean(); ob_start(); ?>
+        <?php if ($ivyOn): $ivyShow = array_slice($ivyList, 0, 8); ?>
+            <!-- Ivy: needs attention -->
+            <section class="dash-panel home-card ivy-card" aria-labelledby="ivy-dash-title">
+                <header class="home-card__head">
+                    <h3 id="ivy-dash-title" class="ivy-title"><img src="../assets/img/ivy/ivy-icon.svg" alt="" width="22" height="22"> Ivy: needs attention</h3>
+                    <span class="home-card__hint"><?= count($ivyList) ? count($ivyList) . ' ' . (count($ivyList) === 1 ? 'student' : 'students') . ($isBoss ? '' : ' of yours') : '' ?></span>
+                </header>
+                <?php if (!$ivyList): ?>
+                    <div class="home-empty"><p>Nothing needs your attention right now. Nice work.</p></div>
+                <?php else: ?>
+                    <ul class="ivy-list">
+                        <?php foreach ($ivyShow as $iv): ?>
+                        <li class="ivy-row">
+                            <div class="ivy-row__who">
+                                <a href="contact_preview.php?id=<?= (int) $iv['id'] ?>#ivy" class="ivy-row__name"><?= htmlspecialchars($iv['name'] !== '' ? $iv['name'] : 'Student #' . $iv['id']) ?></a>
+                                <?php if ($isBoss && $iv['advisor'] !== ''): ?><span class="ivy-row__advisor"><?= htmlspecialchars($iv['advisor']) ?></span><?php endif; ?>
+                            </div>
+                            <div class="ivy-row__flags"><?php foreach ($iv['flags'] as $f) { echo ivy_chip($f); } ?></div>
+                            <?php if ($iv['next']): ?><p class="ivy-row__next"><?= htmlspecialchars($iv['next']) ?></p><?php endif; ?>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php if (count($ivyList) > count($ivyShow)): ?>
+                        <p class="ivy-more"><?= count($ivyList) - count($ivyShow) ?> more. Ivy lists the most pressing first.</p>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <p class="ivy-foot">Learned from your own CRM history only. Hover a label to see why.</p>
+            </section>
+        <?php endif; ?>
+        <?php $dashBlocks['ivy'] = ob_get_clean(); ob_start(); ?>
             <!-- My tasks -->
             <section class="dash-panel home-card">
                 <header class="home-card__head">
