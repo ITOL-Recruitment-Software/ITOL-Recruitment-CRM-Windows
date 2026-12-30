@@ -23,7 +23,7 @@ The CRM is plain PHP 8.1 with mysqli and no framework. Each page is one PHP file
 | `js/xlsx.full.min.js`, `scripts/` | Not loaded by any page. |
 | `profileImages/` | Staff photos. Not referenced by the code; a user's picture is whatever URL is saved in `users.profile_pic`. |
 | `tests/` | PHP and Node tests. See [setup-local.md](setup-local.md#running-the-tests). |
-| `tools/` | Build helpers: icon builder, release-notes generator, debug PIN and app key steps, and `deploy-live.sh` (the automatic FTP deploy). |
+| `tools/` | Build helpers: icon builder, release-notes generator, debug PIN and app key steps, and `deploy-live.sh` (the automatic deploy over SSH or FTP). |
 | `desktop/` | The Electron Windows app. See [desktop-app.md](desktop-app.md). |
 | `website/` | The Vercel download site. See [download-website.md](download-website.md). |
 | `.github/` | Workflows, release notes, pull request template. See [ci-and-releases.md](ci-and-releases.md). |

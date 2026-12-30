@@ -1,8 +1,9 @@
 name: Deploy to live
 
-# Uploads the CRM (PHP) to the live cPanel server over FTP after every merge
-# to main, once CI has passed on that commit. Only changed files are sent
-# (tools/deploy-live.sh). Does nothing until the FTP secrets are added.
+# Uploads the CRM (PHP) to the live cPanel server after every merge to main,
+# once CI has passed on that commit, over SSH (SFTP) or FTP. Only changed
+# files are sent (tools/deploy-live.sh). Does nothing until the SSH (or FTP)
+# secrets are added; SSH is used when both are set.
 # Never runs database migrations: an update with a new one stops and asks
 # for them to be run first. See docs/deployment.md, "Automatic deploy".
 
@@ -45,6 +46,12 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      HAS_SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY != '' }}
+      SSH_PORT: ${{ vars.SSH_PORT }}
+      SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
       FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
       LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
@@ -52,15 +59,19 @@ jobs:
       FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL }}
       FTP_SSL_VERIFY: ${{ vars.FTP_SSL_VERIFY }}
     steps:
-      - name: Check the FTP secrets are set
+      - name: Check the deploy secrets are set
         id: secrets
         shell: bash
         run: |
-          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$LFTP_PASSWORD" ]; then
-            echo "ready=no" >> "$GITHUB_OUTPUT"
-            echo "Automatic deploy is off: add the FTP_SERVER, FTP_USERNAME and FTP_PASSWORD secrets to turn it on (docs/deployment.md)." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$HAS_SSH_KEY" = "true" ] && [ -n "$SSH_HOST" ] && [ -n "$SSH_USERNAME" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"; echo "method=ssh" >> "$GITHUB_OUTPUT"
+            echo "Deploying over SSH (SFTP)."
+          elif [ -n "$FTP_SERVER" ] && [ -n "$FTP_USERNAME" ] && [ -n "$LFTP_PASSWORD" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"; echo "method=ftp" >> "$GITHUB_OUTPUT"
+            echo "Deploying over FTP."
           else
-            echo "ready=yes" >> "$GITHUB_OUTPUT"
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+            echo "Automatic deploy is off: add the SSH_HOST, SSH_USERNAME and SSH_PRIVATE_KEY secrets and the DEPLOY_DIR variable (or the FTP_ secrets) to turn it on (docs/deployment.md)." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Check out the commit to deploy
@@ -76,6 +87,16 @@ jobs:
         if: steps.secrets.outputs.ready == 'yes'
         run: sudo apt-get update -q && sudo apt-get install -y -q lftp
 
+      - name: Save the SSH key for this run
+        if: steps.secrets.outputs.method == 'ssh'
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$RUNNER_TEMP/deploy_key"
+          echo "SSH_KEY_FILE=$RUNNER_TEMP/deploy_key" >> "$GITHUB_ENV"
+
       - name: Upload changed files
         if: steps.secrets.outputs.ready == 'yes'
         shell: bash
@@ -85,6 +106,7 @@ jobs:
           FIRST_DEPLOY: ${{ inputs.first_deploy && 'yes' || 'no' }}
           DRY_RUN: ${{ inputs.dry_run && 'yes' || 'no' }}
           PLAN_FILE: ${{ runner.temp }}/deploy-plan.txt
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
         run: |
           status=0
           bash tools/deploy-live.sh || status=$?
@@ -95,3 +117,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $status
+
+      - name: Remove the SSH key
+        if: always() && steps.secrets.outputs.method == 'ssh'
+        run: rm -f "$RUNNER_TEMP/deploy_key"
