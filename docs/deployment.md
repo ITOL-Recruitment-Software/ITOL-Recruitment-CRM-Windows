@@ -59,8 +59,19 @@ This uses the same secure connection as the cPanel web page (port 2083), so it w
    - `CPANEL_USERNAME`: the **cPanel user name** (cPanel's home page, General Information), not an email address;
    - `CPANEL_PASSWORD`: the cPanel password. Or, if the host offers **Security → Manage API Tokens**, create a token and save it as `CPANEL_API_TOKEN` instead (better: it can be revoked on its own and given an expiry date). If both are set, the token is used.
 2. On the **Variables** tab: `DEPLOY_DIR` (required), the CRM's **Document Root** from cPanel → **Domains**, as seen from the home folder, for example `public_html`. Optional: `CPANEL_PORT` if not 2083.
-3. With the password, cPanel **Two-Factor Authentication** must stay off for that user: with it on, the API only accepts a token, and the run says "didn't answer with JSON".
+3. With the password, cPanel **Two-Factor Authentication** must stay off for that user: with it on, only a token works, and the run says so.
 4. When you change the cPanel password, update the `CPANEL_PASSWORD` secret too.
+
+With a password, the deploy signs in the way the cPanel page does (`/login/?login_only=1`) and uses that session for the rest of the run. This works on servers that refuse a password sent straight to the API. If the server doesn't offer that sign-in, the password is sent with each call instead. Spaces and a trailing line break pasted into the secrets are ignored, and the user name is used in lower case.
+
+If the sign-in fails, the run says why:
+
+| The run says | What to do |
+|---|---|
+| the user name or password is wrong | Sign in at `https://<CPANEL_HOST>:2083` with exactly the same details. The user name is **General Information → Current User**, and the password is the cPanel one, not an FTP account's. Paste the password into the secret again. |
+| blocking sign-ins after too many failed tries (cPHulk) | Wait for the block to end, often 15 minutes or more, or ask the host to lift it. Then fix the password and run again. |
+| two-factor sign-in is on | Use `CPANEL_API_TOKEN`, or the SSH or FTP method. |
+| looks like an FTP or email account | `CPANEL_USERNAME` contains `@`. Use the cPanel user name. |
 
 The cPanel API is used before SSH and FTP when its secrets are set.
 

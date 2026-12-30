@@ -90,8 +90,10 @@ if [ "$METHOD" = cpanel ]; then
   : "${CPANEL_USERNAME:?CPANEL_USERNAME is not set}"
   SERVER="$(clean_host "$CPANEL_HOST" CPANEL_HOST)"; SERVER_LABEL=CPANEL_HOST
   SERVER="${SERVER%%:*}"
-  USERNAME="$(printf '%s' "$CPANEL_USERNAME" | tr -d '[:space:]')"
-  PORT="${CPANEL_PORT:-2083}"
+  # cPanel user names are lower case; pasted secrets often carry spaces or a newline.
+  USERNAME="$(printf '%s' "$CPANEL_USERNAME" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+  case "$USERNAME" in *@*) die "CPANEL_USERNAME looks like an FTP or email account (${USERNAME}). Use the cPanel user name itself: cPanel → General Information → Current User. Nothing was changed." ;; esac
+  PORT="$(printf '%s' "${CPANEL_PORT:-2083}" | tr -d '[:space:]')"
   need_deploy_dir
 elif [ "$METHOD" = ssh ]; then
   : "${SSH_HOST:?SSH_HOST is not set}"
@@ -127,7 +129,12 @@ if [ "$METHOD" = cpanel ]; then
     printf 'Authorization: cpanel %s:%s\n' "$USERNAME" "$token" > "$TMP/auth"
     AUTH_KIND="API token"
   else
-    printf 'Authorization: Basic %s\n' "$(printf '%s:%s' "$USERNAME" "$CPANEL_PASSWORD" | base64 -w0)" > "$TMP/auth"
+    # A password pasted into a secret often ends with a newline: drop trailing line breaks only.
+    pw="$CPANEL_PASSWORD"
+    while [ -n "$pw" ] && { [ "${pw%$'\n'}" != "$pw" ] || [ "${pw%$'\r'}" != "$pw" ]; }; do pw="${pw%?}"; done
+    printf '%s' "$pw" > "$TMP/pass"
+    printf 'Authorization: Basic %s\n' "$(printf '%s:%s' "$USERNAME" "$pw" | base64 -w0)" > "$TMP/auth"
+    unset pw
     AUTH_KIND="password"
   fi
   umask 022
@@ -191,18 +198,57 @@ ftp_run() { # $1 = lftp commands
 # UAPI: GET/POST https://host:2083/execute/Module/function. Replies are JSON
 # with status (1 = ok), errors and data. API 2 (/json-api/cpanel) is used for
 # making folders and deleting files, which UAPI doesn't offer.
+cpanel_unreachable() { # $1 = what was being done
+  sed 's/^/  /' "$TMP/curl.err" >&2
+  if grep -qi "certificate\|SSL" "$TMP/curl.err"; then
+    die "The cPanel server's certificate doesn't match ${SERVER_LABEL}. Use the server's own name (the hostname under cPanel → Server Information). Nothing was changed."
+  fi
+  die "Can't reach the cPanel API at ${SERVER_LABEL} port ${PORT} ($1). Check the host name, and that GitHub can reach port ${PORT}. Nothing was changed."
+}
+
+# With a password, sign in the way the cPanel page does (/login/?login_only=1):
+# it works where the API refuses passwords sent directly, and says why a
+# sign-in failed. The session then carries the other calls. If the server
+# doesn't offer it, the password is sent with each call instead.
+cpanel_login() {
+  local code msg token
+  local opts=(-sS --connect-timeout 15 --max-time 60)
+  [ "${CPANEL_SSL_VERIFY:-yes}" = "no" ] && opts+=(-k)
+  code="$(curl "${opts[@]}" -c "$TMP/cookies" -o "$TMP/login.json" -w '%{http_code}' \
+    --data-urlencode "user=$USERNAME" --data-urlencode "pass@$TMP/pass" \
+    "$API/login/?login_only=1" 2>"$TMP/curl.err")" || cpanel_unreachable "sign-in"
+  if ! jq -e 'type == "object" and has("status")' "$TMP/login.json" >/dev/null 2>&1; then
+    echo "  The cPanel sign-in page didn't answer (HTTP ${code}); sending the password with each call instead."
+    return 0
+  fi
+  token="$(jq -r 'if .status == 1 then (.security_token // "") else "" end' "$TMP/login.json")"
+  if [ -n "$token" ] && [ "${token#/cpsess}" != "$token" ]; then
+    API="${API}${token}"
+    CURL_OPTS=(-sS --connect-timeout 15 --max-time 120 --retry 2 --retry-delay 3 -b "$TMP/cookies")
+    [ "${CPANEL_SSL_VERIFY:-yes}" = "no" ] && CURL_OPTS+=(-k)
+    AUTH_KIND="password, cPanel sign-in"
+    echo "  Signed in to cPanel as ${USERNAME}."
+    return 0
+  fi
+  msg="$(jq -r '.message // .reason // .error // empty' "$TMP/login.json" | head -c 200)"
+  case "$(printf '%s' "$msg" | tr '[:upper:]' '[:lower:]')" in
+    *brute*|*hulk*|*excessive*|*locked*|*blocked*|*too_many*|*too\ many*)
+      die "cPanel is blocking sign-ins for ${USERNAME} after too many failed tries (cPHulk brute-force protection: \"${msg}\"). Wait for the block to end, often 15 minutes or more, or ask your host to lift it, then run the deploy again with the right password. Nothing was changed." ;;
+    *tfa*|*two*factor*|*2fa*)
+      die "${USERNAME} has two-factor sign-in on, so a password alone can't sign in. Use an API token (CPANEL_API_TOKEN) or the FTP or SSH method instead. Nothing was changed." ;;
+    *invalid*|*incorrect*|*wrong*|*denied*|"")
+      die "cPanel says the user name or password is wrong (CPANEL_USERNAME is \"${USERNAME}\"${msg:+; cPanel said \"${msg}\"}). Sign in at https://${host}:${PORT} with exactly the same details to check: the user name is cPanel → General Information → Current User, and the password is the cPanel one (not an FTP account's). Paste the password into CPANEL_PASSWORD again. Nothing was changed." ;;
+    *)
+      die "cPanel refused the sign-in for ${USERNAME}: \"${msg}\" (HTTP ${code}). Nothing was changed." ;;
+  esac
+}
+
 uapi() { # $1 = Module/function, then curl arguments; prints the JSON reply
   local fn="$1"; shift
   local code
-  code="$(curl "${CURL_OPTS[@]}" -o "$TMP/reply.json" -w '%{http_code}' "$@" "$API/execute/$fn" 2>"$TMP/curl.err")" || {
-    sed 's/^/  /' "$TMP/curl.err" >&2
-    if grep -qi "certificate\|SSL" "$TMP/curl.err"; then
-      die "The cPanel server's certificate doesn't match ${SERVER_LABEL}. Use the server's own name (the hostname under cPanel → Server Information). Nothing was changed."
-    fi
-    die "Can't reach the cPanel API at ${SERVER_LABEL} port ${PORT} (${fn}). Check the host name, and that GitHub can reach port ${PORT}. Nothing was changed."
-  }
+  code="$(curl "${CURL_OPTS[@]}" -o "$TMP/reply.json" -w '%{http_code}' "$@" "$API/execute/$fn" 2>"$TMP/curl.err")" || cpanel_unreachable "$fn"
   case "$code" in
-    401|403) die "cPanel refused the sign-in (${AUTH_KIND}, HTTP ${code}). Check CPANEL_USERNAME is the cPanel user name and the ${AUTH_KIND} is right and not expired or revoked. Nothing was changed." ;;
+    401|403) die "cPanel refused the sign-in (${AUTH_KIND}, HTTP ${code}). Check CPANEL_USERNAME is the cPanel user name (cPanel → General Information → Current User) and the ${AUTH_KIND%%,*} is right and not expired or revoked. Some hosts turn off API sign-in with a password: then use the FTP or SSH method. Nothing was changed." ;;
     200) ;;
     *) die "The cPanel API answered HTTP ${code} for ${fn}. Nothing was changed." ;;
   esac
@@ -249,6 +295,7 @@ quote() { # lftp needs double quotes; refuse names that would need more
 # 1. Which commit is live now?
 if [ "$METHOD" = cpanel ]; then
   echo "Signing in to the cPanel API (${AUTH_KIND})."
+  [ "$AUTH_KIND" = password ] && cpanel_login
   reply="$(uapi Fileman/list_files -G --data-urlencode "dir=$REMOTE_DIR" --data-urlencode "show_hidden=1" --data-urlencode "include_mime=0")"
   if ! uapi_ok "$reply"; then
     die "Signed in, but cPanel couldn't open the folder ${REMOTE_DIR}: $(uapi_errors "$reply"). Use the CRM's Document Root from cPanel → Domains, as seen from the home folder (for example public_html). Nothing was changed."
