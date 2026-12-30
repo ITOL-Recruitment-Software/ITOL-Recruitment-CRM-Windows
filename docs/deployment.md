@@ -52,7 +52,7 @@ Until the secrets below exist, the workflow does nothing (the run says "Automati
 
 1. **cPanel → FTP Accounts:** create an account (for example `deploy`) whose **Directory** is the CRM's folder (the document root of `crm.itonlinelearning.com`). Giving it only that folder means it can't reach anything else on the hosting.
 2. **GitHub → the repository → Settings → Secrets and variables → Actions → Secrets:** add
-   - `FTP_SERVER`: the FTP host cPanel shows under **Configure FTP Client** (for example `ftp.itonlinelearning.com`, or the server's own name);
+   - `FTP_SERVER`: the **FTP Server** that cPanel shows under **FTP Accounts → Configure FTP Client** (for example `ftp.itonlinelearning.com`, or the server's own name). Host name only: no `ftp://`, no folder, no spaces. If the run says the host name can't be found, open that name's DNS in cPanel → **Zone Editor**, or use the server name from the right-hand panel of cPanel's home page (often `serverNNN.hostingcompany.com`);
    - `FTP_USERNAME`: the full account name, for example `deploy@itonlinelearning.com`;
    - `FTP_PASSWORD`: its password.
 3. Optional, on the **Variables** tab of the same page:
