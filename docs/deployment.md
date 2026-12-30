@@ -36,7 +36,7 @@ Upload changed and **new** files with cPanel File Manager or SFTP, keeping the f
 
 ### Option C: automatic deploy (GitHub Action)
 
-`.github/workflows/deploy-live.yml` puts every merge live by itself. When **CI** passes on a new commit on `main`, it signs in to the server over **SSH** (SFTP, recommended) or FTP and runs `tools/deploy-live.sh`, which:
+`.github/workflows/deploy-live.yml` puts every merge live by itself. When **CI** passes on a new commit on `main`, it signs in to the server through the **cPanel API** (HTTPS on port 2083, the way cPanel's File Manager works), over SSH (SFTP) or over FTP, and runs `tools/deploy-live.sh`, which:
 
 - checks the target folder is the CRM (it has `pages/` and `includes/`), and stops otherwise;
 
@@ -50,9 +50,23 @@ It never uploads or deletes `config/.env`, `config/data/settings.json`, `config/
 
 Until the secrets below exist, the workflow does nothing (the run says "Automatic deploy is off"), so deploying by hand still works.
 
-#### Turning it on with SSH (recommended)
+#### Turning it on with the cPanel API (recommended)
 
-SSH uses a single encrypted connection (port 22), so hosting firewalls that block FTP's separate data connection don't affect it.
+This uses the same secure connection as the cPanel web page (port 2083), so it works when the host blocks SSH and FTP's data connection, as ours does.
+
+1. **GitHub → the repository → Settings → Secrets and variables → Actions → Secrets:** add
+   - `CPANEL_HOST`: the server's name: `topazgradient.dedicated.co.za` (the name on its certificate);
+   - `CPANEL_USERNAME`: the **cPanel user name** (cPanel's home page, General Information), not an email address;
+   - `CPANEL_PASSWORD`: the cPanel password. Or, if the host offers **Security → Manage API Tokens**, create a token and save it as `CPANEL_API_TOKEN` instead (better: it can be revoked on its own and given an expiry date). If both are set, the token is used.
+2. On the **Variables** tab: `DEPLOY_DIR` (required), the CRM's **Document Root** from cPanel → **Domains**, as seen from the home folder, for example `public_html`. Optional: `CPANEL_PORT` if not 2083.
+3. With the password, cPanel **Two-Factor Authentication** must stay off for that user: with it on, the API only accepts a token, and the run says "didn't answer with JSON".
+4. When you change the cPanel password, update the `CPANEL_PASSWORD` secret too.
+
+The cPanel API is used before SSH and FTP when its secrets are set.
+
+#### Turning it on with SSH
+
+SSH uses a single encrypted connection (port 22), so hosting firewalls that block FTP's separate data connection don't affect it, but some hosts only allow SSH from approved addresses.
 
 1. **cPanel → SSH Access → Manage SSH Keys → Generate a New Key.** Name it `github-deploy`, key type RSA 4096 (or Ed25519). A passphrase is optional; if you set one, you'll save it as a secret too.
 2. In the **Public Keys** list, click **Manage** next to the key, then **Authorize**.
@@ -83,7 +97,7 @@ Use this only if SSH isn't available. Some hosts block FTP's data connection for
    - `FTP_PROTOCOL`: `ftps` (the default: FTP with TLS, so the password and files are encrypted) or `ftp` only if the host has no TLS.
    - `FTP_SSL_VERIFY`: `no` only if the certificate can't be checked at all. Better: set `FTP_SERVER` to the name the run prints.
 
-If both the SSH and FTP secrets are set, SSH is used.
+If more than one set of secrets is set, the cPanel API is used first, then SSH, then FTP.
 
 #### First deploy
 
@@ -95,7 +109,7 @@ The server has no `.deploy-sha` yet, so the automatic run stops and asks for thi
 
 Every run's summary page lists the files it sent and deleted. To see what a run would do without changing anything, run it by hand with **Dry run** ticked.
 
-To turn it off, delete the `SSH_PRIVATE_KEY` (or `FTP_PASSWORD`) secret, or disable the workflow under **Actions**. To roll back, revert the pull request on GitHub (**Revert** on the merged PR, then merge the revert PR): the automatic deploy puts the old files back like any other update. If you roll back by hand instead (Option A or B), delete `.deploy-sha` on the server afterwards: the automatic deploy then stops until you run a new **First deploy**.
+To turn it off, delete the `CPANEL_PASSWORD` / `CPANEL_API_TOKEN` (or `SSH_PRIVATE_KEY`, `FTP_PASSWORD`) secret, or disable the workflow under **Actions**. To roll back, revert the pull request on GitHub (**Revert** on the merged PR, then merge the revert PR): the automatic deploy puts the old files back like any other update. If you roll back by hand instead (Option A or B), delete `.deploy-sha` on the server afterwards: the automatic deploy then stops until you run a new **First deploy**.
 
 ### Never overwrite on the server
 

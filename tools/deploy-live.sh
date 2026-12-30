@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploy the CRM (PHP) to the live cPanel server over SSH (SFTP) or FTP.
+# Deploy the CRM (PHP) to the live cPanel server through the cPanel API
+# (HTTPS, port 2083), over SSH (SFTP), or over FTP.
 #
 # Uploads only what changed since the commit that is live now (kept on the
 # server in .deploy-sha), and deletes files that were deleted in git. Run by
@@ -10,6 +11,14 @@
 # git, and not in EXCLUDE, are ever uploaded or deleted. Before changing
 # anything it checks the target folder is the CRM (has pages/ and includes/).
 #
+# Environment, cPanel API (used when CPANEL_API_TOKEN or CPANEL_PASSWORD is set):
+#   CPANEL_HOST       host name (required)
+#   CPANEL_USERNAME   cPanel user name (required)
+#   CPANEL_API_TOKEN  an API token from cPanel → Security → Manage API Tokens (preferred)
+#   CPANEL_PASSWORD   or the cPanel password, if API tokens aren't available
+#   CPANEL_PORT       default 2083
+#   CPANEL_SSL_VERIFY yes (default) or no: check the server's certificate
+#   DEPLOY_DIR        the CRM's folder, from the home folder, e.g. public_html (required)
 # Environment, SSH (used when SSH_KEY_FILE is set):
 #   SSH_HOST          host name (required)
 #   SSH_USERNAME      cPanel user name (required)
@@ -52,6 +61,7 @@ note() { echo "$*"; [ -n "${PLAN_FILE:-}" ] && echo "$*" >> "$PLAN_FILE"; return
 
 METHOD=ftp
 [ -n "${SSH_KEY_FILE:-}" ] && METHOD=ssh
+[ -n "${CPANEL_API_TOKEN:-}${CPANEL_PASSWORD:-}" ] && METHOD=cpanel
 
 # The host must be a bare name (optionally :port). Accept the usual ways it
 # gets pasted (with ftp://, a folder, spaces or a new line) and say what was
@@ -70,15 +80,26 @@ clean_host() { # $1 = value, $2 = secret name
   printf '%s' "$s"
 }
 
-if [ "$METHOD" = ssh ]; then
+need_deploy_dir() {
+  [ -n "${DEPLOY_DIR:-}" ] || die "Set the DEPLOY_DIR variable to the CRM's folder, as seen from the cPanel home folder (for example public_html, or crm.itonlinelearning.com). cPanel → Domains shows it as the Document Root. Nothing was changed."
+  REMOTE_DIR="${DEPLOY_DIR%/}"
+  case "$REMOTE_DIR" in ""|/|/home|/home/|.|./|~|~/) die "DEPLOY_DIR must be the CRM's own folder, not the top of the server or the home folder. Nothing was changed." ;; esac
+}
+if [ "$METHOD" = cpanel ]; then
+  : "${CPANEL_HOST:?CPANEL_HOST is not set}"
+  : "${CPANEL_USERNAME:?CPANEL_USERNAME is not set}"
+  SERVER="$(clean_host "$CPANEL_HOST" CPANEL_HOST)"; SERVER_LABEL=CPANEL_HOST
+  SERVER="${SERVER%%:*}"
+  USERNAME="$(printf '%s' "$CPANEL_USERNAME" | tr -d '[:space:]')"
+  PORT="${CPANEL_PORT:-2083}"
+  need_deploy_dir
+elif [ "$METHOD" = ssh ]; then
   : "${SSH_HOST:?SSH_HOST is not set}"
   : "${SSH_USERNAME:?SSH_USERNAME is not set}"
   SERVER="$(clean_host "$SSH_HOST" SSH_HOST)"; SERVER_LABEL=SSH_HOST
   USERNAME="$(printf '%s' "$SSH_USERNAME" | tr -d '[:space:]')"
   PORT="${SSH_PORT:-22}"; SERVER="${SERVER%%:*}"
-  [ -n "${DEPLOY_DIR:-}" ] || die "Set the DEPLOY_DIR variable to the CRM's folder, as seen from the cPanel home folder (for example public_html, or crm.itonlinelearning.com). cPanel → Domains shows it as the Document Root. Nothing was changed."
-  REMOTE_DIR="$DEPLOY_DIR"
-  case "$REMOTE_DIR" in /|/home|/home/|.|./|~|~/) die "DEPLOY_DIR must be the CRM's own folder, not the top of the server or the home folder. Nothing was changed." ;; esac
+  need_deploy_dir
 else
   : "${FTP_SERVER:?FTP_SERVER is not set}"
   SERVER="$(clean_host "$FTP_SERVER" FTP_SERVER)"; SERVER_LABEL=FTP_SERVER
@@ -98,7 +119,22 @@ trap 'rm -rf "$TMP"' EXIT
 
 # Fail in seconds, not minutes: a timeout here is almost never cured by waiting.
 LFTP_SETTINGS="set cmd:fail-exit yes; set net:max-retries 2; set net:timeout 10; set net:reconnect-interval-base 2; set net:reconnect-interval-max 3;"
-if [ "$METHOD" = ssh ]; then
+if [ "$METHOD" = cpanel ]; then
+  # The sign-in goes in a header file, never on a command line.
+  umask 077
+  if [ -n "${CPANEL_API_TOKEN:-}" ]; then
+    token="$(printf '%s' "$CPANEL_API_TOKEN" | tr -d '[:space:]')"
+    printf 'Authorization: cpanel %s:%s\n' "$USERNAME" "$token" > "$TMP/auth"
+    AUTH_KIND="API token"
+  else
+    printf 'Authorization: Basic %s\n' "$(printf '%s:%s' "$USERNAME" "$CPANEL_PASSWORD" | base64 -w0)" > "$TMP/auth"
+    AUTH_KIND="password"
+  fi
+  umask 022
+  API="https://${host}:${PORT}"
+  CURL_OPTS=(-sS --connect-timeout 15 --max-time 120 --retry 2 --retry-delay 3 -H @"$TMP/auth")
+  [ "${CPANEL_SSL_VERIFY:-yes}" = "no" ] && CURL_OPTS+=(-k)
+elif [ "$METHOD" = ssh ]; then
   [ -s "$SSH_KEY_FILE" ] || die "The SSH_PRIVATE_KEY secret is empty."
   grep -q -- "-----BEGIN .*PRIVATE KEY-----" "$SSH_KEY_FILE" || die "SSH_PRIVATE_KEY doesn't look like a private key. Paste the whole private key (from cPanel → SSH Access → Manage SSH Keys → Private Keys → View/Download), including the -----BEGIN … PRIVATE KEY----- and -----END … PRIVATE KEY----- lines, not the public key. Nothing was changed."
   KEY="$TMP/key"; install -m 600 "$SSH_KEY_FILE" "$KEY"
@@ -151,6 +187,50 @@ ftp_run() { # $1 = lftp commands
   lftp_cmd -e "${LFTP_SETTINGS} $1; bye" "$URL" < /dev/null
 }
 
+# --- cPanel API -------------------------------------------------------------
+# UAPI: GET/POST https://host:2083/execute/Module/function. Replies are JSON
+# with status (1 = ok), errors and data. API 2 (/json-api/cpanel) is used for
+# making folders and deleting files, which UAPI doesn't offer.
+uapi() { # $1 = Module/function, then curl arguments; prints the JSON reply
+  local fn="$1"; shift
+  local code
+  code="$(curl "${CURL_OPTS[@]}" -o "$TMP/reply.json" -w '%{http_code}' "$@" "$API/execute/$fn" 2>"$TMP/curl.err")" || {
+    sed 's/^/  /' "$TMP/curl.err" >&2
+    if grep -qi "certificate\|SSL" "$TMP/curl.err"; then
+      die "The cPanel server's certificate doesn't match ${SERVER_LABEL}. Use the server's own name (the hostname under cPanel → Server Information). Nothing was changed."
+    fi
+    die "Can't reach the cPanel API at ${SERVER_LABEL} port ${PORT} (${fn}). Check the host name, and that GitHub can reach port ${PORT}. Nothing was changed."
+  }
+  case "$code" in
+    401|403) die "cPanel refused the sign-in (${AUTH_KIND}, HTTP ${code}). Check CPANEL_USERNAME is the cPanel user name and the ${AUTH_KIND} is right and not expired or revoked. Nothing was changed." ;;
+    200) ;;
+    *) die "The cPanel API answered HTTP ${code} for ${fn}. Nothing was changed." ;;
+  esac
+  jq -e . "$TMP/reply.json" >/dev/null 2>&1 || {
+    head -c 300 "$TMP/reply.json" | sed 's/^/  /' >&2; echo >&2
+    die "The cPanel API didn't answer with JSON for ${fn} (a sign-in page instead usually means the ${AUTH_KIND} isn't accepted, for example because two-factor sign-in is on). Nothing was changed."
+  }
+  # /execute replies are flat; some versions wrap them in "result".
+  jq '.result // .' "$TMP/reply.json"
+}
+uapi_ok() { # $1 = reply JSON; true when status is 1
+  [ "$(printf '%s' "$1" | jq -r '.status // 0')" = "1" ]
+}
+uapi_errors() { # the API's error text, without a trailing full stop (or "no details")
+  local e; e="$(printf '%s' "$1" | jq -r '[.errors // [] | .[]?] | join("; ")')"; e="${e%.}"
+  printf '%s' "${e:-no details}"
+}
+api2() { # $1 = Module, $2 = function, then --data-urlencode arguments; prints cpanelresult
+  local module="$1" fn="$2"; shift 2
+  local code
+  code="$(curl "${CURL_OPTS[@]}" -o "$TMP/reply.json" -w '%{http_code}' -G \
+    --data-urlencode "cpanel_jsonapi_user=$USERNAME" --data-urlencode "cpanel_jsonapi_apiversion=2" \
+    --data-urlencode "cpanel_jsonapi_module=$module" --data-urlencode "cpanel_jsonapi_func=$fn" \
+    "$@" "$API/json-api/cpanel" 2>"$TMP/curl.err")" || { sed 's/^/  /' "$TMP/curl.err" >&2; return 1; }
+  [ "$code" = 200 ] || { echo "  HTTP $code" >&2; return 1; }
+  jq '.cpanelresult // {}' "$TMP/reply.json"
+}
+
 in_scope() { # is this repository path deployed?
   local f="$1" p
   for p in "${ALWAYS[@]}"; do [[ "$f" == "$p" ]] && return 0; done
@@ -167,6 +247,17 @@ quote() { # lftp needs double quotes; refuse names that would need more
 }
 
 # 1. Which commit is live now?
+if [ "$METHOD" = cpanel ]; then
+  echo "Signing in to the cPanel API (${AUTH_KIND})."
+  reply="$(uapi Fileman/list_files -G --data-urlencode "dir=$REMOTE_DIR" --data-urlencode "show_hidden=1" --data-urlencode "include_mime=0")"
+  if ! uapi_ok "$reply"; then
+    die "Signed in, but cPanel couldn't open the folder ${REMOTE_DIR}: $(uapi_errors "$reply"). Use the CRM's Document Root from cPanel → Domains, as seen from the home folder (for example public_html). Nothing was changed."
+  fi
+  printf '%s' "$reply" | jq -r '.data[]? | .file' > "$TMP/listing"
+  ROOT_ABS="$(printf '%s' "$reply" | jq -r '[.data[]? | select(.file=="pages") | .fullpath][0] // empty')"
+  ROOT_ABS="${ROOT_ABS%/pages}"
+fi
+if [ "$METHOD" != cpanel ]; then
 # Sign in and open the folder first, so a wrong password or folder is reported
 # as that. Each try is capped at 30 seconds and logs the conversation with the
 # server (-d), so a failure can be explained without connecting again.
@@ -223,12 +314,20 @@ if [ "$connect_ok" != yes ]; then
   fi
   die "Could not sign in to ${SERVER} as ${USERNAME}, or open the folder ${REMOTE_DIR}. Check the FTP secrets (and FTP_PROTOCOL / FTP_SSL_VERIFY). Nothing was changed."
 fi
+fi
 # Safety: only ever deploy into the CRM's own folder.
 if ! grep -qE '^(\./)?pages/?$' "$TMP/listing" || ! grep -qE '^(\./)?includes/?$' "$TMP/listing"; then
   die "The folder ${REMOTE_DIR} on the server doesn't look like the CRM (no pages/ and includes/ folders), so nothing was changed. Point the deploy at the CRM's Document Root (cPanel → Domains)."
 fi
 OLD_SHA=""
-if ftp_run "cd $(quote "$REMOTE_DIR"); get -O $(quote "$TMP") .deploy-sha" >/dev/null 2>&1 && [ -s "$TMP/.deploy-sha" ]; then
+if [ "$METHOD" = cpanel ]; then
+  [ -n "$ROOT_ABS" ] || die "cPanel didn't say where ${REMOTE_DIR} is on the server. Nothing was changed."
+  if grep -qx '.deploy-sha' "$TMP/listing"; then
+    reply="$(uapi Fileman/get_file_content -G --data-urlencode "dir=$ROOT_ABS" --data-urlencode "file=.deploy-sha")"
+    uapi_ok "$reply" || die "Couldn't read .deploy-sha on the server: $(uapi_errors "$reply"). Nothing was changed."
+    OLD_SHA="$(printf '%s' "$reply" | jq -r '.data.content // ""' | tr -dc '0-9a-f' | head -c 40)"
+  fi
+elif ftp_run "cd $(quote "$REMOTE_DIR"); get -O $(quote "$TMP") .deploy-sha" >/dev/null 2>&1 && [ -s "$TMP/.deploy-sha" ]; then
   OLD_SHA="$(tr -dc '0-9a-f' < "$TMP/.deploy-sha" | head -c 40)"
 fi
 
@@ -306,5 +405,71 @@ cd "$TMP/tree"
 echo "$NEW_SHA" > .deploy-sha
 echo "put .deploy-sha -o .deploy-sha" >> "$TMP/script.lftp"
 
-ftp_run "source $(quote "$TMP/script.lftp")"
+if [ "$METHOD" != cpanel ]; then
+  ftp_run "source $(quote "$TMP/script.lftp")"
+  note "Done: ${NEW_SHA:0:7} is live."
+  exit 0
+fi
+
+# cPanel API: make folders (parents first), upload each folder's files
+# (includes/, assets/, middleware/, config/ first), delete, then .deploy-sha.
+declare -A MADE=()
+make_dir() { # $1 = repository folder, e.g. pages/new
+  local d="$1" parent name reply
+  [ "$d" = "." ] && return 0
+  [ -n "${MADE[$d]:-}" ] && return 0
+  make_dir "$(dirname "$d")"
+  parent="$(dirname "$d")"; name="$(basename "$d")"
+  if [ "$parent" = "." ]; then parent="$ROOT_ABS"; else parent="$ROOT_ABS/$parent"; fi
+  # An error here usually means the folder exists already; a real problem
+  # shows up as a failed upload into it.
+  api2 Fileman mkdir --data-urlencode "path=$parent" --data-urlencode "name=$name" >/dev/null 2>&1 || true
+  MADE[$d]=1
+}
+upload_batch() { # $1 = repository folder, then files (paths in the repository)
+  local d="$1"; shift
+  local target args=() i=1 f reply ok
+  if [ "$d" = "." ]; then target="$ROOT_ABS"; else target="$ROOT_ABS/$d"; fi
+  for f in "$@"; do
+    case "$f" in *'"'*) die "Unsafe file name: $f" ;; esac
+    args+=(-F "file-$i=@\"$f\";filename=\"$(basename "$f")\"")
+    i=$((i + 1))
+  done
+  reply="$(uapi Fileman/upload_files -F "dir=$target" -F "overwrite=1" "${args[@]}")"
+  ok="$(printf '%s' "$reply" | jq -r '.data.succeeded // 0')"
+  if ! uapi_ok "$reply" || [ "$ok" != "$#" ]; then
+    printf '%s' "$reply" | jq -r '.data.uploads[]? | select((.status // 0) != 1) | "  \(.file): \(.reason)"' >&2 || true
+    die "Upload into ${d} failed ($ok of $# files): $(uapi_errors "$reply"). .deploy-sha was not changed, so the next run sends these files again."
+  fi
+}
+declare -A BYDIR=()
+ORDER=()
+for pass in first rest; do
+  for f in "${UPLOAD[@]}"; do
+    case "$f" in includes/*|assets/*|middleware/*|config/*) [ "$pass" = first ] || continue ;; *) [ "$pass" = rest ] || continue ;; esac
+    d="$(dirname "$f")"
+    if [ -z "${BYDIR[$d]+x}" ]; then ORDER+=("$d"); BYDIR[$d]=""; fi
+    BYDIR[$d]+="$f"$'\n'
+  done
+done
+for d in "${ORDER[@]}"; do
+  make_dir "$d"
+  mapfile -t files < <(printf '%s' "${BYDIR[$d]}")
+  # At most 20 files per request.
+  for ((i = 0; i < ${#files[@]}; i += 20)); do
+    upload_batch "$d" "${files[@]:i:20}"
+  done
+  echo "Uploaded ${#files[@]} file(s) to ${d}."
+done
+for f in "${DELETE[@]}"; do
+  reply="$(api2 Fileman fileop --data-urlencode "op=unlink" --data-urlencode "sourcefiles=$ROOT_ABS/$f" --data-urlencode "doubledecode=0")" \
+    || die "Couldn't delete ${f}. .deploy-sha was not changed, so the next run tries again."
+  if [ "$(printf '%s' "$reply" | jq -r '.event.result // 0')" != "1" ] || printf '%s' "$reply" | jq -e '.error // empty' >/dev/null; then
+    # Already gone is fine.
+    printf '%s' "$reply" | jq -r '.error // ""' | grep -qi "no such file\|does not exist\|not exist" \
+      || die "Couldn't delete ${f}: $(printf '%s' "$reply" | jq -r '.error // "unknown error"'). .deploy-sha was not changed."
+  fi
+done
+reply="$(uapi Fileman/save_file_content --data-urlencode "dir=$ROOT_ABS" --data-urlencode "file=.deploy-sha" --data-urlencode "content=$NEW_SHA")"
+uapi_ok "$reply" || die "Files are uploaded, but .deploy-sha couldn't be saved: $(uapi_errors "$reply"). Run again to finish."
 note "Done: ${NEW_SHA:0:7} is live."
