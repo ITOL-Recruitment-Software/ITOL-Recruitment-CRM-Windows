@@ -36,7 +36,9 @@ Upload changed and **new** files with cPanel File Manager or SFTP, keeping the f
 
 ### Option C: automatic deploy (GitHub Action)
 
-`.github/workflows/deploy-live.yml` puts every merge live by itself. When **CI** passes on a new commit on `main`, it signs in to the server over FTP and runs `tools/deploy-live.sh`, which:
+`.github/workflows/deploy-live.yml` puts every merge live by itself. When **CI** passes on a new commit on `main`, it signs in to the server over **SSH** (SFTP, recommended) or FTP and runs `tools/deploy-live.sh`, which:
+
+- checks the target folder is the CRM (it has `pages/` and `includes/`), and stops otherwise;
 
 - reads `.deploy-sha` in the CRM folder on the server: the commit that is live now;
 - uploads only the files that changed since then, `includes/`, `assets/`, `middleware/` and `config/` first, and deletes the files that were deleted in git;
@@ -48,25 +50,52 @@ It never uploads or deletes `config/.env`, `config/data/settings.json`, `config/
 
 Until the secrets below exist, the workflow does nothing (the run says "Automatic deploy is off"), so deploying by hand still works.
 
-#### Turning it on
+#### Turning it on with SSH (recommended)
+
+SSH uses a single encrypted connection (port 22), so hosting firewalls that block FTP's separate data connection don't affect it.
+
+1. **cPanel → SSH Access → Manage SSH Keys → Generate a New Key.** Name it `github-deploy`, key type RSA 4096 (or Ed25519). A passphrase is optional; if you set one, you'll save it as a secret too.
+2. In the **Public Keys** list, click **Manage** next to the key, then **Authorize**.
+3. In the **Private Keys** list, click **View/Download** next to the key and copy the whole private key, including the `-----BEGIN … PRIVATE KEY-----` and `-----END … PRIVATE KEY-----` lines.
+4. **GitHub → the repository → Settings → Secrets and variables → Actions → Secrets:** add
+   - `SSH_PRIVATE_KEY`: the private key from step 3;
+   - `SSH_PASSPHRASE`: only if the key has one;
+   - `SSH_HOST`: the server's name, for example the hostname from cPanel → **Server Information**;
+   - `SSH_USERNAME`: the **cPanel user name** (shown on cPanel's home page, General Information), not an email address.
+5. On the **Variables** tab of the same page:
+   - `DEPLOY_DIR` (required): the CRM's **Document Root** from cPanel → **Domains**, as seen from the home folder, for example `public_html`;
+   - `SSH_PORT`: only if the host uses a port other than 22;
+   - `SSH_KNOWN_HOSTS`: optional. Every run prints the server's SSH host key; save those lines here to pin it, so the deploy refuses to connect if the server's key ever changes.
+
+The key gives the deploy the same access as the cPanel user. Delete or deauthorize it in **SSH Access** to stop it at once. GitHub never shows secrets again after they are saved, and the deploy deletes its copy of the key after each run.
+
+#### Turning it on with FTP
+
+Use this only if SSH isn't available. Some hosts block FTP's data connection for GitHub's servers; the run then says "Signing in works, but the FTP data connection … can't be opened".
 
 1. **cPanel → FTP Accounts:** create an account (for example `deploy`) whose **Directory** is the CRM's folder (the document root of `crm.itonlinelearning.com`). Giving it only that folder means it can't reach anything else on the hosting.
 2. **GitHub → the repository → Settings → Secrets and variables → Actions → Secrets:** add
-   - `FTP_SERVER`: the **FTP Server** that cPanel shows under **FTP Accounts → Configure FTP Client** (for example `ftp.itonlinelearning.com`, or the server's own name). Host name only: no `ftp://`, no folder, no spaces. If the run says the host name can't be found, open that name's DNS in cPanel → **Zone Editor**, or use the server name from the right-hand panel of cPanel's home page (often `serverNNN.hostingcompany.com`);
+   - `FTP_SERVER`: the server's name. If the run says the certificate doesn't match, it prints the right name to use. Host name only: no `ftp://`, no folder, no spaces;
    - `FTP_USERNAME`: the full account name, for example `deploy@itonlinelearning.com`;
    - `FTP_PASSWORD`: its password.
 3. Optional, on the **Variables** tab of the same page:
    - `FTP_REMOTE_DIR`: the CRM's folder as that FTP account sees it. Leave it out when the account's directory is the CRM folder (the default is `/`).
    - `FTP_PROTOCOL`: `ftps` (the default: FTP with TLS, so the password and files are encrypted) or `ftp` only if the host has no TLS.
-   - `FTP_SSL_VERIFY`: `no` only if the run says the certificate can't be checked because it is issued to the server's own name. Better: set `FTP_SERVER` to the name on the certificate.
-4. **The first deploy:** the server has no `.deploy-sha` yet, so the automatic run stops and asks for this step.
-   - Back up the server files and the database, and run any migrations the live database is missing.
-   - **Actions → Deploy to live → Run workflow**, tick **Dry run** first to see the list, then run it again with **First deploy** ticked. It uploads every CRM file from `main` (never the files listed above).
-   - From then on, every merge goes live by itself after CI.
+   - `FTP_SSL_VERIFY`: `no` only if the certificate can't be checked at all. Better: set `FTP_SERVER` to the name the run prints.
+
+If both the SSH and FTP secrets are set, SSH is used.
+
+#### First deploy
+
+The server has no `.deploy-sha` yet, so the automatic run stops and asks for this step.
+
+1. Back up the server files and the database, and run any migrations the live database is missing.
+2. **Actions → Deploy to live → Run workflow**, tick **Dry run** first to see the list, then run it again with **First deploy** ticked. It uploads every CRM file from `main` (never the files listed above).
+3. From then on, every merge goes live by itself after CI.
 
 Every run's summary page lists the files it sent and deleted. To see what a run would do without changing anything, run it by hand with **Dry run** ticked.
 
-To turn it off, delete the `FTP_PASSWORD` secret (or disable the workflow under **Actions**). To roll back, revert the pull request on GitHub (**Revert** on the merged PR, then merge the revert PR): the automatic deploy puts the old files back like any other update. If you roll back by hand instead (Option A or B), delete `.deploy-sha` on the server afterwards: the automatic deploy then stops until you run a new **First deploy**.
+To turn it off, delete the `SSH_PRIVATE_KEY` (or `FTP_PASSWORD`) secret, or disable the workflow under **Actions**. To roll back, revert the pull request on GitHub (**Revert** on the merged PR, then merge the revert PR): the automatic deploy puts the old files back like any other update. If you roll back by hand instead (Option A or B), delete `.deploy-sha` on the server afterwards: the automatic deploy then stops until you run a new **First deploy**.
 
 ### Never overwrite on the server
 
