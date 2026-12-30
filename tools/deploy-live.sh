@@ -71,7 +71,11 @@ case "$PROTOCOL" in
   *)    die "FTP_PROTOCOL must be ftps or ftp" ;;
 esac
 VERIFY="yes"; [ "${FTP_SSL_VERIFY:-yes}" = "no" ] && VERIFY="no"
-LFTP_SETTINGS="set cmd:fail-exit yes; set net:max-retries 3; set net:timeout 30; set net:reconnect-interval-base 5; ${TLS} set ssl:verify-certificate ${VERIFY};"
+# Fail in seconds, not minutes: a timeout here is almost never cured by waiting.
+LFTP_SETTINGS="set cmd:fail-exit yes; set net:max-retries 2; set net:timeout 10; set net:reconnect-interval-base 2; set net:reconnect-interval-max 3; set ftp:passive-mode true; ${TLS} set ssl:verify-certificate ${VERIFY};"
+# Used when the server sends a wrong address for the data connection (common
+# behind NAT or a firewall): connect data to the same address as the sign-in.
+PASV_FIX="set ftp:ignore-pasv-address true; set ftp:prefer-epsv false;"
 
 ftp_run() { # $1 = lftp commands
   # Explicit TLS (AUTH TLS on port 21, what cPanel offers): an ftp:// address
@@ -97,9 +101,36 @@ quote() { # lftp needs double quotes; refuse names that would need more
 # 1. Which commit is live now?
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-# Sign in and open the folder first, so a wrong password or folder is reported as that.
-if ! ftp_run "cd $(quote "$REMOTE_DIR"); cls -1 > /dev/null" >"$TMP/connect.log" 2>&1; then
-  sed 's/^/  /' "$TMP/connect.log" >&2
+# Sign in and open the folder first, so a wrong password or folder is reported
+# as that. Each try is capped at 30 seconds and logs the conversation with the
+# server (-d), so a failure can be explained without connecting again.
+connect_try() {
+  timeout 30 lftp --env-password -u "$FTP_USERNAME" -d \
+    -e "${LFTP_SETTINGS} cd $(quote "$REMOTE_DIR"); cls -1 > /dev/null; bye" "ftp://$FTP_SERVER" \
+    </dev/null >"$TMP/connect.log" 2>&1
+}
+connect_ok=no
+if connect_try; then
+  connect_ok=yes
+elif grep -q '<--- 230' "$TMP/connect.log" && ! grep -qi "certificate\|Access failed\|No such file" "$TMP/connect.log"; then
+  # Signed in, but the data connection failed: try once more with the data
+  # connection on the sign-in address (fixes servers that send a wrong one).
+  echo "Signed in, but the data connection failed; trying again with the data connection on the server's own address."
+  LFTP_SETTINGS="${LFTP_SETTINGS} ${PASV_FIX}"
+  if connect_try; then
+    connect_ok=yes
+    note "Note: the server sends a wrong address for FTP data connections; the deploy uses the server's own address instead."
+  fi
+fi
+if [ "$connect_ok" != yes ]; then
+  # What went wrong, and the last lines of the conversation (password hidden).
+  grep -v -- '--->\|<---\|^----\|^\*\*\*\*' "$TMP/connect.log" | grep -v '^\s*$' | tail -n 5 | sed 's/^/  /' >&2 || true
+  echo "Conversation with the server (last lines):" >&2
+  { grep -E -- '--->|<---|Connecting|timed out|refused|reset' "$TMP/connect.log" || true; } \
+    | sed -E 's/(---> PASS ).*/\1(hidden)/' | tail -n 15 | sed 's/^/  /' >&2
+  if grep -q '<--- 230' "$TMP/connect.log" && ! grep -qi "certificate\|Access failed\|No such file" "$TMP/connect.log"; then
+    die "Signing in works, but the FTP data connection (used to list and upload files) can't be opened: it timed out or was refused. The hosting firewall probably blocks FTP passive ports for GitHub's servers. Ask the host to allow passive FTP (the port range in their Pure-FTPd/ProFTPD settings) from any address, or for GitHub Actions. Nothing was changed."
+  fi
   if grep -qi "certificate" "$TMP/connect.log" && command -v openssl >/dev/null; then
     # Show who the certificate was issued to, so FTP_SERVER can be set to that name.
     port="21"; [[ "$FTP_SERVER" == *:* ]] && port="${FTP_SERVER##*:}"
