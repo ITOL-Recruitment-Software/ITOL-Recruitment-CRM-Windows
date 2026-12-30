@@ -1112,8 +1112,8 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                     <ul class="activity-list" style="padding:0;list-style:none;">
                         <?php if (!empty($notes)): ?>
                             <?php foreach ($notes as $note): ?>
-                            <li style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:15px;padding-bottom:10px;border-bottom:1px solid rgba(0,0,0,.06);">
-                                <div style="flex:1;padding-right:15px;">
+                            <li class="pv-note">
+                                <div class="pv-note__body">
                                     <strong>
                                         <?php
                                         echo !empty($note['date'])
@@ -1132,7 +1132,7 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                                     <br>
                                     <?php echo nl2br(htmlspecialchars($note['content'] ?? '')); ?>
                                 </div>
-                                <button class="edit-btn" onclick="deleteNote(<?php echo $note['id']; ?>)" style="flex-shrink:0;">
+                                <button type="button" class="edit-btn pv-note__del" onclick="deleteNote(<?php echo (int) $note['id']; ?>)" aria-label="Delete this note">
                                     Delete
                                 </button>
                             </li>
