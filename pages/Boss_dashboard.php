@@ -608,7 +608,7 @@ $job_sites = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | ABS Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="<?= crm_asset_url('vendor/chartjs/chart.umd.min.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/dashboard.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/dashboard.css'); ?>">
     <link rel="stylesheet" href="../assets/css/home.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/home.css'); ?>">
     <?php if ($bdSettings['enabled']): ?><link rel="stylesheet" href="<?= crm_asset_url('css/badges.css') ?>"><?php endif; ?>
@@ -1207,263 +1207,267 @@ $job_sites = [
 
     <!-- ══════════ TAB: OVERVIEW ══════════ -->
     <div class="tab-panel" id="tab-overview">
-
-        <div class="stat-grid">
-            <a href="contacts.php" class="stat-card" style="--accent:#6c757d">
-                <div class="stat-num" style="color:#333"><?= $stats['total'] ?></div>
-                <div class="stat-lbl">Total Contacts</div>
-            </a>
-            <a href="contacts.php?status_filter=active" class="stat-card" style="--accent:#1a7f5a">
-                <div class="stat-num" style="color:#1a7f5a"><?= $stats['active'] ?></div>
-                <div class="stat-lbl">Active</div>
-            </a>
-            <a href="contacts.php?status_filter=inactive" class="stat-card" style="--accent:#dc3545">
-                <div class="stat-num" style="color:#dc3545"><?= $stats['inactive'] ?></div>
-                <div class="stat-lbl">Inactive</div>
-            </a>
-            <a href="contacts.php?status_filter=opted_out" class="stat-card" style="--accent:#fd7e14">
-                <div class="stat-num" style="color:#fd7e14"><?= $stats['opted_out'] ?></div>
-                <div class="stat-lbl">Opted Out</div>
-            </a>
-            <a href="contacts.php?status_filter=defaulter" class="stat-card" style="--accent:#dc3545">
-                <div class="stat-num" style="color:#dc3545"><?= $stats['defaulters'] ?></div>
-                <div class="stat-lbl">Defaulters</div>
-            </a>
-            <a href="contacts.php?status_filter=no_contact" class="stat-card" style="--accent:#6c757d">
-                <div class="stat-num" style="color:#6c757d"><?= $stats['no_contact'] ?></div>
-                <div class="stat-lbl">No Contact</div>
-            </a>
-            <div class="stat-card" style="--accent:#6f42c1">
-                <div class="stat-num" style="color:#6f42c1"><?= $thisMonth ?></div>
-                <div class="stat-lbl">Added This Month</div>
-            </div>
-            <div class="stat-card" style="--accent:#dc3545">
-                <div class="stat-num" style="color:#dc3545"><?= $stats['deadline_reached'] ?></div>
-                <div class="stat-lbl">Deadlines Hit</div>
-            </div>
-            <a href="contacts.php?placed_filter=placed" class="stat-card" style="--accent:#0d6efd">
-                <div class="stat-num" style="color:#0d6efd"><?= $stats['placed'] ?></div>
-                <div class="stat-lbl">Placed</div>
-            </a>
+        <?php
+        $ovTotal = (int) ($stats['total'] ?? 0);
+        $ovRate  = $ovTotal ? round(((int) ($stats['placed'] ?? 0)) / $ovTotal * 100) : 0;
+        $ovGroups = [
+            ['Students', 'Everyone you look after', [
+                ['Total', (int) ($stats['total'] ?? 0), 'contacts.php', 'ink'],
+                ['Active', (int) ($stats['active'] ?? 0), 'contacts.php?status_filter=active', 'green'],
+                ['Inactive', (int) ($stats['inactive'] ?? 0), 'contacts.php?status_filter=inactive', 'grey'],
+                ['Added this month', (int) $thisMonth, '', 'purple'],
+            ]],
+            ['Outcomes', 'Placements and deadlines', [
+                ['Placed', (int) ($stats['placed'] ?? 0), 'contacts.php?placed_filter=placed', 'blue'],
+                ['Placement rate', $ovRate . '%', '', 'blue'],
+                ['Deadlines hit', (int) ($stats['deadline_reached'] ?? 0), '', 'red'],
+            ]],
+            ['Watch list', 'Students who may need a follow-up', [
+                ['Opted out', (int) ($stats['opted_out'] ?? 0), 'contacts.php?status_filter=opted_out', 'orange'],
+                ['Defaulters', (int) ($stats['defaulters'] ?? 0), 'contacts.php?status_filter=defaulter', 'red'],
+                ['No contact', (int) ($stats['no_contact'] ?? 0), 'contacts.php?status_filter=no_contact', 'grey'],
+            ]],
+        ];
+        ?>
+        <div class="dt-groups">
+            <?php foreach ($ovGroups as [$gTitle, $gHint, $gItems]): ?>
+            <section class="dash-panel dt-group">
+                <header class="dt-group__head"><h3><?= $gTitle ?></h3><span><?= $gHint ?></span></header>
+                <div class="dt-stats" style="--n:<?= count($gItems) ?>">
+                    <?php foreach ($gItems as [$sLbl, $sVal, $sUrl, $sTone]): ?>
+                    <?php if ($sUrl !== ''): ?><a href="<?= htmlspecialchars($sUrl) ?>" class="dt-stat dt-tone-<?= $sTone ?>"><?php else: ?><div class="dt-stat dt-tone-<?= $sTone ?>"><?php endif; ?>
+                        <strong><?= htmlspecialchars((string) $sVal) ?></strong>
+                        <span><?= $sLbl ?></span>
+                    <?= $sUrl !== '' ? '</a>' : '</div>' ?>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+            <?php endforeach; ?>
         </div>
 
-        <div class="dash-grid-3">
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3>Placements — Last 6 Months</h3>
-                <div class="chart-wrap"><canvas id="placementsChart"></canvas></div>
-            </div>
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3>New Contacts — Last 6 Months</h3>
-                <div class="chart-wrap"><canvas id="intakeChart"></canvas></div>
-            </div>
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3>Contact Status</h3>
-                <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
-            </div>
+        <div class="dt-grid dt-grid--2">
+            <section class="dash-panel dt-chart">
+                <header class="home-card__head"><h3>Placements, last 6 months</h3><a href="reports.php" class="home-card__link">Reports</a></header>
+                <div class="chart-wrap"><canvas id="placementsChart" aria-label="Placements per month"></canvas></div>
+            </section>
+            <section class="dash-panel dt-chart">
+                <header class="home-card__head"><h3>New students, last 6 months</h3><a href="contacts.php" class="home-card__link">Contacts</a></header>
+                <div class="chart-wrap"><canvas id="intakeChart" aria-label="New students per month"></canvas></div>
+            </section>
         </div>
-
-        <div class="dash-grid" style="margin-top:20px;">
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3>Contacts by Course</h3>
-                <div class="chart-wrap"><canvas id="courseChart"></canvas></div>
-            </div>
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3>Contacts by Package</h3>
-                <div class="chart-wrap"><canvas id="packageChart"></canvas></div>
-            </div>
+        <div class="dt-grid dt-grid--3">
+            <section class="dash-panel dt-chart">
+                <header class="home-card__head"><h3>By status</h3></header>
+                <div class="chart-wrap"><canvas id="statusChart" aria-label="Students by status"></canvas></div>
+            </section>
+            <section class="dash-panel dt-chart">
+                <header class="home-card__head"><h3>By course</h3></header>
+                <div class="chart-wrap"><canvas id="courseChart" aria-label="Students by course"></canvas></div>
+            </section>
+            <section class="dash-panel dt-chart">
+                <header class="home-card__head"><h3>By package</h3></header>
+                <div class="chart-wrap"><canvas id="packageChart" aria-label="Students by package"></canvas></div>
+            </section>
         </div>
     </div>
 
     <!-- ══════════ TAB: PIPELINE ══════════ -->
     <div class="tab-panel" id="tab-pipeline">
+        <div class="dt-split">
+            <section class="dash-panel">
+                <header class="home-card__head"><h3>Workflow progress</h3><a href="reports.php#attention" class="home-card__link">Reports</a></header>
+                <div class="dt-overall">
+                    <div class="dt-overall__num"><strong><?= (int) $wfPct ?>%</strong><span>of all workflow steps done</span></div>
+                    <div class="dt-bar dt-bar--lg"><span style="width:<?= (int) $wfPct ?>%"></span></div>
+                </div>
+                <?php if (!$stepRows): ?>
+                    <div class="home-empty"><p>No workflow steps set up yet.</p></div>
+                <?php else: ?>
+                <ul class="dt-steps">
+                    <?php foreach ($stepRows as $step):
+                        $sTotal = (int) ($step['total'] ?? 0);
+                        $sDone  = (int) ($step['done'] ?? 0);
+                        $pct    = $sTotal > 0 ? (int) round($sDone / $sTotal * 100) : 0;
+                        $tone   = $pct >= 75 ? 'good' : ($pct >= 40 ? 'mid' : 'low');
+                    ?>
+                    <li class="dt-step dt-step--<?= $tone ?>">
+                        <span class="dt-step__name"><?= htmlspecialchars($step['step_name'] ?? '') ?></span>
+                        <span class="dt-bar"><span style="width:<?= $pct ?>%"></span></span>
+                        <span class="dt-step__n"><?= $sDone ?> of <?= $sTotal ?></span>
+                        <strong class="dt-step__pct"><?= $pct ?>%</strong>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php endif; ?>
+                <div class="dt-notices">
+                    <span>Notices sent</span>
+                    <span class="dt-pill">1st <strong><?= (int) $notices['first'] ?></strong></span>
+                    <span class="dt-pill">2nd <strong><?= (int) $notices['second'] ?></strong></span>
+                    <span class="dt-pill">3rd <strong><?= (int) $notices['third'] ?></strong></span>
+                </div>
+            </section>
 
-        <div class="dash-grid" style="margin-bottom:20px;">
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3>Workflow Completion</h3>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                    <span style="font-size:.82rem;color:#555;">Overall across all contacts</span>
-                    <span style="font-weight:800;font-size:1.15rem;color:#1a7f5a;"><?= $wfPct ?>%</span>
-                </div>
-                <div class="prog-bar-bg" style="margin-bottom:16px;">
-                    <div class="prog-bar-fill" style="width:<?= $wfPct ?>%"></div>
-                </div>
-                <?php foreach ($stepRows as $step):
-                    $pct = ($step['total'] > 0) ? round(($step['done'] / $step['total']) * 100) : 0;
-                    $col = $pct >= 75 ? '#1a7f5a' : ($pct >= 40 ? '#fd7e14' : '#dc3545');
-                ?>
-                <div class="heatmap-row">
-                    <span style="font-size:.78rem;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= htmlspecialchars($step['step_name'] ?? '') ?></span>
-                    <div class="heatmap-bar-bg">
-                        <div class="heatmap-bar-fill" style="width:<?= $pct ?>%;background:<?= $col ?>;"></div>
-                    </div>
-                    <span class="heatmap-pct" style="color:<?= $col ?>"><?= $pct ?>%</span>
-                </div>
-                <?php endforeach; ?>
-                <div style="display:flex;gap:20px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(0,0,0,.06);font-size:.75rem;color:#666;">
-                    <span>1st Notice: <strong><?= $notices['first'] ?></strong></span>
-                    <span>2nd Notice: <strong><?= $notices['second'] ?></strong></span>
-                    <span>3rd Notice: <strong><?= $notices['third'] ?></strong></span>
-                </div>
-            </div>
-
-            <div class="dash-panel" style="margin-bottom:0;">
-                <h3>
-                    Deadlines: Next 14 Days
-                    <span style="margin-left:auto;font-size:.73rem;font-weight:400;color:#888;"><?= count($deadlineSoon) ?> contact<?= count($deadlineSoon) !== 1 ? 's' : '' ?></span>
-                </h3>
-                <?php if (empty($deadlineSoon)): ?>
-                    <p style="color:#888;font-size:.84rem;">No upcoming deadlines — all clear! 🎉</p>
-                <?php else: foreach ($deadlineSoon as $d):
-                    $days = (int)$d['days_left'];
-                    $cls = $days <= 3 ? 'days-urgent' : ($days <= 7 ? 'days-warning' : 'days-ok');
-                ?>
-                <div class="deadline-row">
-                    <div>
-                        <a href="contact_preview.php?id=<?= $d['id'] ?>" style="text-decoration:none;color:#333;font-weight:600;">
-                            <?= htmlspecialchars($d['name'] . ' ' . $d['surname']) ?>
-                        </a>
-                        <?php if ($isBoss): ?>
-                            <div style="font-size:.7rem;color:#999;"><?= htmlspecialchars($d['assigned_user'] ?? '') ?></div>
-                        <?php endif; ?>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <span style="font-size:.72rem;color:#aaa;"><?= date('d M', strtotime($d['end_date'])) ?></span>
-                        <span class="days-badge <?= $cls ?>"><?= $days ?> day<?= $days !== 1 ? 's' : '' ?></span>
-                    </div>
-                </div>
-                <?php endforeach; endif; ?>
-            </div>
-        </div>
-
-        <div class="dash-panel">
-            <h3>Recently Placed</h3>
-            <?php if (empty($recentPlaced)): ?>
-                <p style="color:#888;font-size:.84rem;">No placements recorded yet.</p>
-            <?php else: foreach ($recentPlaced as $p): ?>
-            <div class="placed-item">
-                <div class="placed-avatar"><?= strtoupper(substr($p['name'] ?? '', 0, 1) . substr($p['surname'] ?? '', 0, 1)) ?></div>
-                <div style="flex:1;">
-                    <a href="contact_preview.php?id=<?= $p['id'] ?>" style="text-decoration:none;color:#333;font-weight:600;">
-                        <?= htmlspecialchars($p['name'] . ' ' . $p['surname']) ?>
-                    </a>
-                    <span style="font-size:.7rem;color:#999;margin-left:6px;"><?= htmlspecialchars($p['course'] ?? '') ?></span>
-                    <?php if ($isBoss): ?>
-                        <div style="font-size:.7rem;color:#999;"><?= htmlspecialchars($p['assigned_user'] ?? '') ?></div>
+            <div class="dt-side">
+                <section class="dash-panel">
+                    <header class="home-card__head"><h3>Deadlines, next 14 days</h3><a href="calendar.php" class="home-card__link">Calendar</a></header>
+                    <?php if (empty($deadlineSoon)): ?>
+                        <div class="home-empty"><p>No deadlines in the next 14 days.</p></div>
+                    <?php else: ?>
+                    <ul class="dt-list">
+                        <?php foreach ($deadlineSoon as $d):
+                            $days = (int) $d['days_left'];
+                            $cls = $days <= 3 ? 'due-late' : ($days <= 7 ? 'due-today' : 'due-soon');
+                        ?>
+                        <li>
+                            <a href="contact_preview.php?id=<?= (int) $d['id'] ?>" class="dt-row">
+                                <span class="dt-row__main"><strong><?= htmlspecialchars($d['name'] . ' ' . $d['surname']) ?></strong>
+                                <span><?= date('D j M', strtotime($d['end_date'])) ?><?= $isBoss && !empty($d['assigned_user']) ? ' · ' . htmlspecialchars($d['assigned_user']) : '' ?></span></span>
+                                <span class="home-due <?= $cls ?>"><?= $days === 0 ? 'Today' : ($days . ' day' . ($days !== 1 ? 's' : '')) ?></span>
+                            </a>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
                     <?php endif; ?>
-                    <div style="font-size:.7rem;color:#aaa;margin-top:2px;">
-                        <?= !empty($p['placement_date']) ? date('d M Y', strtotime($p['placement_date'])) : 'Date unknown' ?>
-                    </div>
-                </div>
+                </section>
+
+                <section class="dash-panel">
+                    <header class="home-card__head"><h3>Recently placed</h3><a href="contacts.php?placed_filter=placed" class="home-card__link">All placed</a></header>
+                    <?php if (empty($recentPlaced)): ?>
+                        <div class="home-empty"><p>No placements recorded yet.</p></div>
+                    <?php else: ?>
+                    <ul class="dt-list">
+                        <?php foreach ($recentPlaced as $p): ?>
+                        <li>
+                            <a href="contact_preview.php?id=<?= (int) $p['id'] ?>" class="dt-row">
+                                <span class="dt-avatar"><?= htmlspecialchars(strtoupper(mb_substr($p['name'] ?? '', 0, 1) . mb_substr($p['surname'] ?? '', 0, 1))) ?></span>
+                                <span class="dt-row__main"><strong><?= htmlspecialchars($p['name'] . ' ' . $p['surname']) ?></strong>
+                                <span><?= htmlspecialchars(implode(' · ', array_filter([(string) ($p['course'] ?? ''), $isBoss ? (string) ($p['assigned_user'] ?? '') : '']))) ?></span></span>
+                                <span class="dt-row__date"><?= !empty($p['placement_date']) ? date('j M Y', strtotime($p['placement_date'])) : 'No date' ?></span>
+                            </a>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php endif; ?>
+                </section>
             </div>
-            <?php endforeach; endif; ?>
         </div>
     </div>
 
     <!-- ══════════ TAB: ACTIVITY ══════════ -->
     <div class="tab-panel" id="tab-activity">
-
-        <div class="dash-grid">
-            <div class="dash-panel">
-                <h3>Recent Notes</h3>
+        <div class="dt-split">
+            <section class="dash-panel">
+                <header class="home-card__head"><h3>Latest notes</h3><a href="contacts.php" class="home-card__link">Contacts</a></header>
                 <?php if (empty($recentNotes)): ?>
-                    <p style="color:#888;font-size:.84rem;">No notes yet.</p>
-                <?php else: foreach ($recentNotes as $n): ?>
-                <div class="note-item">
-                    <div class="note-meta">
-                        <a href="contact_preview.php?id=<?= $n['contact_id'] ?>" style="color:#0d6efd;text-decoration:none;font-weight:600;">
-                            <?= htmlspecialchars($n['name'] . ' ' . $n['surname']) ?>
-                        </a>
-                        <?php if (!empty($n['title'])): ?>
-                            &nbsp;·&nbsp; <em><?= htmlspecialchars($n['title']) ?></em>
-                        <?php endif; ?>
-                        &nbsp;·&nbsp; <?= htmlspecialchars($n['created_by'] ?? '') ?>
-                        &nbsp;·&nbsp; <?= !empty($n['date']) ? date('d M, H:i', strtotime($n['date'])) : '' ?>
-                    </div>
-                    <div style="color:#444;"><?= htmlspecialchars(mb_substr($n['content'] ?? '', 0, 130)) ?><?= mb_strlen($n['content'] ?? '') > 130 ? '…' : '' ?></div>
-                </div>
-                <?php endforeach; endif; ?>
-            </div>
+                    <div class="home-empty"><p>No notes yet.</p></div>
+                <?php else: ?>
+                <ul class="dt-feed">
+                    <?php foreach ($recentNotes as $n):
+                        $nMeta = array_filter([(string) ($n['created_by'] ?? ''), !empty($n['date']) ? date('j M, H:i', strtotime($n['date'])) : '']);
+                    ?>
+                    <li class="dt-feed__item">
+                        <span class="dt-avatar"><?= htmlspecialchars(strtoupper(mb_substr($n['name'] ?? '', 0, 1) . mb_substr($n['surname'] ?? '', 0, 1))) ?></span>
+                        <div class="dt-feed__body">
+                            <div class="dt-feed__top">
+                                <a href="contact_preview.php?id=<?= (int) $n['contact_id'] ?>"><?= htmlspecialchars($n['name'] . ' ' . $n['surname']) ?></a>
+                                <?php if (!empty($n['title'])): ?><span class="dt-tag"><?= htmlspecialchars($n['title']) ?></span><?php endif; ?>
+                                <span class="dt-feed__meta"><?= htmlspecialchars(implode(' · ', $nMeta)) ?></span>
+                            </div>
+                            <p><?= htmlspecialchars(mb_substr($n['content'] ?? '', 0, 160)) ?><?= mb_strlen($n['content'] ?? '') > 160 ? '…' : '' ?></p>
+                        </div>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php endif; ?>
+            </section>
 
-            <div class="dash-panel">
-                <h3>Recently Added Contacts</h3>
-                <?php if (empty($recentContacts)): ?>
-                    <p style="color:#888;font-size:.84rem;">No contacts yet.</p>
-                <?php else: foreach ($recentContacts as $rc): ?>
-                <div class="feed-item">
-                    <span class="feed-dot"></span>
-                    <div style="flex:1;">
-                        <a href="contact_preview.php?id=<?= $rc['id'] ?>" style="text-decoration:none;color:#333;font-weight:600;">
-                            <?= htmlspecialchars($rc['name'] . ' ' . $rc['surname']) ?>
-                        </a>
-                        <span style="font-size:.7rem;color:#999;margin-left:6px;"><?= htmlspecialchars($rc['course'] ?? '') ?></span>
-                        <?php if ($isBoss): ?>
-                            <span style="font-size:.7rem;color:#aaa;margin-left:6px;">→ <?= htmlspecialchars($rc['assigned_user'] ?? '') ?></span>
-                        <?php endif; ?>
-                    </div>
-                    <span style="font-size:.72rem;color:#aaa;white-space:nowrap;"><?= !empty($rc['start_date']) ? date('d M Y', strtotime($rc['start_date'])) : '' ?></span>
-                </div>
-                <?php endforeach; endif; ?>
+            <div class="dt-side">
+                <?php if (crm_setting('show_online_status')): ?>
+                <section class="dash-panel">
+                    <header class="home-card__head"><h3>Online now</h3><span class="home-card__hint"><?= count($onlineUsers) ?> active</span></header>
+                    <?php if (empty($onlineUsers)): ?>
+                        <div class="home-empty"><p>Nobody active in the last 15 minutes.</p></div>
+                    <?php else: ?>
+                    <ul class="dt-list">
+                        <?php foreach ($onlineUsers as $ou): ?>
+                        <li class="dt-row">
+                            <span class="dt-avatar dt-avatar--online"><?= htmlspecialchars(strtoupper(mb_substr((string) $ou['username'], 0, 2))) ?></span>
+                            <span class="dt-row__main"><strong><?= htmlspecialchars($ou['username']) ?></strong>
+                            <span><?= htmlspecialchars(ucfirst(str_replace(['_', '.php'], [' ', ''], basename((string) ($ou['last_page_visited'] ?? ''))))) ?></span></span>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php endif; ?>
+                </section>
+                <?php endif; ?>
+
+                <section class="dash-panel">
+                    <header class="home-card__head"><h3>New students</h3><a href="contacts.php" class="home-card__link">Contacts</a></header>
+                    <?php if (empty($recentContacts)): ?>
+                        <div class="home-empty"><p>No students yet.</p></div>
+                    <?php else: ?>
+                    <ul class="dt-list">
+                        <?php foreach ($recentContacts as $rc): ?>
+                        <li>
+                            <a href="contact_preview.php?id=<?= (int) $rc['id'] ?>" class="dt-row">
+                                <span class="dt-avatar"><?= htmlspecialchars(strtoupper(mb_substr($rc['name'] ?? '', 0, 1) . mb_substr($rc['surname'] ?? '', 0, 1))) ?></span>
+                                <span class="dt-row__main"><strong><?= htmlspecialchars($rc['name'] . ' ' . $rc['surname']) ?></strong>
+                                <span><?= htmlspecialchars(implode(' · ', array_filter([(string) ($rc['course'] ?? ''), $isBoss ? (string) ($rc['assigned_user'] ?? '') : '']))) ?></span></span>
+                                <span class="dt-row__date"><?= !empty($rc['start_date']) ? date('j M Y', strtotime($rc['start_date'])) : '' ?></span>
+                            </a>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php endif; ?>
+                </section>
             </div>
         </div>
-
-        <?php if (crm_setting('show_online_status')): ?>
-        <div class="dash-panel">
-            <h3><span class="online-dot"></span> Staff Online Now
-                <span style="margin-left:auto;font-size:.75rem;font-weight:400;color:#888;"><?= count($onlineUsers) ?> active</span>
-            </h3>
-            <?php if (empty($onlineUsers)): ?>
-                <p style="color:#888;font-size:.82rem;">No users active in the last 15 minutes.</p>
-            <?php else: foreach ($onlineUsers as $ou): ?>
-            <div class="online-row">
-                <div style="display:flex;align-items:center;gap:6px;">
-                    <span class="online-dot"></span>
-                    <strong><?= htmlspecialchars($ou['username']) ?></strong>
-                </div>
-                <span class="page-pill"><?= htmlspecialchars(basename($ou['last_page_visited'] ?? '')) ?></span>
-            </div>
-            <?php endforeach; endif; ?>
-        </div>
-        <?php endif; ?>
     </div>
 
     <!-- ══════════ TAB: TEAM (boss) ══════════ -->
     <?php if ($isBoss): ?>
     <div class="tab-panel" id="tab-team">
         <?php if (!empty($leaderboard)):
-            $maxPlaced = max(array_column($leaderboard, 'placed') ?: [1]);
-            $maxPlaced = max($maxPlaced, 1);
+            $tmStudents = array_sum(array_map('intval', array_column($leaderboard, 'total')));
+            $tmActive   = array_sum(array_map('intval', array_column($leaderboard, 'active')));
+            $tmPlaced   = array_sum(array_map('intval', array_column($leaderboard, 'placed')));
+            $tmRate     = $tmStudents ? round($tmPlaced / $tmStudents * 100) : 0;
         ?>
-        <div class="dash-panel">
-            <h3>Staff Leaderboard</h3>
-            <div class="lb-row" style="font-size:.7rem;padding-bottom:5px;border-bottom:2px solid rgba(0,0,0,.1);font-weight:700;color:#888;text-transform:uppercase;">
-                <span>#</span><span>User</span>
-                <span style="text-align:right;">Total</span>
-                <span style="text-align:right;">Active</span>
-                <span style="text-align:right;">Placed</span>
+        <div class="dash-panel dt-group">
+            <div class="dt-stats">
+                <div class="dt-stat dt-tone-ink"><strong><?= count($leaderboard) ?></strong><span>Advisors</span></div>
+                <div class="dt-stat dt-tone-ink"><strong><?= $tmStudents ?></strong><span>Students</span></div>
+                <div class="dt-stat dt-tone-green"><strong><?= $tmActive ?></strong><span>Active</span></div>
+                <div class="dt-stat dt-tone-blue"><strong><?= $tmPlaced ?></strong><span>Placed</span></div>
+                <div class="dt-stat dt-tone-blue"><strong><?= $tmRate ?>%</strong><span>Placement rate</span></div>
             </div>
-            <?php foreach ($leaderboard as $i => $lb): ?>
-            <div class="lb-row">
-                <span style="color:#aaa;font-weight:600;"><?= $i + 1 ?></span>
-                <div>
-                    <a href="contacts.php?assigned_user=<?= urlencode($lb['assigned_user'] ?? '') ?>"
-                       style="text-decoration:none;color:#333;font-weight:700;">
-                        <?= ($i === 0) ? '🥇' : (($i === 1) ? '🥈' : (($i === 2) ? '🥉' : '')) ?>
-                        <?= htmlspecialchars($lb['assigned_user'] ?? 'Unassigned') ?>
-                    </a>
-                    <div class="lb-bar-bg">
-                        <div class="lb-bar-fill" style="width:<?= round(($lb['placed'] / $maxPlaced) * 100) ?>%"></div>
-                    </div>
-                </div>
-                <span style="text-align:right;color:#555;"><?= $lb['total'] ?></span>
-                <span style="text-align:right;color:#1a7f5a;font-weight:600;"><?= $lb['active'] ?></span>
-                <span style="text-align:right;" class="lb-placed"><?= $lb['placed'] ?></span>
-            </div>
-            <?php endforeach; ?>
         </div>
+        <section class="dash-panel">
+            <header class="home-card__head"><h3>Advisor leaderboard</h3><a href="reports.php" class="home-card__link">Reports</a></header>
+            <div class="dt-table-wrap">
+                <table class="dt-table">
+                    <thead><tr><th>#</th><th>Advisor</th><th class="num">Students</th><th class="num">Active</th><th class="num">Placed</th><th>Placement rate</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($leaderboard as $i => $lb):
+                        $lbTotal = (int) $lb['total'];
+                        $lbRate  = $lbTotal ? (int) round(((int) $lb['placed']) / $lbTotal * 100) : 0;
+                        $lbName  = (string) ($lb['assigned_user'] ?? '');
+                    ?>
+                    <tr>
+                        <td><span class="dt-rank<?= $i < 3 ? ' dt-rank--' . ($i + 1) : '' ?>"><?= $i + 1 ?></span></td>
+                        <td><a href="contacts.php?assigned_user=<?= urlencode($lbName) ?>" class="dt-person"><span class="dt-avatar"><?= htmlspecialchars(strtoupper(mb_substr($lbName !== '' ? $lbName : '?', 0, 2))) ?></span><?= htmlspecialchars($lbName !== '' ? $lbName : 'Unassigned') ?></a></td>
+                        <td class="num"><?= $lbTotal ?></td>
+                        <td class="num"><?= (int) $lb['active'] ?></td>
+                        <td class="num"><strong><?= (int) $lb['placed'] ?></strong></td>
+                        <td><span class="dt-rate"><span class="dt-bar"><span style="width:<?= $lbRate ?>%"></span></span><strong><?= $lbRate ?>%</strong></span></td>
+                    </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
         <?php else: ?>
-        <div class="dash-panel">
-            <p style="color:#888;">No leaderboard data yet.</p>
-        </div>
+        <div class="dash-panel"><div class="home-empty"><p>No advisors with students yet.</p></div></div>
         <?php endif; ?>
     </div>
     <?php endif; ?>
@@ -1500,6 +1504,11 @@ window.onclick = e => {
 };
 
 // ══ CHARTS ══════════════════════════════════════════════
+if (window.Chart) {
+Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+const dtDark = document.documentElement.dataset.theme === 'dark';
+Chart.defaults.color = dtDark ? '#cbd5e1' : '#475569';
+Chart.defaults.borderColor = dtDark ? 'rgba(255,255,255,.08)' : 'rgba(15,23,42,.08)';
 const palette10 = ['#4dc9f6','#f67019','#f53794','#537bc4','#acc236','#166a8f','#00a950','#58595b','#8549ba','#1a7f5a'];
 
 new Chart(document.getElementById('placementsChart'),{
@@ -1513,7 +1522,7 @@ new Chart(document.getElementById('placementsChart'),{
             data: <?= json_encode(array_column($placementsRows, 'cnt')) ?>.length
                 ? <?= json_encode(array_column($placementsRows, 'cnt')) ?>
                 : [0],
-            backgroundColor:'rgba(26,127,90,.75)',borderRadius:8
+            backgroundColor:'rgba(13,148,136,.8)',borderRadius:8,maxBarThickness:56
         }]
     },
     options:{ responsive:true,maintainAspectRatio:false,
@@ -1532,7 +1541,7 @@ new Chart(document.getElementById('intakeChart'),{
             data: <?= json_encode(array_column($intakeRows, 'cnt')) ?>.length
                 ? <?= json_encode(array_column($intakeRows, 'cnt')) ?>
                 : [0],
-            backgroundColor:'rgba(13,110,253,.65)',borderRadius:8
+            backgroundColor:'rgba(59,130,246,.75)',borderRadius:8,maxBarThickness:56
         }]
     },
     options:{ responsive:true,maintainAspectRatio:false,
@@ -1547,7 +1556,7 @@ new Chart(document.getElementById('statusChart'),{
         datasets:[{
             data:<?= json_encode(array_values($statusChart)) ?>,
             backgroundColor:['#1a7f5a','#fd7e14','#dc3545','#6c757d','#adb5bd'],
-            borderWidth:2
+            borderWidth:2, borderColor: dtDark ? '#111827' : '#ffffff'
         }]
     },
     options:{ responsive:true,maintainAspectRatio:false,
@@ -1564,7 +1573,7 @@ new Chart(document.getElementById('courseChart'),{
             data: <?= json_encode(array_column($courseRows, 'cnt')) ?>.length
                 ? <?= json_encode(array_column($courseRows, 'cnt')) ?>
                 : [1],
-            backgroundColor:palette10, borderWidth:2
+            backgroundColor:palette10, borderWidth:2, borderColor: dtDark ? '#111827' : '#ffffff'
         }]
     },
     options:{ responsive:true,maintainAspectRatio:false,
@@ -1582,13 +1591,15 @@ new Chart(document.getElementById('packageChart'),{
             data: <?= json_encode(array_column($packageRows, 'cnt')) ?>.length
                 ? <?= json_encode(array_column($packageRows, 'cnt')) ?>
                 : [0],
-            backgroundColor:palette10, borderRadius:8
+            backgroundColor:palette10, borderRadius:8, maxBarThickness:56
         }]
     },
     options:{ responsive:true,maintainAspectRatio:false,
               plugins:{legend:{display:false}},
               scales:{y:{beginAtZero:true,ticks:{stepSize:1}}} }
 });
+
+}
 
 // Sidebar mobile
 (function(){

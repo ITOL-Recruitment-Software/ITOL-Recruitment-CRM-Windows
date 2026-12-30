@@ -27,7 +27,7 @@ The CRM is plain PHP 8.1 with mysqli and no framework. Each page is one PHP file
 | `desktop/` | The Electron Windows app. See [desktop-app.md](desktop-app.md). |
 | `website/` | The Vercel download site. See [download-website.md](download-website.md). |
 | `.github/` | Workflows, release notes, pull request template. See [ci-and-releases.md](ci-and-releases.md). |
-| `assets/vendor/` | Small browser libraries kept in the repository, with their licence headers: `qrcode-generator` (MIT) draws the two-step sign-in QR code. |
+| `assets/vendor/` | Small browser libraries kept in the repository, with their licence headers: `qrcode-generator` (MIT) draws the two-step sign-in QR code; `chartjs` (Chart.js 4.6.4, MIT) draws the Dashboard and Reports charts. |
 | `vendor/`, `composer.json` | Composer packages (PHPMailer). Git-ignored. Nothing in the CRM loads `vendor/autoload.php` at the moment. |
 | `package.json`, `node_modules/` | Node packages for the desktop app, the tests and the icon build. |
 
@@ -158,19 +158,19 @@ Most modules wrap their functions in `if (!function_exists(...))` so they can be
 
 | Page | CSS | JS |
 |---|---|---|
-| Dashboard | `dashboard.css`, `home.css`, Chart.js from jsDelivr | inline |
+| Dashboard | `dashboard.css`, `home.css`, Chart.js from `assets/vendor/chartjs` | inline |
 | Contacts | `contact.css` | `no-guarantee.js`, inline |
 | Student page | `contact.css`, `crm-modal.css`, Font Awesome 6 from cdnjs (social icons) | inline |
 | Edit Contact | `dashboard.css` | `no-guarantee.js` |
 | ATS | `dashboard.css`, `ats.css`; pdf.js and mammoth from cdnjs | `ats-engine.js`, `ats.js` |
-| Reports | `reports.css`, Chart.js from jsDelivr | inline |
+| Reports | `reports.css`, Chart.js from `assets/vendor/chartjs` | inline |
 | Tasks, Calendar, News, Notifications, Support, Settings | `dashboard.css` plus `tasks.css`, `calendar.css`, `news.css`, `notifications.css`, `support.css`, `settings.css` | inline |
 | Login | `login.css` | inline |
 | Error pages | `errors.css` | none |
 
 Dark-mode rules for a page go at the end of that page's stylesheet, under `[data-theme="dark"]`. `job_board.css` and `ContactForm.css` are not loaded by any page.
 
-The pages also load the Inter font from Google Fonts. The CRM therefore needs internet access for fonts, charts (Chart.js), the ATS file readers and the student page's social icons.
+The pages also load the Inter font from Google Fonts. The CRM therefore needs internet access for fonts, the ATS file readers and the student page's social icons.
 
 ### Icons
 

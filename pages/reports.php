@@ -257,7 +257,7 @@ $exportBtn = static function (string $table, string $label = 'Export') use ($can
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reports | ABS Recruitment</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="<?= crm_asset_url('vendor/chartjs/chart.umd.min.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/reports.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/reports.css'); ?>">
     <?php if ($bdSettings['enabled']): ?><link rel="stylesheet" href="<?= crm_asset_url('css/badges.css') ?>"><?php endif; ?>
 <?= crm_head_assets() ?>
