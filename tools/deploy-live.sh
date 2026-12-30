@@ -100,6 +100,17 @@ trap 'rm -rf "$TMP"' EXIT
 # Sign in and open the folder first, so a wrong password or folder is reported as that.
 if ! ftp_run "cd $(quote "$REMOTE_DIR"); cls -1 > /dev/null" >"$TMP/connect.log" 2>&1; then
   sed 's/^/  /' "$TMP/connect.log" >&2
+  if grep -qi "certificate" "$TMP/connect.log" && command -v openssl >/dev/null; then
+    # Show who the certificate was issued to, so FTP_SERVER can be set to that name.
+    port="21"; [[ "$FTP_SERVER" == *:* ]] && port="${FTP_SERVER##*:}"
+    cert="$(timeout 20 openssl s_client -starttls ftp -connect "${host}:${port}" -servername "$host" </dev/null 2>/dev/null \
+      | openssl x509 -noout -subject -ext subjectAltName 2>/dev/null || true)"
+    names="$( { printf '%s\n' "$cert" | sed -n 's/.*CN *= *\([^,/]*\).*/\1/p'; printf '%s\n' "$cert" | { grep -o 'DNS:[^,[:space:]]*' || true; } | sed 's/^DNS://'; } | sort -u | tr '\n' ' ')"
+    if [ -n "${names// /}" ]; then
+      note "The server's certificate is issued to: ${names}"
+      die "The certificate doesn't match the name in FTP_SERVER. Set the FTP_SERVER secret to one of these names: ${names}(a name starting with * means any name in that place). Nothing was changed."
+    fi
+  fi
   die "Could not sign in to ${FTP_SERVER} as ${FTP_USERNAME}, or open the folder ${REMOTE_DIR}. Check the FTP secrets (and FTP_PROTOCOL / FTP_SSL_VERIFY). Nothing was changed."
 fi
 OLD_SHA=""
