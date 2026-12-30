@@ -890,7 +890,7 @@ $job_sites = [
 <main class="dashboard-container">
 <div class="main-content">
 
-    <!-- TAB BAR (tabs on the left, greeting on the right) -->
+    <!-- Welcome header with quick actions, then the tabs -->
     <?php
 
                     $bits = [];
@@ -921,8 +921,20 @@ $job_sites = [
                     $dashSummary = ucfirst(implode(' · ', $bits));
 
                     ?>
-    <div class="dash-bar">
-    <div class="dash-tabs" role="tablist">
+    <header class="home-hero dh-hero">
+        <div class="dh-hero__text">
+            <p class="home-hero__date"><?= date('l j F') ?></p>
+            <h1><?= htmlspecialchars($greeting) ?>, <strong><?= htmlspecialchars($username) ?></strong></h1>
+            <p class="home-hero__summary"><?= htmlspecialchars($dashSummary) ?></p>
+        </div>
+        <nav class="home-actions" aria-label="Quick actions">
+            <a href="contacts.php?new=1" class="home-action home-action--primary">New contact</a>
+            <?php if ($tasksReady): ?><a href="tasks.php?new=1" class="home-action">Add a task</a><?php endif; ?>
+            <a href="contacts.php" class="home-action">Find a student</a>
+            <a href="calendar.php" class="home-action">Calendar</a>
+        </nav>
+    </header>
+    <div class="dash-tabs dh-tabs" role="tablist" aria-label="Dashboard views">
         <button type="button" class="dash-tab active" data-tab="dashboard">Dashboard</button>
         <button type="button" class="dash-tab" data-tab="overview">Overview</button>
         <button type="button" class="dash-tab" data-tab="pipeline">Pipeline</button>
@@ -931,12 +943,7 @@ $job_sites = [
         <button type="button" class="dash-tab" data-tab="team">Team</button>
         <?php endif; ?>
     </div>
-    <div class="dash-greet">
-        <p class="dash-greet__line"><span class="dash-greet__date"><?= date('l j F') ?></span> <strong><?= htmlspecialchars($greeting) ?>, <?= htmlspecialchars($username) ?></strong></p>
-        <p class="dash-greet__summary"><?= htmlspecialchars($dashSummary) ?></p>
-    </div>
-    </div>
-    
+
     <!-- ══════════ TAB: DASHBOARD ══════════ -->
     <div class="tab-panel active" id="tab-dashboard">
 
@@ -954,24 +961,28 @@ $job_sites = [
                 <div>
                     <div class="s-val"><?= (int)($stats['active'] ?? 0) ?></div>
                     <div class="s-lbl">Active students</div>
+                    <div class="s-go">See students</div>
                 </div>
             </a>
             <a href="reports.php" class="snap-card" style="--snap:#0d6efd">
                 <div>
                     <div class="s-val"><?= (int)($stats['placed'] ?? 0) ?></div>
                     <div class="s-lbl">Placed</div>
+                    <div class="s-go">See reports</div>
                 </div>
             </a>
             <a href="calendar.php" class="snap-card" style="--snap:#dc3545">
                 <div>
                     <div class="s-val"><?= count($deadlineSoon) ?></div>
                     <div class="s-lbl">Deadlines in 14 days</div>
+                    <div class="s-go">Open calendar</div>
                 </div>
             </a>
             <a href="tasks.php" class="snap-card" style="--snap:#6f42c1">
                 <div>
                     <div class="s-val"><?= $tasksReady ? $myOpenTasks : (int)$thisMonth ?></div>
                     <div class="s-lbl"><?= $tasksReady ? 'My open tasks' : 'Added this month' ?></div>
+                    <div class="s-go"><?= $tasksReady ? 'Open tasks' : 'See students' ?></div>
                 </div>
             </a>
         </div>
@@ -1041,13 +1052,20 @@ $job_sites = [
                         <?php endforeach; ?>
                     </ul>
                 <?php endif; ?>
-                <div class="home-attention">
-                    <a href="reports.php#attention"><strong><?= (int)$stalled ?></strong> with no workflow steps yet</a>
-                    <a href="contacts.php?status_filter=active"><strong><?= (int)$noNotes ?></strong> active with no notes</a>
+            </section>
+            <!-- Needs attention -->
+            <section class="dash-panel home-card dh-attention">
+                <header class="home-card__head">
+                    <h3>Needs attention</h3>
+                    <a href="reports.php#attention" class="home-card__link">Reports</a>
+                </header>
+                <ul class="dh-attn-list">
+                    <li><a href="reports.php#attention"><strong class="<?= $stalled ? 'is-warn' : '' ?>"><?= (int)$stalled ?></strong><span>with no workflow steps yet</span></a></li>
+                    <li><a href="contacts.php?status_filter=active"><strong class="<?= $noNotes ? 'is-warn' : '' ?>"><?= (int)$noNotes ?></strong><span>active with no notes</span></a></li>
                     <?php if ($placedNoDate): ?>
-                    <a href="contacts.php?placed_filter=placed_no_date"><strong><?= $placedNoDate ?></strong> placed with no date</a>
+                    <li><a href="contacts.php?placed_filter=placed_no_date"><strong class="is-warn"><?= $placedNoDate ?></strong><span>placed with no date</span></a></li>
                     <?php endif; ?>
-                </div>
+                </ul>
             </section>
         <?php $dashBlocks['week'] = ob_get_clean(); ob_start(); ?>
         <?php if ($dashCards): ?>
@@ -1164,16 +1182,32 @@ $job_sites = [
         </section>
         <?php
         $dashBlocks['news'] = ob_get_clean();
-        if ($bdMine) {
-            echo badge_progress_card($bdMine, $isBoss || $bdSettings['team_visible'] || strtolower((string) $current_role) === 'manager');
+        $dashShown = array_values(array_filter($dashSections, static fn($k) => trim($dashBlocks[$k] ?? '') !== ''));
+        $dashCols  = dash_columns($dashShown);
+        $dashMain  = $dashCols['main'];
+        $dashSide  = $dashCols['rail'];
+        $dashBadge = $bdMine ? badge_progress_card($bdMine, $isBoss || $bdSettings['team_visible'] || strtolower((string) $current_role) === 'manager') : '';
+        foreach ($dashCols['top'] as $k) {
+            echo $dashBlocks[$k];
         }
-        // Show the blocks in this role's order. Two side-by-side blocks share a row.
-        foreach (dash_rows(array_values(array_filter($dashSections, static fn($k) => trim($dashBlocks[$k] ?? '') !== ''))) as $row) {
-            if (count($row) === 2) {
-                echo "\n        <div class=\"home-grid\">", $dashBlocks[$row[0]], $dashBlocks[$row[1]], "        </div>\n";
-            } else {
-                echo $dashBlocks[$row[0]];
+        $dashHasMain = $dashMain || $dashBadge !== '';
+        if ($dashHasMain || $dashSide) {
+            echo "\n        <div class=\"dh-layout", ($dashHasMain && $dashSide) ? '' : ' dh-layout--single', "\">\n";
+            if ($dashHasMain) {
+                echo "            <div class=\"dh-main\">", $dashBadge;
+                foreach ($dashMain as $k) {
+                    echo $dashBlocks[$k];
+                }
+                echo "            </div>\n";
             }
+            if ($dashSide) {
+                echo "            <aside class=\"dh-rail\" aria-label=\"This week and links\">";
+                foreach ($dashSide as $k) {
+                    echo $dashBlocks[$k];
+                }
+                echo "            </aside>\n";
+            }
+            echo "        </div>\n";
         }
         ?>
     </div>

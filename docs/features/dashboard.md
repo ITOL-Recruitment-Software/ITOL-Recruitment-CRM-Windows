@@ -8,7 +8,7 @@ From top to bottom:
 
 | Section | What it shows | Who |
 |---|---|---|
-| **Greeting (tab bar, right)** | Today's date, a greeting and a one-line summary (tasks due, deadlines this week, next bank holiday; in December also "N days until Christmas"). On Christmas Eve/Day, Boxing Day, New Year's Eve and 1–2 Jan the greeting is festive (see [festive-themes.md](festive-themes.md)). Under 900px wide it moves under the tabs. | Everyone |
+| **Welcome header** | Today's date, a greeting and a one-line summary (tasks due, deadlines this week, next bank holiday; in December also "N days until Christmas"), with quick-action buttons: New contact, Add a task (when the `tasks` table exists), Find a student and Calendar. On Christmas Eve/Day, Boxing Day, New Year's Eve and 1–2 Jan the greeting is festive (see [festive-themes.md](festive-themes.md)). The tabs sit under it. | Everyone |
 | **Top bar** | The shared bar on every page (`crm_top_nav()`, see [architecture.md](../architecture.md#shared-modules-in-includes)): Dashboard, ATS check, Calendar and New contact as text links, the current page underlined; then Alerts, Light/Dark mode and the account menu. Under 960px wide the links hide (they're in the sidebar too). | Everyone |
 | **My progress** | Badges, notes and follow-up streaks, and this month's target; a pop-up for new badges (see [badges.md](badges.md)) | Advisors, only when the boss has turned on Targets & badges |
 | **Custom cards** | Cards the boss made in Settings → Dashboard, such as "Visa expiring this month", with a count and the first five students (see [dashboard-cards.md](dashboard-cards.md)) | Roles the card is for; only when there are cards |
@@ -16,7 +16,7 @@ From top to bottom:
 | **My tasks** | The user's next six open tasks with priority and due label ("Today", "3 days late") | Everyone (empty with a hint if the `tasks` table is missing) |
 | **Coming up this week** | Deadlines, tasks and bank holidays in the next 7 days (up to 8) | Everyone |
 | **Needs attention** | Links: students with no workflow steps done, active students with no notes, placed students with no placement date | Everyone |
-| **UK job boards** | A scrolling strip of job sites (opens in a new tab) | Everyone |
+| **UK job boards** | Job sites as small buttons (open in a new tab) | Everyone |
 | **Job market headlines** | Top three stories from the News cache; "See all" opens News | Everyone |
 | **Headline numbers** | Total, Active, Inactive, Opted Out, Defaulters, No Contact, Added This Month, Deadlines Hit, Placed. Most link to Contacts with the matching filter. | Everyone |
 | **Charts** (Chart.js) | Placements and new contacts over the last 6 months, contact status, contacts by course, contacts by package | Everyone |
@@ -25,7 +25,9 @@ From top to bottom:
 | **Staff Online Now** | Users with a page load in the last 15 minutes (developers left out) | Everyone, when Settings → *Show who is online* is on |
 | **Staff Leaderboard** | Top 10 advisors by placements, then active students | Bosses only |
 
-**Layout:** the boss can hide and reorder the Dashboard tab's blocks per role in Settings → Dashboard. With nothing set, the order is as in the table above, with custom cards after Coming up this week. See [dashboard-cards.md](dashboard-cards.md).
+**Layout of the Dashboard tab:** Key numbers run across the top. Below them is a main column (My progress, My tasks, Custom cards, Students by detail) and, on the right, a rail (Coming up this week, Needs attention, UK job boards, Job market headlines). Under 1180px wide the rail moves under the main column. `dash_columns()` in `includes/dashboard_cards.php` decides which column a block goes in (`DASH_RAIL`).
+
+The boss can hide and reorder the Dashboard tab's blocks per role in Settings → Dashboard. With nothing set, the order is as in the table above, with custom cards after Coming up this week. See [dashboard-cards.md](dashboard-cards.md).
 
 **Scope:** bosses see the whole team's numbers. Everyone else (staff, managers, developers) sees only the students assigned to them. In the code this is `$isBoss`, `$whereC` and `$whereJ` (search for `SCOPING CLAUSES`).
 

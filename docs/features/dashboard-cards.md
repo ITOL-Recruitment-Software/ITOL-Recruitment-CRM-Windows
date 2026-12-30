@@ -6,7 +6,7 @@ Settings → **Dashboard** (`settings.php?tab=dashboard`, boss only). Code: `inc
 
 - Pick a role (Boss, Manager, Staff, Developer), then **Hide** or **Show** each block of the Dashboard tab and move it up or down.
 - The blocks are: Key numbers, My tasks, Coming up this week (with the Needs attention links), Custom cards, Students by detail, UK job boards, and Job market headlines (`DASH_SECTIONS`).
-- My tasks and Coming up this week sit side by side when next to each other, as in the standard layout. Otherwise each block is full width.
+- Key numbers always run across the top. Coming up this week (with Needs attention), UK job boards and Job market headlines go in the right-hand rail; the other blocks go in the main column. In each column the blocks keep the role's order.
 - **Back to the standard layout** removes that role's layout.
 - Only the Dashboard tab changes. Overview, Pipeline, Activity and Team stay as they are.
 - A role with nothing stored, or one not in the list, sees the standard layout. Blocks added in a later version appear in their standard place.
@@ -24,7 +24,7 @@ Settings → **Dashboard** (`settings.php?tab=dashboard`, boss only). Code: `inc
 
 ## For developers
 
-- In `pages/Boss_dashboard.php`, each block of the Dashboard tab is captured with `ob_start()` into `$dashBlocks[key]`. Then `dash_rows()` prints the blocks in the order from `dash_sections_for()`. To add a block, capture it under a new key and add the key to `DASH_SECTIONS`.
+- In `pages/Boss_dashboard.php`, each block of the Dashboard tab is captured with `ob_start()` into `$dashBlocks[key]`. Then `dash_columns()` splits the blocks, in the order from `dash_sections_for()`, into the top row, the main column and the rail (`DASH_RAIL`). To add a block, capture it under a new key and add the key to `DASH_SECTIONS`.
 - `dash_sections_for()` and `dash_cards_for_user()` never throw. On any problem the dashboard is standard and shows no cards.
 
 Tests: `php tests/dashboard-cards/dashboard_cards_test.php` (in CI).

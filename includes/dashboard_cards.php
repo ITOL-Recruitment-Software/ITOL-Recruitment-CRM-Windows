@@ -242,6 +242,31 @@ function dash_rows(array $keys): array
     return $rows;
 }
 
+/** Blocks that sit in the right-hand rail of the Dashboard tab; the rest go in the main column. */
+const DASH_RAIL = ['week', 'jobs', 'news'];
+
+/**
+ * Split blocks for the page: Key numbers across the top, then a main column
+ * and a right-hand rail. Each keeps the order set for the role.
+ *
+ * @param string[] $keys
+ * @return array{top: string[], main: string[], rail: string[]}
+ */
+function dash_columns(array $keys): array
+{
+    $out = ['top' => [], 'main' => [], 'rail' => []];
+    foreach ($keys as $k) {
+        if ($k === 'numbers') {
+            $out['top'][] = $k;
+        } elseif (in_array($k, DASH_RAIL, true)) {
+            $out['rail'][] = $k;
+        } else {
+            $out['main'][] = $k;
+        }
+    }
+    return $out;
+}
+
 // ── Custom cards ───────────────────────────────────────────────
 
 /** Rules offered for a field type: rule => label. */
