@@ -29,7 +29,7 @@ One student's page: `pages/contact_preview.php?id=<contact id>`. Opened from Con
 | **Activity Timeline** | Notes, calls, emails and job links, newest first | |
 | **Notices Sent** | 1st, 2nd and 3rd notice tick boxes | `actions/update_notices.php` |
 | **Uploaded Files** | Files with open/download and delete; **Upload** popup with a **This is a CV** tick box; a "CV v2" label or **Mark as CV** button | `actions/add_file.php`, `actions/download_file.php`, `actions/delete_file.php` |
-| **Recent Notes** | Notes with delete | `actions/update_note.php`, `actions/delete_note.php` |
+| **Recent Notes** | Notes with Edit and Delete (taller box, scrolls) | `actions/update_note.php`, `actions/delete_note.php` |
 | **Calls**, **Emails**, **Job Links** | History from the `calls`, `emails` and `links` tables (read-only: nothing in the CRM adds to them) | |
 | **Tags** | Chips under the badges; **Tags** opens a popup to tick them (boss, managers, developers; staff on their own students). See [lists-and-tags.md](lists-and-tags.md#tags) | `actions/contact_tags.php` |
 | **More details** | Custom fields set up in Settings, each with when and by whom it was last changed; see [custom-fields.md](custom-fields.md) | `actions/custom_fields.php`, edited in place |
@@ -55,6 +55,8 @@ Before December 2026 the page saved "Placed" without a date (the date box was hi
 ### Notes
 
 Notes are plain text up to 5,000 characters. `created_by` is the signed-in user.
+
+**Edit** on a note opens the note box filled in. You can change the type, title and text. The note keeps its original date and author. The same people who can delete a note can edit it: staff for students assigned to them, everyone else for any student. `actions/update_note.php` edits when it is sent a `note_id`, and only if the note belongs to that student.
 
 ## Who can use it
 

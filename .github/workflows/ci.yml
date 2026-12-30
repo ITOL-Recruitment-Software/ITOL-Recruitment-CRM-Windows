@@ -113,6 +113,9 @@ jobs:
       - name: Run Ivy tests
         run: php tests/ivy/ivy_test.php
 
+      - name: Run note editing tests
+        run: php tests/notes/notes_edit_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

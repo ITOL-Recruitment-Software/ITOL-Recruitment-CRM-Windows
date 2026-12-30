@@ -33,6 +33,7 @@ try {
 
 // 4. Input validation
 $contactId  = isset($_POST['contact_id']) ? intval($_POST['contact_id']) : 0;
+$noteId     = isset($_POST['note_id']) ? intval($_POST['note_id']) : 0; // > 0 = edit that note
 $noteText   = trim($_POST['note']  ?? '');
 $noteTitle  = trim($_POST['title'] ?? '');
 
@@ -55,7 +56,7 @@ if (mb_strlen($noteText) > 5000) {
 }
 
 // 5. Role-based ownership: staff can only add notes to their own contacts
-$current_role = $_SESSION['role'] ?? 'staff';
+$current_role = strtolower(trim((string) ($_SESSION['role'] ?? 'staff')));
 $username     = $_SESSION['username'];
 
 if ($current_role === 'staff') {
@@ -69,6 +70,40 @@ if ($current_role === 'staff') {
         exit();
     }
     $check->close();
+}
+
+// 6a. Edit: same rules as adding (staff only on their own contacts), and the
+//     note must belong to this contact. Its date and author stay as they were.
+if ($noteId > 0) {
+    $find = $conn->prepare('SELECT id FROM notes WHERE id = ? AND contact_id = ?');
+    $find->bind_param('ii', $noteId, $contactId);
+    $find->execute();
+    $found = (bool) $find->get_result()->fetch_row();
+    $find->close();
+    if (!$found) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'That note no longer exists. Reload the page.']);
+        exit();
+    }
+    $editTitle = $noteTitle !== '' ? $noteTitle : null;
+    $stmt = $conn->prepare('UPDATE notes SET title = ?, content = ? WHERE id = ? AND contact_id = ?');
+    $stmt->bind_param('ssii', $editTitle, $noteText, $noteId, $contactId);
+    if (!$stmt->execute()) {
+        error_log('notes UPDATE failed: ' . $stmt->error);
+        http_response_code(500);
+        echo json_encode(['success' => false, 'error' => 'The note could not be saved. Please try again.']);
+        exit();
+    }
+    $stmt->close();
+    if (isset($_POST['note_type'])) {
+        try {
+            note_type_set($conn, $noteId, (int) $_POST['note_type']);
+        } catch (Throwable $e) {
+            error_log('update_note: note type: ' . $e->getMessage());
+        }
+    }
+    echo json_encode(['success' => true, 'edited' => true]);
+    exit();
 }
 
 // 6. Insert — `date` has DEFAULT current_timestamp() so we omit it.
