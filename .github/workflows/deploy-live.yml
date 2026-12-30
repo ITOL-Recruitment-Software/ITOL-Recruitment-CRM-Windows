@@ -1,9 +1,10 @@
 name: Deploy to live
 
 # Uploads the CRM (PHP) to the live cPanel server after every merge to main,
-# once CI has passed on that commit, over SSH (SFTP) or FTP. Only changed
-# files are sent (tools/deploy-live.sh). Does nothing until the SSH (or FTP)
-# secrets are added; SSH is used when both are set.
+# once CI has passed on that commit, through the cPanel API (HTTPS, port
+# 2083), over SSH (SFTP) or over FTP, whichever has its secrets set (in that
+# order). Only changed files are sent (tools/deploy-live.sh). Does nothing
+# until one set of secrets is added.
 # Never runs database migrations: an update with a new one stops and asks
 # for them to be run first. See docs/deployment.md, "Automatic deploy".
 
@@ -46,6 +47,11 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     env:
+      CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+      CPANEL_USERNAME: ${{ secrets.CPANEL_USERNAME }}
+      HAS_CPANEL_LOGIN: ${{ secrets.CPANEL_API_TOKEN != '' || secrets.CPANEL_PASSWORD != '' }}
+      CPANEL_PORT: ${{ vars.CPANEL_PORT }}
+      CPANEL_SSL_VERIFY: ${{ vars.CPANEL_SSL_VERIFY }}
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
       HAS_SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY != '' }}
@@ -63,7 +69,10 @@ jobs:
         id: secrets
         shell: bash
         run: |
-          if [ "$HAS_SSH_KEY" = "true" ] && [ -n "$SSH_HOST" ] && [ -n "$SSH_USERNAME" ]; then
+          if [ "$HAS_CPANEL_LOGIN" = "true" ] && [ -n "$CPANEL_HOST" ] && [ -n "$CPANEL_USERNAME" ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"; echo "method=cpanel" >> "$GITHUB_OUTPUT"
+            echo "Deploying through the cPanel API."
+          elif [ "$HAS_SSH_KEY" = "true" ] && [ -n "$SSH_HOST" ] && [ -n "$SSH_USERNAME" ]; then
             echo "ready=yes" >> "$GITHUB_OUTPUT"; echo "method=ssh" >> "$GITHUB_OUTPUT"
             echo "Deploying over SSH (SFTP)."
           elif [ -n "$FTP_SERVER" ] && [ -n "$FTP_USERNAME" ] && [ -n "$LFTP_PASSWORD" ]; then
@@ -71,7 +80,7 @@ jobs:
             echo "Deploying over FTP."
           else
             echo "ready=no" >> "$GITHUB_OUTPUT"
-            echo "Automatic deploy is off: add the SSH_HOST, SSH_USERNAME and SSH_PRIVATE_KEY secrets and the DEPLOY_DIR variable (or the FTP_ secrets) to turn it on (docs/deployment.md)." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Automatic deploy is off: add the CPANEL_HOST, CPANEL_USERNAME and CPANEL_PASSWORD (or CPANEL_API_TOKEN) secrets and the DEPLOY_DIR variable to turn it on (docs/deployment.md)." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Check out the commit to deploy
@@ -84,7 +93,7 @@ jobs:
           persist-credentials: false
 
       - name: Install lftp
-        if: steps.secrets.outputs.ready == 'yes'
+        if: steps.secrets.outputs.method == 'ssh' || steps.secrets.outputs.method == 'ftp'
         run: sudo apt-get update -q && sudo apt-get install -y -q lftp
 
       - name: Save the SSH key for this run
@@ -107,6 +116,9 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run && 'yes' || 'no' }}
           PLAN_FILE: ${{ runner.temp }}/deploy-plan.txt
           SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          # Only the chosen method's sign-in reaches the script.
+          CPANEL_API_TOKEN: ${{ steps.secrets.outputs.method == 'cpanel' && secrets.CPANEL_API_TOKEN || '' }}
+          CPANEL_PASSWORD: ${{ steps.secrets.outputs.method == 'cpanel' && secrets.CPANEL_PASSWORD || '' }}
         run: |
           status=0
           bash tools/deploy-live.sh || status=$?
