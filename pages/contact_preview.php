@@ -1173,7 +1173,7 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                 </div>
 
                 <!-- Recent Notes -->
-                <div class="glass-card" style="margin-bottom:20px;height:200px;overflow-y:auto;">
+                <div class="glass-card pv-notes-card" style="margin-bottom:20px;max-height:440px;overflow-y:auto;">
                     <h3>Recent Notes</h3>
                     <ul class="activity-list" style="padding:0;list-style:none;">
                         <?php if (!empty($notes)): ?>
@@ -1198,9 +1198,20 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
                                     <br>
                                     <?php echo nl2br(htmlspecialchars($note['content'] ?? '')); ?>
                                 </div>
-                                <button type="button" class="edit-btn pv-note__del" onclick="deleteNote(<?php echo (int) $note['id']; ?>)" aria-label="Delete this note">
-                                    Delete
-                                </button>
+                                <div class="pv-note__actions">
+                                    <button type="button" class="edit-btn pv-note__edit"
+                                        data-note-edit="<?= (int) $note['id'] ?>"
+                                        data-note-title="<?= htmlspecialchars((string) ($note['title'] ?? ''), ENT_QUOTES) ?>"
+                                        data-note-content="<?= htmlspecialchars((string) ($note['content'] ?? ''), ENT_QUOTES) ?>"
+                                        data-note-type="<?= (int) ($pvNoteTypeOf[(int) $note['id']] ?? 0) ?>"
+                                        data-note-type-name="<?= htmlspecialchars((string) ($nt['value'] ?? ''), ENT_QUOTES) ?>"
+                                        aria-label="Edit this note">
+                                        Edit
+                                    </button>
+                                    <button type="button" class="edit-btn pv-note__del" onclick="deleteNote(<?php echo (int) $note['id']; ?>)" aria-label="Delete this note">
+                                        Delete
+                                    </button>
+                                </div>
                             </li>
                             <?php endforeach; ?>
                         <?php else: ?>
@@ -1371,6 +1382,7 @@ html[data-theme="dark"] .tag-pick__opt { border-color: rgba(255, 255, 255, .14);
         </div>
         <div class="crm-modal__body">
             <input type="hidden" id="currentContactId" value="<?= (int) $contact['id'] ?>">
+            <input type="hidden" id="editNoteId" value="0">
             <p class="crm-modal__error" id="noteError" role="alert" hidden></p>
             <?php $pvShownTypes = array_filter($pvNoteTypes, static fn($t) => $t['active']); if ($pvShownTypes): ?>
             <div class="crm-field">
@@ -1657,11 +1669,43 @@ function saveSocials() {
     });
 }
 
+function setNoteForm(id, title, content, typeId, typeName) {
+    document.getElementById('editNoteId').value = String(id);
+    document.getElementById('noteTitle').value = title;
+    document.getElementById('newNote').value = content;
+    const sel = document.getElementById('noteType');
+    if (sel) {
+        sel.querySelectorAll('option[data-note-old]').forEach(o => o.remove());
+        // A type that has since been hidden in Settings stays on the note.
+        if (typeId && !sel.querySelector('option[value="' + typeId + '"]')) {
+            const o = document.createElement('option');
+            o.value = typeId; o.textContent = typeName || 'Current type'; o.dataset.noteOld = '1';
+            sel.appendChild(o);
+        }
+        sel.value = String(typeId || 0);
+    }
+    document.getElementById('noteModalTitle').textContent = id ? 'Edit note' : 'Add a note';
+    document.querySelector('#noteModal .crm-modal__subtitle').textContent = id
+        ? 'Changes keep the note\'s original date and author.'
+        : "Saved to this contact's notes under your name.";
+    document.querySelector('#noteForm button[type=submit]').textContent = id ? 'Save changes' : 'Save note';
+}
+
 function openForm(type) {
     if (type !== 'note') return;
     showModalError('noteError', '');
+    setNoteForm(0, '', '', 0, '');
     CrmModal.open('noteModal');
 }
+
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-note-edit]');
+    if (!btn) return;
+    showModalError('noteError', '');
+    setNoteForm(parseInt(btn.dataset.noteEdit, 10), btn.dataset.noteTitle || '', btn.dataset.noteContent || '',
+        parseInt(btn.dataset.noteType || '0', 10), btn.dataset.noteTypeName || '');
+    CrmModal.open('noteModal');
+});
 document.getElementById('noteForm').addEventListener('submit', function (e) {
     e.preventDefault();
     saveNote();
@@ -1684,7 +1728,7 @@ async function saveNote() {
         const response = await fetch('../actions/update_note.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF_TOKEN },
-            body: `contact_id=${encodeURIComponent(contactId)}&note=${encodeURIComponent(noteText)}&title=${encodeURIComponent(noteTitle)}&note_type=${encodeURIComponent(noteType)}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
+            body: `note_id=${encodeURIComponent(document.getElementById('editNoteId').value)}&contact_id=${encodeURIComponent(contactId)}&note=${encodeURIComponent(noteText)}&title=${encodeURIComponent(noteTitle)}&note_type=${encodeURIComponent(noteType)}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
         });
         const data = JSON.parse(await response.text());
         if (data.success) {

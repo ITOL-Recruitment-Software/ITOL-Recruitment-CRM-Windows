@@ -1502,7 +1502,7 @@ html[data-theme="dark"] .glass-card.placement-card {
     border-color: rgba(16, 185, 129, 0.3) !important;
 }
 
-/* Recent Notes: long links or words wrap, so the Delete button stays next to the note */
+/* Recent Notes: long links or words wrap, so the Edit and Delete buttons stay next to the note */
 .pv-note {
     display: flex;
     align-items: flex-start;
@@ -1517,8 +1517,13 @@ html[data-theme="dark"] .glass-card.placement-card {
     overflow-wrap: anywhere;
     word-break: break-word;
 }
+.pv-note__actions {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+}
 .pv-note__del {
     flex: 0 0 auto;
-    margin-left: auto;
 }
 html[data-theme="dark"] .pv-note { border-bottom-color: rgba(255, 255, 255, 0.08); }
