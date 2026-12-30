@@ -93,7 +93,7 @@ When `DESKTOP_APP_ONLY=true`, the server refuses requests without the `X-ITOL-De
 | OpenRouter (ATS AI insights, optional) | CV and job text with names, contact details, links, postcodes, NI numbers and dates of birth removed | `OPENROUTER_API_KEY` |
 | GitHub API (GitHub students) | Student GitHub usernames | optional `GITHUB_TOKEN` |
 | GOV.UK, news feeds | Nothing personal | |
-| Google Fonts, jsDelivr (Chart.js), cdnjs (pdf.js, mammoth, Font Awesome) | Loaded by the browser; reveals that a CRM page was opened | page `<head>` |
+| Google Fonts, cdnjs (pdf.js, mammoth, Font Awesome) | Loaded by the browser; reveals that a CRM page was opened | page `<head>` |
 
 Using an external AI service for candidate CVs should be covered by the privacy notice and data processing records (UK GDPR).
 
