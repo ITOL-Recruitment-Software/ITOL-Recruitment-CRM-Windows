@@ -110,6 +110,9 @@ jobs:
       - name: Run settings file tests
         run: php tests/settings/settings_file_test.php
 
+      - name: Run Ivy tests
+        run: php tests/ivy/ivy_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

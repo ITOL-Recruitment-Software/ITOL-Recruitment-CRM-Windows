@@ -1,0 +1,83 @@
+/* Ivy: dashboard card, student panel and Settings (includes/ivy.php) */
+.ivy-title { display: inline-flex; align-items: center; gap: 8px; }
+.ivy-title img { flex: none; }
+
+.ivy-chip {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.6;
+    white-space: nowrap;
+    cursor: help;
+}
+.ivy-chip--high   { background: #fee2e2; color: #991b1b; }
+.ivy-chip--medium { background: #fef3c7; color: #92400e; }
+.ivy-chip--low    { background: #e0f2fe; color: #075985; }
+
+/* Dashboard */
+.ivy-card { border-top: 3px solid transparent; border-image: linear-gradient(90deg, #1FB08F, #7B5BA8) 1; }
+.ivy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ivy-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 220px) 1fr;
+    gap: 4px 14px;
+    padding: 10px 4px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+.ivy-row:last-child { border-bottom: 0; }
+.ivy-row__who { display: flex; flex-direction: column; min-width: 0; }
+.ivy-row__name { font-weight: 700; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ivy-row__name:hover { color: #0d9488; text-decoration: underline; }
+.ivy-row__advisor { font-size: 0.75rem; color: var(--crm-text-muted, #64748b); }
+.ivy-row__flags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.ivy-row__next { grid-column: 2; margin: 0; font-size: 0.85rem; color: var(--crm-text-muted, #475569); }
+.ivy-more, .ivy-foot { margin: 10px 0 0; font-size: 0.75rem; color: var(--crm-text-muted, #64748b); }
+@media (max-width: 700px) {
+    .ivy-row { grid-template-columns: 1fr; }
+    .ivy-row__next { grid-column: 1; }
+}
+
+/* Student page */
+.ivy-panel { margin-bottom: 18px; border-left: 4px solid #1FB08F; }
+.ivy-panel__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
+.ivy-panel__head h3 { margin: 0; font-size: 1.1rem; }
+.ivy-panel__note, .ivy-panel__hint { font-size: 0.78rem; color: var(--crm-text-muted, #64748b); }
+.ivy-panel__hint { margin: 6px 0 0; }
+.ivy-panel__summary { margin: 0 0 12px; line-height: 1.55; }
+.ivy-panel__empty, .ivy-panel__ok { margin: 0; color: var(--crm-text-muted, #475569); }
+.ivy-panel__grid { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; }
+.ivy-panel h4 { margin: 0 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--crm-text-muted, #64748b); }
+.ivy-panel h4:not(:first-child) { margin-top: 12px; }
+.ivy-panel__next { margin: 0; font-weight: 600; }
+.ivy-flags, .ivy-jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ivy-flags li { display: flex; gap: 8px; align-items: baseline; font-size: 0.88rem; }
+.ivy-jobs li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; }
+.ivy-jobs small { color: var(--crm-text-muted, #64748b); white-space: nowrap; }
+.ivy-draft { margin-top: 14px; }
+.ivy-draft summary { cursor: pointer; font-weight: 600; color: #0d9488; }
+.ivy-draft textarea {
+    display: block; width: 100%; margin: 8px 0; padding: 10px; box-sizing: border-box;
+    font: inherit; font-size: 0.88rem; border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.5); background: transparent; color: inherit; resize: vertical;
+}
+@media (max-width: 800px) { .ivy-panel__grid { grid-template-columns: 1fr; } }
+
+/* Settings */
+.ivy-settings__title { display: flex; gap: 12px; align-items: flex-start; }
+.ivy-settings__title h2 { margin: 0; }
+.ivy-learned { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, 0.3); }
+.ivy-learned h3 { margin: 0 0 8px; font-size: 0.95rem; }
+.ivy-learned ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.ivy-learned li { display: grid; grid-template-columns: 220px 1fr; gap: 10px; font-size: 0.88rem; }
+.ivy-learned li span { color: var(--crm-text-muted, #64748b); }
+.ivy-learned li strong { font-weight: 600; }
+@media (max-width: 700px) { .ivy-learned li { grid-template-columns: 1fr; gap: 0; } }
+
+/* Dark mode */
+html[data-theme="dark"] .ivy-chip--high   { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+html[data-theme="dark"] .ivy-chip--medium { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+html[data-theme="dark"] .ivy-chip--low    { background: rgba(14, 165, 233, 0.18); color: #7dd3fc; }
+html[data-theme="dark"] .ivy-row__name:hover,
+html[data-theme="dark"] .ivy-draft summary { color: #5eead4; }

@@ -46,7 +46,7 @@ Upload changed and **new** files with cPanel File Manager or SFTP, keeping the f
 
 It never runs database migrations. If an update adds a file in `database/migrations/`, nothing is uploaded and the run fails with the list of files. Back up the database, run them in phpMyAdmin (in date order), then open **Actions → Deploy to live → Run workflow**, tick **I have run this update's database migrations on live** and run it.
 
-It never uploads or deletes `config/.env`, `config/data/settings.json`, `config/data/settings.local.json`, `actions/uploads/` (except its `.htaccess`), or the parts of the repository that aren't the CRM: `.github/`, `desktop/`, `website/`, `tests/`, `tools/`, `docs/`, `database/`, `design/`, `README.md`, `LICENSE`, `package.json` and `package-lock.json`. Files on the server that aren't in git, such as `error_log`, are never touched.
+It never uploads or deletes `config/.env`, `config/data/settings.json`, `config/data/settings.local.json`, `config/data/ivy_learned.json`, `actions/uploads/` (except its `.htaccess`), or the parts of the repository that aren't the CRM: `.github/`, `desktop/`, `website/`, `tests/`, `tools/`, `docs/`, `database/`, `design/`, `README.md`, `LICENSE`, `package.json` and `package-lock.json`. Files on the server that aren't in git, such as `error_log`, are never touched.
 
 Until the secrets below exist, the workflow does nothing (the run says "Automatic deploy is off"), so deploying by hand still works.
 

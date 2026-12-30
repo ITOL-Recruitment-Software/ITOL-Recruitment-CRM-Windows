@@ -44,3 +44,6 @@ desktop/app-key.json
 
 # Downloaded by tools/fetch-pdfjs.js (npm install)
 desktop/vendor/
+
+# Ivy: what it learned from the database (server only)
+config/data/ivy_learned.json

@@ -20,23 +20,23 @@ $root = dirname(__DIR__, 2);
 $src = static fn(string $rel): string => (string) file_get_contents($root . '/' . $rel);
 
 // ── Layout ──────────────────────────────────────────────────────
-$std = ['numbers', 'tasks', 'week', 'cards', 'details', 'jobs', 'news'];
+$std = ['numbers', 'ivy', 'tasks', 'week', 'cards', 'details', 'jobs', 'news'];
 $check(array_keys(DASH_SECTIONS) === $std, 'blocks in the standard order');
 $check(dash_sections_for(null, 'staff') === $std, 'no database: the standard dashboard');
 $check(array_column(dash_default_layout(), 'key') === $std && !in_array(false, array_column(dash_default_layout(), 'show'), true), 'default layout shows everything');
 $n = dash_normalise_layout([['key' => 'news', 'show' => 0], ['key' => 'bogus', 'show' => 1], ['key' => 'news', 'show' => 1], ['key' => 'numbers', 'show' => 1]]);
-$check(array_column($n, 'key') === ['news', 'numbers', 'tasks', 'week', 'cards', 'details', 'jobs'] && $n[0]['show'] === false, 'normalise: unknown and repeats dropped, missing blocks added in place');
+$check(array_column($n, 'key') === ['news', 'numbers', 'ivy', 'tasks', 'week', 'cards', 'details', 'jobs'] && $n[0]['show'] === false, 'normalise: unknown and repeats dropped, missing blocks added in place');
 $check(array_column(dash_normalise_layout('junk'), 'key') === $std, 'bad stored layout: standard');
-$check(array_column(dash_normalise_layout([['key' => 'jobs', 'show' => 1]]), 'key') === ['numbers', 'tasks', 'week', 'cards', 'details', 'jobs', 'news'], 'blocks added later go to their standard place');
+$check(array_column(dash_normalise_layout([['key' => 'jobs', 'show' => 1]]), 'key') === ['numbers', 'ivy', 'tasks', 'week', 'cards', 'details', 'jobs', 'news'], 'blocks added later go to their standard place');
 $l = dash_layout_change(dash_default_layout(), 'cards', 'up');
-$check(array_column($l, 'key') === ['numbers', 'tasks', 'cards', 'week', 'details', 'jobs', 'news'], 'move up');
+$check(array_column($l, 'key') === ['numbers', 'ivy', 'tasks', 'cards', 'week', 'details', 'jobs', 'news'], 'move up');
 $check(array_column(dash_layout_change(dash_default_layout(), 'numbers', 'up'), 'key') === $std, 'first stays first');
 $check(array_column(dash_layout_change(dash_default_layout(), 'news', 'down'), 'key') === $std, 'last stays last');
 $t = dash_layout_change(dash_default_layout(), 'news', 'toggle');
-$check($t[6]['show'] === false && dash_layout_change($t, 'news', 'toggle')[6]['show'] === true, 'toggle');
+$check($t[7]['show'] === false && dash_layout_change($t, 'news', 'toggle')[7]['show'] === true, 'toggle');
 $check(dash_layout_change(dash_default_layout(), 'nope', 'up') === dash_default_layout(), 'unknown block ignored');
-$check(dash_rows($std) === [['numbers'], ['tasks', 'week'], ['cards'], ['details'], ['jobs'], ['news']], 'standard rows: tasks and week side by side, as before');
-$check(dash_columns($std) === ['top' => ['numbers'], 'main' => ['tasks', 'cards', 'details'], 'rail' => ['week', 'jobs', 'news']], 'columns: numbers on top, main column, rail');
+$check(dash_rows($std) === [['numbers'], ['ivy'], ['tasks', 'week'], ['cards'], ['details'], ['jobs'], ['news']], 'standard rows: tasks and week side by side, as before');
+$check(dash_columns($std) === ['top' => ['numbers'], 'main' => ['ivy', 'tasks', 'cards', 'details'], 'rail' => ['week', 'jobs', 'news']], 'columns: numbers on top, main column, rail');
 $check(dash_columns(['news', 'tasks', 'week']) === ['top' => [], 'main' => ['tasks'], 'rail' => ['news', 'week']], 'columns keep the role order');
 $check(dash_rows(['tasks', 'numbers', 'week']) === [['tasks'], ['numbers'], ['week']], 'apart: full width');
 $check(dash_role(' Staff ') === 'staff', 'role names');
@@ -71,7 +71,7 @@ $check(dash_card_value($fields[2], '2027-01-10', '2027-01-10') === 'Today' && da
 // ── Wiring ──────────────────────────────────────────────────────
 $dash = $src('pages/Boss_dashboard.php');
 $check(str_contains($dash, "dash_sections_for(\$conn, (string) \$current_role)") && str_contains($dash, 'dash_columns('), 'dashboard follows the role layout');
-foreach (['numbers', 'tasks', 'week', 'cards', 'details', 'jobs', 'news'] as $k) {
+foreach (['numbers', 'ivy', 'tasks', 'week', 'cards', 'details', 'jobs', 'news'] as $k) {
     $check(str_contains($dash, "\$dashBlocks['$k'] = ob_get_clean()"), "block $k captured");
 }
 $check(str_contains($dash, "\$isBoss ? null : (string) \$username"), 'cards: bosses everyone, others their own');
