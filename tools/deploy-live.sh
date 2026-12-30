@@ -40,6 +40,24 @@ die() { echo "::error::$*" >&2; exit 1; }
 note() { echo "$*"; [ -n "${PLAN_FILE:-}" ] && echo "$*" >> "$PLAN_FILE"; return 0; }
 
 : "${FTP_SERVER:?FTP_SERVER is not set}"
+
+# FTP_SERVER must be a host name (optionally :port). Accept the usual ways it
+# gets pasted (with ftp://, a folder, spaces or a new line) and say what was
+# fixed, without printing the value. SFTP (ssh) is a different protocol.
+case "$FTP_SERVER" in
+  [Ss][Ff][Tt][Pp]://*) die "FTP_SERVER starts with sftp://. This deploy uses FTP (port 21), not SFTP: put only the FTP host name, for example ftp.example.com." ;;
+esac
+server="$(printf '%s' "$FTP_SERVER" | tr -d '[:space:]')"
+[ "$server" != "$FTP_SERVER" ] && echo "Note: FTP_SERVER had spaces or a new line; they were removed."
+case "$server" in *://*) server="${server#*://}"; echo "Note: FTP_SERVER had ftp:// (or similar) in front; only the host name is used." ;; esac
+case "$server" in *@*) server="${server##*@}"; echo "Note: FTP_SERVER had a user name in it (user@host); only the host name is used. The user name comes from FTP_USERNAME." ;; esac
+case "$server" in */*) server="${server%%/*}"; echo "Note: FTP_SERVER had a folder after the host name; it was dropped. Put the folder in the FTP_REMOTE_DIR variable if it is needed." ;; esac
+FTP_SERVER="$server"
+[ -n "$FTP_SERVER" ] || die "FTP_SERVER is empty once spaces and ftp:// are removed. Set it to the FTP host name, for example ftp.example.com."
+host="${FTP_SERVER%:*}"
+if ! getent hosts "$host" >/dev/null 2>&1; then
+  die "The host name in FTP_SERVER can't be found on the internet (DNS lookup failed), so nothing was tried. Use the exact FTP host from cPanel → FTP Accounts → Configure FTP Client (FTP Server), for example ftp.example.com or the server's own name. Nothing was changed."
+fi
 : "${FTP_USERNAME:?FTP_USERNAME is not set}"
 : "${LFTP_PASSWORD:?FTP password is not set}"
 REMOTE_DIR="${FTP_REMOTE_DIR:-/}"
