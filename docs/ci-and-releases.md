@@ -11,6 +11,7 @@ Deploying PHP changes to the live CRM is a separate process: see [deployment.md]
 | **CI** | `.github/workflows/ci.yml` | Every pull request, every push to `main`, manual | PHP and JavaScript checks and tests (below) |
 | **Build Windows Desktop Installer** | `.github/workflows/windows-desktop.yml` | Pull requests and pushes to `main` that change `package.json`, `package-lock.json`, `desktop/**`, `tools/**` or the workflow; tags `v*`; manual | Builds the installer; on a tag, creates a **draft** GitHub Release |
 | **Update release notes** | `.github/workflows/release-notes.yml` | Every pull request merged into `main`; manual | Rewrites the "What's changed" part of the next version's notes |
+| **Deploy to live** | `.github/workflows/deploy-live.yml` | After **CI** passes on a push to `main`; manual | Uploads the changed CRM files to the live server over FTP (`tools/deploy-live.sh`). Off until the FTP secrets are added. See [deployment.md](deployment.md#option-c-automatic-deploy-github-action) |
 
 Vercel deploys the download website by itself; there is no workflow for it ([download-website.md](download-website.md)).
 
