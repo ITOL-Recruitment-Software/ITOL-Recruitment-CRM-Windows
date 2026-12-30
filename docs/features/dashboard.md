@@ -16,16 +16,16 @@ From top to bottom:
 | **My tasks** | The user's next six open tasks with priority and due label ("Today", "3 days late") | Everyone (empty with a hint if the `tasks` table is missing) |
 | **Coming up this week** | Deadlines, tasks and bank holidays in the next 7 days (up to 8) | Everyone |
 | **Needs attention** | Links: students with no workflow steps done, active students with no notes, placed students with no placement date | Everyone |
-| **UK job boards** | A scrolling strip of job sites (opens in a new tab) | Everyone |
+| **UK job boards** | Job sites as small buttons (open in a new tab) | Everyone |
 | **Job market headlines** | Top three stories from the News cache; "See all" opens News | Everyone |
-| **Headline numbers** | Total, Active, Inactive, Opted Out, Defaulters, No Contact, Added This Month, Deadlines Hit, Placed. Most link to Contacts with the matching filter. | Everyone |
-| **Charts** (Chart.js) | Placements and new contacts over the last 6 months, contact status, contacts by course, contacts by package | Everyone |
-| **Workflow completion** | Percentage of steps done per workflow step, plus 1st/2nd/3rd notice counts | Everyone |
-| **Deadlines in the next 14 days**, **Recently placed**, **Recent notes**, **Recently added contacts** | Short lists linking to the student page | Everyone |
-| **Staff Online Now** | Users with a page load in the last 15 minutes (developers left out) | Everyone, when Settings → *Show who is online* is on |
-| **Staff Leaderboard** | Top 10 advisors by placements, then active students | Bosses only |
+| **Overview tab** | Numbers in three groups: *Students* (Total, Active, Inactive, Added this month), *Outcomes* (Placed, Placement rate = placed ÷ total, Deadlines hit) and *Watch list* (Opted out, Defaulters, No contact); most link to Contacts with the matching filter. Then charts (Chart.js): placements and new students over the last 6 months, and students by status, course and package | Everyone |
+| **Pipeline tab** | Workflow progress: the overall percentage, then each step with "done of total" and a bar (red under 40%, amber under 75%, green above), and the 1st/2nd/3rd notices sent. On the right: deadlines in the next 14 days and recently placed students | Everyone |
+| **Activity tab** | The latest notes (student, note type, who wrote it and when). On the right: who is online now (when Settings → *Show who is online* is on; developers left out) and the newest students | Everyone |
+| **Team tab** | Team totals (advisors, students, active, placed, placement rate) and the advisor leaderboard: the top 10 advisors by placements, then active students, with each advisor's placement rate | Bosses only |
 
-**Layout:** the boss can hide and reorder the Dashboard tab's blocks per role in Settings → Dashboard. With nothing set, the order is as in the table above, with custom cards after Coming up this week. See [dashboard-cards.md](dashboard-cards.md).
+**Layout of the Dashboard tab:** Key numbers run across the top. Below them is a main column (My progress, My tasks, Custom cards, Students by detail) and, on the right, a rail (Coming up this week, Needs attention, UK job boards, Job market headlines). Under 1180px wide the rail moves under the main column. `dash_columns()` in `includes/dashboard_cards.php` decides which column a block goes in (`DASH_RAIL`).
+
+The boss can hide and reorder the Dashboard tab's blocks per role in Settings → Dashboard. With nothing set, the order is as in the table above, with custom cards after Coming up this week. See [dashboard-cards.md](dashboard-cards.md).
 
 **Scope:** bosses see the whole team's numbers. Everyone else (staff, managers, developers) sees only the students assigned to them. In the code this is `$isBoss`, `$whereC` and `$whereJ` (search for `SCOPING CLAUSES`).
 
@@ -35,7 +35,8 @@ From top to bottom:
 |---|---|
 | `pages/Boss_dashboard.php` | Everything: queries at the top (blocks marked `STATS BLOCK 1…4` and `HOME WIDGETS`), HTML below, chart scripts at the end |
 | `assets/css/dashboard.css` | Shared layout (also used by most other pages) |
-| `assets/css/home.css` | The welcome strip, cards and home widgets |
+| `assets/css/home.css` | The Dashboard tab's layout (numbers, main column, rail) and the Overview, Pipeline, Activity and Team tabs (`dt-` classes) |
+| `assets/vendor/chartjs/` | Chart.js 4 (MIT), kept in the repository so the charts work without a CDN |
 | `includes/bank_holidays.php`, `includes/news.php`, `includes/departments.php` | Optional helpers: loaded only if present, so a missing file empties a widget instead of breaking the page |
 | `includes/app_settings.php` | `crm_setting('show_online_status')` |
 
@@ -52,7 +53,7 @@ From top to bottom:
 | To change… | Edit |
 |---|---|
 | The job boards in the strip | The `$job_sites` array: `[url, short label, colour, monogram, full name]` |
-| Which stat cards appear | The `stat-grid` block in the HTML; numbers come from `$stats` (`STATS BLOCK 1`) |
+| Which numbers the Overview tab shows | The `$ovGroups` array at the top of the Overview tab; numbers come from `$stats` (`STATS BLOCK 1`) |
 | Which blocks show, per role | Settings → Dashboard (no code). To add a block: capture it into `$dashBlocks` and add it to `DASH_SECTIONS` in `includes/dashboard_cards.php` |
 | How many days "Deadlines" looks ahead | `INTERVAL 14 DAY` in the `$deadlineSoon` query |
 | How long someone counts as "online" | `INTERVAL 15 MINUTE` in the `$onlineUsers` query |

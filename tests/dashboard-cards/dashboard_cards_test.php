@@ -36,6 +36,8 @@ $t = dash_layout_change(dash_default_layout(), 'news', 'toggle');
 $check($t[6]['show'] === false && dash_layout_change($t, 'news', 'toggle')[6]['show'] === true, 'toggle');
 $check(dash_layout_change(dash_default_layout(), 'nope', 'up') === dash_default_layout(), 'unknown block ignored');
 $check(dash_rows($std) === [['numbers'], ['tasks', 'week'], ['cards'], ['details'], ['jobs'], ['news']], 'standard rows: tasks and week side by side, as before');
+$check(dash_columns($std) === ['top' => ['numbers'], 'main' => ['tasks', 'cards', 'details'], 'rail' => ['week', 'jobs', 'news']], 'columns: numbers on top, main column, rail');
+$check(dash_columns(['news', 'tasks', 'week']) === ['top' => [], 'main' => ['tasks'], 'rail' => ['news', 'week']], 'columns keep the role order');
 $check(dash_rows(['tasks', 'numbers', 'week']) === [['tasks'], ['numbers'], ['week']], 'apart: full width');
 $check(dash_role(' Staff ') === 'staff', 'role names');
 
@@ -68,7 +70,7 @@ $check(dash_card_value($fields[2], '2027-01-10', '2027-01-10') === 'Today' && da
 
 // ── Wiring ──────────────────────────────────────────────────────
 $dash = $src('pages/Boss_dashboard.php');
-$check(str_contains($dash, "dash_sections_for(\$conn, (string) \$current_role)") && str_contains($dash, 'dash_rows('), 'dashboard follows the role layout');
+$check(str_contains($dash, "dash_sections_for(\$conn, (string) \$current_role)") && str_contains($dash, 'dash_columns('), 'dashboard follows the role layout');
 foreach (['numbers', 'tasks', 'week', 'cards', 'details', 'jobs', 'news'] as $k) {
     $check(str_contains($dash, "\$dashBlocks['$k'] = ob_get_clean()"), "block $k captured");
 }
