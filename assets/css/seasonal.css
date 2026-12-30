@@ -165,14 +165,14 @@ html[data-theme="dark"][data-season="christmas"] .dash-greet__date { color: #fca
 html[data-theme="dark"][data-season="newyear"] .dash-greet__date { color: #fcd34d; }
 html[data-season="valentine"] .dash-greet__date { color: #e11d48; }
 html[data-theme="dark"][data-season="valentine"] .dash-greet__date { color: #fb7185; }
-html[data-season] .dash-greet__line strong::after, html[data-season] .dh-hero h1 strong::after {
+html[data-season] .dash-greet__line strong::after {
     display: inline-block;
     margin-left: 6px;
     font-weight: 400;
 }
-html[data-season="christmas"] .dash-greet__line strong::after, html[data-season="christmas"] .dh-hero h1 strong::after { content: "\1F384"; }  /* tree */
-html[data-season="newyear"] .dash-greet__line strong::after, html[data-season="newyear"] .dh-hero h1 strong::after { content: "\2728"; }      /* sparkles */
-html[data-season="valentine"] .dash-greet__line strong::after, html[data-season="valentine"] .dh-hero h1 strong::after {                          /* heart with arrow, beating */
+html[data-season="christmas"] .dash-greet__line strong::after { content: "\1F384"; }  /* tree */
+html[data-season="newyear"] .dash-greet__line strong::after { content: "\2728"; }      /* sparkles */
+html[data-season="valentine"] .dash-greet__line strong::after {                          /* heart with arrow, beating */
     content: "\1F498";
     animation: season-heartbeat 1.6s ease-in-out infinite;
 }
@@ -186,18 +186,10 @@ html[data-season="valentine"] .dash-greet__line strong::after, html[data-season=
 /* People who prefer less motion get the look without the movement */
 @media (prefers-reduced-motion: reduce) {
     .season-bulb, .season-shimmer, .season-pulse path,
-    html[data-season="valentine"] .dash-greet__line strong::after, html[data-season="valentine"] .dh-hero h1 strong::after { animation: none; }
+    html[data-season="valentine"] .dash-greet__line strong::after { animation: none; }
     .season-pulse__glow, .season-pulse__beam { stroke-dasharray: none; opacity: .5; }
     .season-canvas { display: none; }
 }
 @media print {
     .season-lights, .season-shimmer, .season-pulse, .season-canvas, .festive-toggle { display: none !important; }
 }
-
-/* Dashboard welcome header */
-html[data-season="christmas"] .dh-hero .home-hero__date { color: #c81e3a; }
-html[data-season="newyear"] .dh-hero .home-hero__date { color: #b7791f; }
-html[data-season="valentine"] .dh-hero .home-hero__date { color: #e11d48; }
-html[data-theme="dark"][data-season="christmas"] .dh-hero .home-hero__date { color: #fca5a5; }
-html[data-theme="dark"][data-season="newyear"] .dh-hero .home-hero__date { color: #fcd34d; }
-html[data-theme="dark"][data-season="valentine"] .dh-hero .home-hero__date { color: #fb7185; }

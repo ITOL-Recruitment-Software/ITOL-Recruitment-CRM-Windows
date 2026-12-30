@@ -8,7 +8,7 @@ From top to bottom:
 
 | Section | What it shows | Who |
 |---|---|---|
-| **Welcome header** | Today's date, a greeting and a one-line summary (tasks due, deadlines this week, next bank holiday; in December also "N days until Christmas"), with quick-action buttons: New contact, Add a task (when the `tasks` table exists), Find a student and Calendar. On Christmas Eve/Day, Boxing Day, New Year's Eve and 1–2 Jan the greeting is festive (see [festive-themes.md](festive-themes.md)). The tabs sit under it. | Everyone |
+| **Greeting (tab bar, right)** | Today's date, a greeting and a one-line summary (tasks due, deadlines this week, next bank holiday; in December also "N days until Christmas"). On Christmas Eve/Day, Boxing Day, New Year's Eve and 1–2 Jan the greeting is festive (see [festive-themes.md](festive-themes.md)). Under 900px wide it moves under the tabs. | Everyone |
 | **Top bar** | The shared bar on every page (`crm_top_nav()`, see [architecture.md](../architecture.md#shared-modules-in-includes)): Dashboard, ATS check, Calendar and New contact as text links, the current page underlined; then Alerts, Light/Dark mode and the account menu. Under 960px wide the links hide (they're in the sidebar too). | Everyone |
 | **My progress** | Badges, notes and follow-up streaks, and this month's target; a pop-up for new badges (see [badges.md](badges.md)) | Advisors, only when the boss has turned on Targets & badges |
 | **Custom cards** | Cards the boss made in Settings → Dashboard, such as "Visa expiring this month", with a count and the first five students (see [dashboard-cards.md](dashboard-cards.md)) | Roles the card is for; only when there are cards |

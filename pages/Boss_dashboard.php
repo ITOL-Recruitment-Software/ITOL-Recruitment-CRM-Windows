@@ -890,7 +890,7 @@ $job_sites = [
 <main class="dashboard-container">
 <div class="main-content">
 
-    <!-- Welcome header with quick actions, then the tabs -->
+    <!-- TAB BAR (tabs on the left, greeting on the right) -->
     <?php
 
                     $bits = [];
@@ -921,20 +921,8 @@ $job_sites = [
                     $dashSummary = ucfirst(implode(' · ', $bits));
 
                     ?>
-    <header class="home-hero dh-hero">
-        <div class="dh-hero__text">
-            <p class="home-hero__date"><?= date('l j F') ?></p>
-            <h1><?= htmlspecialchars($greeting) ?>, <strong><?= htmlspecialchars($username) ?></strong></h1>
-            <p class="home-hero__summary"><?= htmlspecialchars($dashSummary) ?></p>
-        </div>
-        <nav class="home-actions" aria-label="Quick actions">
-            <a href="contacts.php?new=1" class="home-action home-action--primary">New contact</a>
-            <?php if ($tasksReady): ?><a href="tasks.php?new=1" class="home-action">Add a task</a><?php endif; ?>
-            <a href="contacts.php" class="home-action">Find a student</a>
-            <a href="calendar.php" class="home-action">Calendar</a>
-        </nav>
-    </header>
-    <div class="dash-tabs dh-tabs" role="tablist" aria-label="Dashboard views">
+    <div class="dash-bar">
+    <div class="dash-tabs" role="tablist">
         <button type="button" class="dash-tab active" data-tab="dashboard">Dashboard</button>
         <button type="button" class="dash-tab" data-tab="overview">Overview</button>
         <button type="button" class="dash-tab" data-tab="pipeline">Pipeline</button>
@@ -942,6 +930,11 @@ $job_sites = [
         <?php if ($isBoss): ?>
         <button type="button" class="dash-tab" data-tab="team">Team</button>
         <?php endif; ?>
+    </div>
+    <div class="dash-greet">
+        <p class="dash-greet__line"><span class="dash-greet__date"><?= date('l j F') ?></span> <strong><?= htmlspecialchars($greeting) ?>, <?= htmlspecialchars($username) ?></strong></p>
+        <p class="dash-greet__summary"><?= htmlspecialchars($dashSummary) ?></p>
+    </div>
     </div>
 
     <!-- ══════════ TAB: DASHBOARD ══════════ -->

@@ -619,32 +619,9 @@ html[data-theme="dark"] .dc-card__n, html[data-theme="dark"] .dc-list em, html[d
 html[data-theme="dark"] .dc-list a:hover { background: rgba(255, 255, 255, .06); }
 
 /* =====================================================
-   DASHBOARD LAYOUT: welcome header, tabs, Key numbers
+   DASHBOARD LAYOUT: Key numbers
    across the top, then a main column and a right rail.
 ===================================================== */
-.dh-hero {
-    margin: 0 0 14px;
-    padding: 20px 24px;
-}
-.dh-hero h1 {
-    font-weight: 600;
-    font-size: 1.45rem;
-}
-.dh-hero h1 strong {
-    font-weight: 800;
-}
-.dh-hero .home-action {
-    padding: 9px 16px;
-}
-
-.dash-tabs.dh-tabs {
-    display: inline-flex;
-    background: rgba(255, 255, 255, 0.92);
-    border-color: rgba(15, 23, 42, 0.06);
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-    margin-bottom: 16px;
-}
-
 /* Key numbers: bigger, with a short "where this goes" line */
 .snap-grid .snap-card .s-val { font-size: 1.9rem; }
 .snap-grid .snap-card .s-lbl { font-size: 0.82rem; font-weight: 600; color: #334155; margin-top: 6px; text-transform: none; letter-spacing: 0; }
@@ -726,12 +703,9 @@ a.snap-card { border-top: 3px solid var(--snap, #0d9488); }
     .dh-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
-    .dash-tabs.dh-tabs { display: flex; overflow-x: auto; flex-wrap: nowrap; }
-    .dh-tabs .dash-tab { flex: 0 0 auto; }
     .snap-card .s-go { display: none; }
 }
 
-html[data-theme="dark"] .dh-tabs { background: rgba(17, 24, 39, 0.92); border-color: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] .dh-layout .dash-panel { background: rgba(17, 24, 39, 0.96); }
 html[data-theme="dark"] .snap-grid .snap-card .s-lbl { color: #cbd5e1; }
 html[data-theme="dark"] .snap-card .s-go { color: #5eead4; }
