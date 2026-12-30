@@ -1,5 +1,9 @@
 # Secrets
 config/.env
+
+# Live Settings switches: kept on the server only, so deploying never resets them
+config/data/settings.local.json
+config/data/*.tmp
 .env
 *.env.local
 

@@ -84,5 +84,5 @@ What each role can actually do, as the code stands on 22 December 2026:
 | **ATS** | Applicant Tracking System: the software employers use to filter CVs. The CRM's **ATS System** page checks a CV against a job advert the way such software would. | [features/ats.md](features/ats.md) |
 | **Weekly notice** | A message from the bosses. The dashboard code can still save one (bosses only) but no longer shows a form or the notice; see [features/dashboard.md](features/dashboard.md#known-limits-and-notes). | `weekly_quotes` table |
 | **Department** | A staff member's team: Management, Recruitment, Mentor or Developer. | `users.department` |
-| **Maintenance mode** | A Settings switch that closes the CRM to everyone except bosses. | `config/data/settings.json` |
+| **Maintenance mode** | A Settings switch that closes the CRM to everyone except bosses. | `config/data/settings.local.json` |
 | **Desktop-only mode** | A server setting that makes the CRM refuse web browsers and open only in the Windows app. | `config/.env`, [desktop-only.md](desktop-only.md) |

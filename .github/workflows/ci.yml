@@ -107,6 +107,9 @@ jobs:
       - name: Run sessions and devices tests
         run: php tests/user-sessions/user_sessions_test.php
 
+      - name: Run settings file tests
+        run: php tests/settings/settings_file_test.php
+
   desktop-check:
     name: Desktop source check
     runs-on: ubuntu-latest

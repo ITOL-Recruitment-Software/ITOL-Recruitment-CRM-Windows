@@ -1,7 +1,16 @@
 <?php
 /**
- * CRM-wide switches saved from Settings → System / Security
- * (config/data/settings.json). Read them with crm_setting('maintenance_mode').
+ * CRM-wide switches saved from Settings → System / Security.
+ * Read them with crm_setting('maintenance_mode').
+ *
+ * Where they are kept:
+ * - The defaults are in crm_settings_defaults() below.
+ * - The live values are in config/data/settings.local.json, which is only on
+ *   the server (in .gitignore), so deploying new code never resets them.
+ * - config/data/settings.json is the old file, still in the repository. It is
+ *   read only while settings.local.json doesn't exist yet: the first time the
+ *   new code runs, its values are copied to settings.local.json and it is
+ *   never read again.
  */
 
 if (!function_exists('crm_settings_defaults')) {
@@ -17,9 +26,45 @@ if (!function_exists('crm_settings_defaults')) {
         ];
     }
 
+    /** The live settings file: server-only, never in the repository. */
     function crm_settings_file(): string
     {
+        return dirname(__DIR__) . '/config/data/settings.local.json';
+    }
+
+    /** The old settings file (in the repository). Read only until settings.local.json exists. */
+    function crm_settings_legacy_file(): string
+    {
         return dirname(__DIR__) . '/config/data/settings.json';
+    }
+
+    /**
+     * The file to read: settings.local.json, or the first time only, the old
+     * settings.json, which is then copied to settings.local.json so the live
+     * values move over by themselves. Returns '' when neither exists.
+     */
+    function crm_settings_read_path(): string
+    {
+        $file = crm_settings_file();
+        if (is_file($file)) {
+            return $file;
+        }
+        $legacy = crm_settings_legacy_file();
+        if (!is_file($legacy)) {
+            return '';
+        }
+        // Copy through a temporary file and rename, so no request ever sees half a file.
+        $dir = dirname($file);
+        if (is_writable($dir)) {
+            $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+            if (@copy($legacy, $tmp) && !is_file($file)) {
+                @rename($tmp, $file);
+            }
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
+        }
+        return is_file($file) ? $file : $legacy;
     }
 
     /** All switches, saved values over the defaults. Unknown saved keys are ignored. */
@@ -28,8 +73,8 @@ if (!function_exists('crm_settings_defaults')) {
         static $settings = null;
         if ($settings === null || $reload) {
             $settings = crm_settings_defaults();
-            $file = crm_settings_file();
-            if (is_file($file)) {
+            $file = crm_settings_read_path();
+            if ($file !== '') {
                 $json = json_decode((string) @file_get_contents($file), true);
                 if (is_array($json)) {
                     foreach ($settings as $key => $default) {
@@ -48,7 +93,7 @@ if (!function_exists('crm_settings_defaults')) {
         return (bool) (crm_settings()[$key] ?? false);
     }
 
-    /** Saves the switches. Returns false when config/data/ isn't writable. */
+    /** Saves the switches to settings.local.json. Returns false when config/data/ isn't writable. */
     function crm_save_settings(array $values): bool
     {
         $data = [];
